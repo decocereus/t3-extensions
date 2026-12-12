@@ -1,0 +1,18 @@
+Studio for T3 Code Nightly 0.1.16-nightly.20261212.6106
+Private Apple Silicon build for macOS 26
+
+1. Keep this folder somewhere writable. If you downloaded the sample, put
+   the two extracted folders, Studio and Cofounder Studio, side by side.
+2. Double-click Start Studio.command. Close the window when ready.
+   Studio runs in the background and starts at login.
+3. In T3 Code Nightly choose View > Use Custom Frontend. Browse to the
+   Frontend folder here. Review the trust prompt and open a local thread.
+4. Click Studio in the thread header. Try the shot picker, then Ask agent.
+
+To switch back, choose View > Restore Bundled Frontend. Stop the local
+companion and turn off login startup with Stop Studio.command.
+The timeline stays on disk.
+
+For the eight direct agent tools, add Studio MCP.command as the stdio
+command in your T3 project settings. See Studio guide.md for details.
+Sume sign-in is optional. No credentials or personal settings are included.
