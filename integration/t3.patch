@@ -4,7 +4,7 @@ index 921d72b1..42d69214 100644
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -1,3 +1,6 @@
 +import { lazy, Suspense } from "react";
-+import { Clapperboard } from "lucide-react";
++import { Blocks } from "lucide-react";
 +import { Button } from "./ui/button";
  import { m } from "../i18n/messages";
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -13,7 +13,7 @@ index 921d72b1..42d69214 100644
      }
      return accepted;
    });
-+  const [studioOpen, setStudioOpen] = useState(false);
++  const [toolsOpen, setToolsOpen] = useState(false);
    const [isWorkspaceFileDragActive, setIsWorkspaceFileDragActive] = useState(false);
    const [optimisticBlobPreviews] = useState(createOptimisticBlobPreviews);
    const [heldOptimisticUserMessages, setHeldOptimisticUserMessages] = useState(() =>
@@ -21,7 +21,7 @@ index 921d72b1..42d69214 100644
        }}
      />
    ) : null;
-+  const showingStudio = studioOpen && !embedded && !rightPanelOpen && !backgroundThread;
++  const showingTools = toolsOpen && !embedded && !rightPanelOpen && !backgroundThread;
    const panelToggleControlProps = {
      terminalAvailable: activeProject !== null,
      terminalOpen: terminalUiState.terminalOpen,
@@ -31,15 +31,15 @@ index 921d72b1..42d69214 100644
      rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
 -    onToggleTerminal: toggleTerminalVisibilityStable,
 -    onToggleThreadPanel: toggleThreadPanelStable,
-+    onToggleTerminal: showingStudio
++    onToggleTerminal: showingTools
 +      ? () => {
-+          if (window.matchMedia("(max-width: 950px)").matches) setStudioOpen(false);
++          if (window.matchMedia("(max-width: 950px)").matches) setToolsOpen(false);
 +          toggleTerminalVisibilityStable();
 +        }
 +      : toggleTerminalVisibilityStable,
-+    onToggleThreadPanel: showingStudio
++    onToggleThreadPanel: showingTools
 +      ? () => {
-+          if (window.matchMedia("(max-width: 950px)").matches) setStudioOpen(false);
++          if (window.matchMedia("(max-width: 950px)").matches) setToolsOpen(false);
 +          toggleThreadPanelStable();
 +        }
 +      : toggleThreadPanelStable,
@@ -51,7 +51,7 @@ index 921d72b1..42d69214 100644
          <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
        )}
 -      {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
-+      {!showingStudio && rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
++      {!showingTools && rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
        <div
          className={cn(
            "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
@@ -60,29 +60,29 @@ index 921d72b1..42d69214 100644
                />
              ) : null}
 -            {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-+            {!showingStudio && !rightPanelControlsAtRoot && !rightPanelControlsInPanel
++            {!showingTools && !rightPanelControlsAtRoot && !rightPanelControlsInPanel
 +              ? panelLayoutControls
 +              : null}
              {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
-+            {isElectron && !backgroundThread && !showingStudio && (
++            {isElectron && !backgroundThread && !showingTools && (
 +              <span className="mr-1 shrink-0 [-webkit-app-region:no-drag]">
 +                <Button
 +                  size="sm"
 +                  variant="ghost"
-+                  aria-label={gt`Studio`}
-+                  aria-pressed={studioOpen && !rightPanelOpen}
++                  aria-label={gt`Tools`}
++                  aria-pressed={toolsOpen && !rightPanelOpen}
 +                  onClick={() => {
 +                    if (rightPanelOpen) closePreviewPanelStable();
-+                    setStudioOpen(!studioOpen || rightPanelOpen);
++                    setToolsOpen(!toolsOpen || rightPanelOpen);
 +                  }}
 +                >
-+                  <Clapperboard />
-+                  {gt`Studio`}
++                  <Blocks />
++                  {gt`Tools`}
 +                </Button>
 +              </span>
 +            )}
              <ChatHeader
-+              compact={showingStudio}
++              compact={showingTools}
                activeThreadEnvironmentId={activeThread.environmentId}
                activeThreadId={activeThread.id}
                isServerThread={isServerThread}
@@ -90,16 +90,16 @@ index 921d72b1..42d69214 100644
          ) : null}
        </div>
  
-+      {showingStudio ? (
++      {showingTools ? (
 +        <Suspense fallback={null}>
-+          <Studio
++          <WorkspaceTools
 +            controls={panelToggleControls}
 +            workspace={
 +              activeProject && !activeProject.isScratch
 +                ? activeProject.environmentId + ":" + activeProject.id
 +                : undefined
 +            }
-+            close={() => setStudioOpen(false)}
++            close={() => setToolsOpen(false)}
 +            thread={activeThreadKey ?? activeThread.id}
 +            brief={(text, frame) => {
 +              const composer = composerRef.current;
@@ -119,7 +119,7 @@ index 921d72b1..42d69214 100644
    return null;
  }
 +
-+const Studio = lazy(() => import("../studio/Studio"));
++const WorkspaceTools = lazy(() => import("../extensions/host/Workspace"));
 diff --git a/apps/web/src/components/chat/ChatHeader.tsx b/apps/web/src/components/chat/ChatHeader.tsx
 index c1f1adfd..327b4786 100644
 --- a/apps/web/src/components/chat/ChatHeader.tsx

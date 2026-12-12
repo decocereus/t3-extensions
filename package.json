@@ -1,0 +1,15 @@
+{
+  "name": "t3-extensions",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "node host/server.mjs",
+    "plugins": "node scripts/plugins.mjs",
+    "test": "node --test host/*.test.mjs plugins/studio/server/*.test.mjs plugins/clips/server/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

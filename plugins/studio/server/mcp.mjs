@@ -105,7 +105,7 @@ const tools = [
 async function invoke(name, args) {
   if (!tools.some((t) => t.name === name) || typeof args?.scene !== "string")
     throw Error("Use the scene reference from Ask agent.");
-  const file = new URL("../Frontend/studio-connect.json", import.meta.url);
+  const file = new URL("../../../Frontend/studio-connect.json", import.meta.url);
   const connection = await NodeFSP.readFile(file, "utf8").catch(() => null);
   const url = connection && JSON.parse(connection).url;
   if (!/^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{64}\/$/.test(url))

@@ -1,0 +1,121 @@
+.clips {
+  height: 100%;
+  overflow: auto;
+  padding: clamp(16px, 4cqw, 40px);
+  color: var(--ink);
+  background: var(--background);
+}
+.clips form,
+.clips > div {
+  max-width: 960px;
+  margin-inline: auto;
+}
+.clips form {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 24px;
+}
+.clips h2,
+.clips h3,
+.caption,
+.source,
+.status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.clips h2 {
+  font-weight: 600;
+  font-size: 1.25rem;
+}
+.clips h3 {
+  font-weight: 600;
+  font-size: 0.98rem;
+}
+.clips p,
+.clips small,
+.clips time,
+.caption span {
+  color: var(--dim);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.clips p {
+  line-height: 1.55;
+}
+.clips > div > p {
+  padding: 36px 0;
+}
+.clips [role="alert"] {
+  color: var(--destructive);
+}
+.source,
+.fields input {
+  border: 1px solid var(--input);
+  border-radius: var(--control-radius);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.source {
+  padding: 8px 10px;
+}
+.source input:not([hidden]),
+.source span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.source:focus-within {
+  outline: 2px solid var(--ring);
+}
+.source input:focus {
+  outline: none;
+}
+.fields {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.fields label {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: 74px;
+}
+.fields input {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 10px;
+}
+.caption,
+.status {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.clips article {
+  margin-top: 24px;
+}
+.clips time {
+  font-size: 0.75rem;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 20px;
+  margin-top: 10px;
+}
+.clips video {
+  width: 100%;
+  background: black;
+  aspect-ratio: 16/9;
+  border-radius: var(--control-radius);
+  object-fit: contain;
+}
+.caption {
+  margin: 9px 0;
+}

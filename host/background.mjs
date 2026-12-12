@@ -8,9 +8,9 @@ import * as NodeURL from "node:url";
 
 const home = NodeOS.homedir();
 const root = NodeURL.fileURLToPath(new URL("../", import.meta.url));
-const server = NodePath.join(root, "studio", "server.mjs");
-const bundled = NodeFS.existsSync(NodePath.join(root, "runtime", "node"));
-const frontend = NodePath.join(root, bundled ? "Frontend" : "apps/web/dist");
+const server = NodePath.join(root, "host", "server.mjs");
+
+const frontend = NodePath.join(root, "Frontend");
 const connection = NodePath.join(frontend, "studio-connect.json");
 const suffix = NodeCrypto.createHash("sha256").update(root).digest("hex").slice(0, 12);
 const label = "local.t3-studio.companion." + suffix;
@@ -42,7 +42,7 @@ async function state() {
   if (!/^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{64}\/$/.test(url))
     throw Error("Invalid Studio connection file.");
   try {
-    const response = await fetch(url + "state", {
+    const response = await fetch(url + "health", {
       redirect: "error",
       signal: AbortSignal.timeout(3000),
     });

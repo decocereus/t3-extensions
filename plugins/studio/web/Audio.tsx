@@ -1,6 +1,6 @@
 import { useRef, useEffect } from "react";
 import { useGT } from "gt-react";
-import { Button } from "../components/ui/button";
+import { Button } from "~/components/ui/button";
 import { ToolButton } from "./ToolButton";
 import { Trash2 } from "lucide-react";
 import { roundTime, type Snapshot, type Soundtrack } from "./model";

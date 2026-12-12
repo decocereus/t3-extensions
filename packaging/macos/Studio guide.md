@@ -6,7 +6,7 @@ This prototype targets `0.1.16-nightly.20261212.6106`. It adds a video editor wi
 
 1. Open **Start Studio.command** in Finder. It starts the local media service in the background and at login for this macOS user. Close the Terminal window after the ready message. It includes Node 26 and FFmpeg 9 for Apple Silicon Macs on macOS 26. On older systems the launcher checks for a recent local FFmpeg and FFprobe.
 2. In T3 Code Nightly, use **View → Use Custom Frontend** and choose the build folder printed by the launcher. Select the folder called **Frontend** beside the launcher. Review the trust prompt. This build has the same access as T3 Code.
-3. Open a local thread and click **Studio** in its header. Use **Import media** or drop a video, still image, or audio file onto the editor. Imports on an empty timeline start a sequence. Click a media item to append it. Choose **After shot** to place new clips after the selected shot. Hide the media sidebar for a larger preview.
+3. Open a local thread and click **Tools** in its header, then choose **Studio**. Use **Import media** or drop a video, still image, or audio file onto the editor. Imports on an empty timeline start a sequence. Click a media item to append it. Choose **After shot** to place new clips after the selected shot. Hide the media sidebar for a larger preview.
 4. Click the timeline to seek, drag the selected clip's edges to trim or set In and Out in source seconds. Use the scissors to split. The chevrons move a clip. Use the numbered shot picker to jump to any shot. Zoom in for finer control. The white trace shows audio amplitude scaled by clip volume. Thumbnails sample the middle of each shot. Preview mute affects playback only. The volume slider also affects export.
 5. **Ask agent** pauses the preview and adds the selected shot, playhead time and a JPEG to the current draft. Check the attachment before sending. Append your request and send it from a local thread that can access the project folder. For example, ask it to shorten each clip to two seconds, reverse their order and mute the first. Studio reads changes from disk. Use Undo while the panel is open to revert a valid edit.
 6. **Export** writes a new MP4 in the project's exports folder. Watch progress or cancel the render in the panel. You can keep editing while Studio exports a snapshot of the cut. Only one export runs at a time. Keep the service running until it finishes.
@@ -25,7 +25,7 @@ The folder you start Studio with is your library. Its original timeline stays in
 
 ## Layout and editing
 
-Drag Studio’s left divider to change the space for chat. Drag the divider between Media and the viewer to resize the bin. Double-click either divider to collapse that panel. Use Studio in the thread header to reopen it or use the sidebar icon to show Media. The three T3 buttons at the far right still control thread details, the terminal drawer, and the right panel.
+Drag Studio’s left divider to change the space for chat. Drag the divider between Media and the viewer to resize the bin. Double-click either divider to collapse that panel. Use Tools in the thread header to reopen it or use the sidebar icon to show Media. The three T3 buttons at the far right still control thread details, the terminal drawer, and the right panel.
 
 **Source In** and **Source Out** are positions in the original file measured in seconds. The clip uses the interval between them. The volume slider affects only that clip. The speaker in the viewer mutes monitoring. Stills (JPEG, PNG, WebP) start at five seconds. The out point can extend up to 30 seconds. Import an audio file (including WAV, MP3 or M4A), then select it in Media to place it at the playhead. Click the music note to manage up to 16 soundtrack clips. At is the timeline offset. In and Out are source times. Gain is a percentage. Soundtracks stay fixed in time when you rearrange shots. Audio stops at the end of the picture.
 
@@ -50,6 +50,10 @@ Studio uses T3’s project MCP integration. On another installation, add a stdio
 
 The local media folder remains shared across threads. The random scene reference limits the MCP tools to a shared project. It does not change the filesystem access of local agents.
 
+## Clips
+
+Select **Clips** in the same Tools panel. Drop a local video or paste a direct HTTPS media link. Choose the start in seconds, length per clip and count. Click **Make clips**. The results appear in the current project’s Clips folder and survive a restart. Click **Add to Studio media** to copy a result to that project’s media bin. This leaves the existing timeline untouched.
+
 ## Optional generation
 
 In Studio settings, enable **Video generation** and choose the model. This uses the local Sume CLI account. The app never asks for the API key. Run `sume auth login` if needed. Choose **Generate**, describe the shot, then select duration, resolution and shape. Seedance and Kling support start and end images. Wan accepts a start image. Veo uses text.
@@ -62,4 +66,4 @@ This is a private test build for your own Macs. The FFmpeg executables and their
 
 The Node runtime is 26.15.0. Media tools are FFmpeg 9.0.2. License files are under licenses and Frontend/third-party-licenses.json. Studio uses the local Sume CLI only for optional generation. No sign-ins or keys are supplied.
 
-The application sources for the Studio panel are in apps/web/src/studio and the companion sources are in studio. ChatView.patch is the integration against pingdotgg/t3code commit 64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff. This bundle points the two companion connection paths at Frontend instead of apps/web/dist. To run the offline checks from Terminal in this folder on macOS 26, run `PATH="$PWD/runtime:$PATH" ./runtime/node --test studio/studio.test.mjs`.
+Studio lives under plugins/studio. The shared companion and project UI live under host. The integration patch in integration/t3.patch targets pingdotgg/t3code commit 64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff. To run the offline checks from Terminal in this folder on macOS 26, run `PATH="$PWD/runtime:$PATH" ./runtime/node --test plugins/studio/server/studio.test.mjs`.

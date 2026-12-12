@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useGT } from "gt-react";
 import { Check, CircleAlert, LoaderCircle, X } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from "~/components/ui/button";
 import { isGenerating, type Snapshot } from "./model";
 import styles from "./studio.module.css";
 

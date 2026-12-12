@@ -1,19 +1,5 @@
 .studio {
-  --edge: var(--border);
-  --dim: var(--contrast-muted-foreground, var(--muted-foreground));
-  --ink: var(--contrast-foreground, var(--foreground));
-  --pane: var(--background);
   position: relative;
-  isolation: isolate;
-  container: studio / inline-size;
-  flex: 0 0 clamp(min(375px, 65%), var(--studio-width), max(60%, calc(100% - 260px)));
-  min-width: 0;
-  background: var(--background);
-  color: var(--ink);
-  border-left: 1px solid var(--edge);
-  font-family: inherit;
-  font-size: 0.8125rem;
-  line-height: 1.45;
 }
 .studio * {
   box-sizing: border-box;
@@ -526,14 +512,6 @@
     visibility: hidden;
   }
 }
-@media (max-width: 950px) {
-  .studio {
-    position: absolute;
-    inset: 0;
-    z-index: 15;
-  }
-}
-
 .job {
   display: flex;
   align-items: center;
@@ -770,67 +748,13 @@
     overflow-y: hidden;
   }
 }
-.native {
-  position: absolute;
-  top: 0;
-  right: var(--workspace-controls-right, 12px);
-  height: var(--workspace-topbar-height, 52px);
-  z-index: 7;
-  display: flex;
-  align-items: center;
-  -webkit-app-region: no-drag;
-}
-.native::before {
-  content: "";
-  height: 18px;
-  width: 1px;
-  background: var(--edge);
-  margin-right: 8px;
-}
-.studio:has(.native) .st-top {
-  padding-right: calc(var(--workspace-controls-right, 12px) + 126px);
-}
 .st-top {
   gap: 3px;
 }
-.studio .projectTitle {
-  min-width: 62px;
-  max-width: 30%;
-  font-weight: 600;
-}
-.projectTitle span,
 .audioCard span {
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-}
-.resize {
-  position: relative;
-  z-index: 6;
-  touch-action: none;
-  cursor: col-resize;
-  user-select: none;
-  background: var(--edge);
-  -webkit-app-region: no-drag;
-}
-.resize:after {
-  content: "";
-  position: absolute;
-  inset: 0 -4px;
-}
-.resize:is(:hover, :focus-visible, :active) {
-  background: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
-}
-.resize[data-side="editor"] {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 1px;
-}
-.resize[data-side="media"] {
-  width: 1px;
+  text-overflow: ellipsis;
 }
 .st-settings input[type="text"] {
   min-width: 0;
@@ -842,20 +766,6 @@
 }
 .st-settings form {
   gap: 8px;
-}
-.list {
-  display: grid;
-  gap: 4px;
-  max-height: 43vh;
-  overflow: auto;
-}
-.studio .list button {
-  display: grid;
-  white-space: normal;
-  justify-content: stretch;
-  text-align: left;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 .enable {
   padding: 14px;
@@ -896,15 +806,6 @@
   border-radius: 2px;
 }
 @container studio (width<680px) {
-  .studio:has(.native) .st-top {
-    padding-right: 8px;
-    padding-top: var(--workspace-topbar-height, 52px);
-    height: calc(var(--workspace-topbar-height, 52px) + 37px);
-  }
-  .st-top .projectTitle {
-    flex: 1;
-    max-width: none;
-  }
   .st-top [data-slot="button"] {
     padding-inline: 5px;
   }
@@ -916,11 +817,7 @@
     scrollbar-width: none;
   }
 }
-@media (max-width: 950px) {
-  .resize[data-side="editor"] {
-    display: none;
-  }
-}
+
 .st-inspector label {
   white-space: nowrap;
 }
@@ -930,9 +827,7 @@
 .studio .st-inspector input[type="range"]:disabled {
   opacity: 0.25;
 }
-.studio .resize:hover {
-  box-shadow: 0 0 0 1px var(--primary);
-}
+
 @container studio (width<780px) {
   .st-inspector .st-wide {
     display: none;

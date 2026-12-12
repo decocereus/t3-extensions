@@ -1,13 +1,13 @@
-import type { ReactNode, CSSProperties } from "react";
-import { Resize, useStudioWidth } from "./Resize";
-import { ProjectPicker, type Project, type Library } from "./ProjectPicker";
+import type { CSSProperties } from "react";
+import { Resize, usePanelWidth } from "~/extensions/host/Resize";
+import type { ToolProps } from "~/extensions/host/Workspace";
 import { ExportDialog } from "./ExportDialog";
 import { AudioPreview, Mixer } from "./Audio";
-import { Music2, ChevronDown } from "lucide-react";
-import { randomUUID } from "../lib/utils";
-import { Button } from "../components/ui/button";
-import { Switch } from "../components/ui/switch";
-import { toastManager } from "../components/ui/toast";
+import { Music2 } from "lucide-react";
+import { randomUUID } from "~/lib/utils";
+import { Button } from "~/components/ui/button";
+import { Switch } from "~/components/ui/switch";
+import { toastManager } from "~/components/ui/toast";
 import { GenerationStatus } from "./GenerationStatus";
 import { useGT } from "gt-react";
 import styles from "./studio.module.css";
@@ -17,7 +17,6 @@ import {
   PanelLeft,
   StepForward,
   StepBack,
-  Clapperboard,
   Undo2,
   Redo2,
   Settings2,
@@ -40,7 +39,7 @@ import {
 } from "lucide-react";
 import { Generate, ModelPicker } from "./Generate";
 import { Timeline } from "./Timeline";
-import { call, message } from "./api";
+import { call, message } from "~/extensions/host/api";
 import {
   isGenerating,
   frames,
@@ -53,147 +52,8 @@ import {
   type Asset,
 } from "./model";
 
-interface Props {
-  controls?: ReactNode;
-  workspace?: string | undefined;
-  close: () => void;
-  thread: string;
-  brief: (text: string, frame: File) => void;
-}
-
-export default function Studio(props: Props) {
-  const gt = useGT();
-  const [url, setUrl] = useState("");
-  const [width, changeWidth] = useStudioWidth("studio:width", 860);
-  const [offline, setOffline] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reconnect when the local media process restarts.
-  useEffect(() => {
-    let live = true;
-    async function connect() {
-      try {
-        const info = await fetch("./studio-connect.json", { cache: "no-store" }).then((r) =>
-          r.json(),
-        );
-        if (!/^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{64}\/$/.test(info.url)) throw Error();
-        if (live) {
-          setUrl(info.url);
-          setOffline(false);
-        }
-      } catch {
-        if (live) {
-          setOffline(true);
-          setUrl("");
-        }
-      }
-    }
-    void connect();
-    const timer = setInterval(connect, 3500);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, []);
-  return (
-    <section
-      className={styles["studio"]}
-      aria-label={gt`Studio`}
-      style={{ "--studio-width": width + "px" } as CSSProperties}
-    >
-      <Resize
-        label={gt`Resize Studio`}
-        width={width}
-        change={changeWidth}
-        side="editor"
-        collapse={props.close}
-      />
-      {props.controls && <div className={styles.native}>{props.controls}</div>}
-      {url ? (
-        <LibraryHost key={url + props.thread} base={url} {...props} />
-      ) : (
-        <div className={styles["st-empty"]}>
-          <Clapperboard />
-          {offline
-            ? gt`Open Start Studio.command to connect the local editor.`
-            : gt`Connecting to Studio…`}
-          <button onClick={props.close}>{gt`Back to thread`}</button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function LibraryHost({ base, ...props }: Props & { base: string }) {
-  const gt = useGT();
-  const [entry, setEntry] = useState<Project>();
-  const [library, setLibrary] = useState("");
-  const [error, setError] = useState("");
-  const [choosing, setChoosing] = useState(false);
-  const { workspace, thread } = props;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Resolve the local project binding only after the companion identifies this library.
-  useEffect(() => {
-    let live = true;
-    void call<Library>(base, "projects")
-      .then((lib) => {
-        if (!live) return;
-        const prefix = "studio:binding:" + lib.libraryId + ":";
-        const remembered =
-          localStorage.getItem(prefix + thread) ??
-          (workspace ? localStorage.getItem(prefix + "workspace:" + workspace) : null);
-        const found = lib.projects.find((item) => item.id === remembered);
-        const first = found ?? lib.projects[0];
-        if (first && (found || (!remembered && lib.projects.length === 1)))
-          localStorage.setItem(prefix + thread, first.id);
-        setEntry(first);
-        setLibrary(prefix);
-        if (!found && (remembered || lib.projects.length > 1)) setChoosing(true);
-      })
-      .catch((e) => {
-        if (live) setError(message(e));
-      });
-    return () => {
-      live = false;
-    };
-  }, [base, workspace, thread]);
-  if (!entry)
-    return (
-      <div className={styles["st-empty"]}>
-        {error ? gt`Restart the Studio companion to load video projects.` : gt`Opening Studio…`}
-        <Button onClick={props.close}>{gt`Close Studio`}</Button>
-      </div>
-    );
-  return (
-    <>
-      <Editor
-        {...props}
-        key={entry.id}
-        url={entry.id === "default" ? base : base + "project/" + entry.id + "/"}
-        current={entry}
-        choose={() => setChoosing(true)}
-      />
-      {choosing && (
-        <ProjectPicker
-          base={base}
-          current={entry}
-          close={() => setChoosing(false)}
-          select={(item) => {
-            localStorage.setItem(library + thread, item.id);
-            if (workspace) localStorage.setItem(library + "workspace:" + workspace, item.id);
-            setEntry(item);
-            setChoosing(false);
-          }}
-        />
-      )}
-    </>
-  );
-}
 type Moment = { cut: Cut; time: number };
-function Editor({
-  url,
-  close,
-  brief,
-  current,
-  choose,
-}: Props & { url: string; current: Project; choose: () => void }) {
+export default function Studio({ url, close, brief, current }: ToolProps) {
   const gt = useGT();
   const [view] = useState(() => randomUUID());
   const handled = useRef("");
@@ -209,7 +69,7 @@ function Editor({
   const [hidden, setBinHidden] = useState(
     () => localStorage.getItem("studio:mediaHidden") === "true",
   );
-  const [binWidth, changeBinWidth] = useStudioWidth("studio:mediaWidth", 235);
+  const [binWidth, changeBinWidth] = usePanelWidth("studio:mediaWidth", 235);
   function setHidden(value: boolean) {
     setBinHidden(value);
     localStorage.setItem("studio:mediaHidden", String(value));
@@ -528,7 +388,7 @@ function Editor({
   return (
     <div
       ref={editor}
-      className={styles["st-editor"]}
+      className={styles.studio + " " + styles["st-editor"]}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -601,18 +461,6 @@ function Editor({
           >
             <PanelLeft />
           </ToolButton>
-          <button
-            disabled={!!busy}
-            aria-label={gt`Video projects`}
-            className={styles.projectTitle}
-            onClick={() => {
-              setPlaying(false);
-              choose();
-            }}
-          >
-            <span>{current.name}</span>
-            <ChevronDown />
-          </button>
           <i />
           <ToolButton
             disabled={locked || !history.undo.length}
@@ -669,9 +517,6 @@ function Editor({
             <Upload />
             {gt`Export`}
           </Button>
-          <ToolButton onClick={close} label={gt`Close Studio`}>
-            <X />
-          </ToolButton>
         </div>
         {data.output && data.output.id !== dismissedExport && (
           <div className={styles.job}>

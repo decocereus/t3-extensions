@@ -1,9 +1,9 @@
-import { Button } from "../components/ui/button";
+import { Button } from "~/components/ui/button";
 import { useGT } from "gt-react";
 import styles from "./studio.module.css";
 import { useEffect, useState } from "react";
 import { Video, X, ImagePlus } from "lucide-react";
-import { call, message } from "./api";
+import { call, message } from "~/extensions/host/api";
 import { frames, models, isGenerating, type Snapshot } from "./model";
 
 export function ModelPicker({ id, onChange }: { id: string; onChange: (id: string) => void }) {

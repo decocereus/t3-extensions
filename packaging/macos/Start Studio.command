@@ -34,4 +34,4 @@ fi
 if (( $# > 0 )); then
   project="${1:A}"
 fi
-exec "$PWD/runtime/node" "$PWD/studio/background.mjs" start "$project"
+exec "$PWD/runtime/node" "$PWD/host/background.mjs" start "$project"

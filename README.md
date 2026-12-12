@@ -1,11 +1,80 @@
 # T3 Extensions
 
-Private source for the Studio video editor and its integration with T3 Code. This first snapshot matches Studio on T3 Code Nightly 0.1.16-nightly.20261212.6106.
+One custom T3 Code frontend with a project picker and a set of independently enabled tools. Open **Tools** in a desktop thread, choose a folder, then switch between **Studio** and **Clips**.
 
-- `integration/upstream.json` pins the T3 revision. Apply `integration/t3.patch` in a clean checkout of that revision, then copy `apps/web/src/studio` to the same location in T3.
-- In the T3 checkout run `vp i --frozen-lockfile`, then run `vp build` from `apps/web`. Copy the resulting web distribution into `Frontend/` here.
-- The portable companion and MCP adapter read `Frontend/studio-connect.json`. Start the companion with `node studio/server.mjs "/absolute/path/to/video-project"`. Open the built folder through **View → Use Custom Frontend**. The desktop app supplies the T3 backend.
-- Run `node --test studio/studio.test.mjs` with Node 26, FFmpeg 9 and FFprobe. The tests create disposable media and simulate the generation provider.
-- The private Apple Silicon packaging templates are in `packaging/macos/`. The portable release also includes a Node runtime, media binaries, dependency notices and the T3 license. Those binaries, user projects and application state are excluded from Git.
+| Tool | What it does | What it writes |
+| --- | --- | --- |
+| [Studio](plugins/studio) | Edit a timeline, mix audio, generate media with an approved quote, or ask a T3 agent to edit a shot | Project timeline, media catalog, previews, local receipts and exports |
+| [Clips](plugins/clips) | Cut consecutive segments from a local file or direct HTTPS media URL | MP4s and clip metadata in a separate folder for each run |
 
-The integration uses code from [T3 Code](https://github.com/pingdotgg/t3code) under [its MIT license](integration/T3-LICENSE).
+Clips can send an MP4 to Studio’s media bin in the same project. The transfer stays on disk. The user decides whether to add it to the timeline.
+
+## Start from source
+
+Use Node 26, Git, Vite+ (`vp`), FFmpeg 9 with libx264, and FFprobe. The supported T3 desktop release is **0.1.16-nightly.20261212.6106**. The upstream tag and exact commit are in [upstream.json](integration/upstream.json).
+
+```sh
+git clone https://github.com/decocereus/t3-extensions.git
+cd t3-extensions
+npm run check
+npm start -- "$HOME/T3 Projects"
+```
+
+The first check downloads the pinned T3 source and dependencies. It runs the offline tests, builds the frontend, typechecks the integrated web app and lints the changed T3 files. For later builds use `npm run build`. To run just the offline tests use `npm test`.
+
+In T3 Code choose **View → Use Custom Frontend**, select the generated `Frontend` directory, and review the trust prompt. The companion runs on loopback until you press Control-C. For background operation on macOS, stop the foreground process, then use `node host/background.mjs start "$HOME/T3 Projects"`. Use `node host/background.mjs stop` to stop it and disable login startup. **View → Restore Bundled Frontend** returns T3 to its original UI.
+
+Only run one companion per build and one writer per library. Avoid sharing the same writable project with a separate installation. Use a copy of an existing Studio library to try a development build. Never publish the running Frontend folder, which contains a private connection file.
+
+## Projects are folders
+
+The argument to `npm start` may be a normal directory, a Git checkout or an existing Studio library. A missing directory is created. Git is needed for building the software. Opening or creating a project never runs Git in the user's folder.
+
+The root folder is available immediately as the default project. In **Tools**, open the folder menu and name a new project to create an independent directory. Existing Studio project IDs, timelines and media paths are preserved. A project can use several tools.
+
+```text
+My library/
+  Projects/
+    <id>/
+      project.json          # stable ID, display name and schema version
+      Clips/<run-id>/       # saved videos and clips.json
+      timeline.json         # Studio cut
+      assets.json           # Studio media index, after import
+      media/                # local originals and previews
+      exports/              # rendered files
+```
+
+The T3 workspace and thread remember the active project on this device. Each thread also remembers its last tool. Project contents stay in the folder. Switching tools unmounts the previous view, so Studio's in-memory undo stack and live scene references end. Saved work stays on disk. To move a project, keep the entire folder together.
+
+For agent editing, register the absolute Node executable with the absolute path to `plugins/studio/server/mcp.mjs` as its argument in T3's project MCP settings. See the [Studio guide](packaging/macos/Studio%20guide.md) for the eight tools and generation controls. Sume is optional. No credentials are bundled.
+
+## Try Clips
+
+Paste a direct public HTTPS video URL or drop a local video. Choose a start time, a length of 1–60 seconds and a count of 1–6. A short final clip ends at the source boundary. The 512 MiB source limit applies to links and uploads. The temporary input is removed after processing. Results stay in the project even if the source link expires.
+
+This first version uses timed cuts. It does not select highlights automatically or resolve YouTube pages, streaming playlists, private-network URLs or sites that require a login. Only use footage you have permission to edit.
+
+## Manage extensions
+
+```sh
+npm run plugins -- list
+npm run plugins -- disable clips
+npm run plugins -- enable clips
+```
+
+To bring in another plugin, fetch a dedicated plugin repository at a full Git commit SHA. Use a local path or a credential-free HTTPS URL.
+
+```sh
+npm run plugins -- install "$PLUGIN_REPO" "$COMMIT_SHA"
+# Inspect the fetched source in plugins/ before enabling.
+npm run plugins -- enable "$PLUGIN_ID"
+npm run check
+```
+
+Stop the companion before rebuilding. Restart it after changing the enabled set. Installation alone does not execute the plugin. **An enabled plugin has desktop and local process access.** A pinned commit identifies the source, not whether it is trustworthy. Only enable code you trust. See [the plugin contract](docs/plugins.md).
+
+## Repository layout
+
+The tag `studio-6106` preserves the Studio source that shipped before the shared host. The [T3 patch](integration/t3.patch) adds one Tools entry point. The [host](host) owns project selection, the loopback connection and plugin routing. [plugins.json](plugins.json) controls which modules are built and loaded. [Packaging](packaging/macos) contains launcher templates for the portable Mac build. The repository does not include user footage, local settings, packaged binaries or build output.
+
+The custom frontend uses [T3 Code](https://github.com/pingdotgg/t3code) under [its MIT license](integration/T3-LICENSE). This is an independent project.

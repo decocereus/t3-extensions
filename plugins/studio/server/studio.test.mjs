@@ -5,7 +5,10 @@ import * as NodePath from "node:path";
 import * as NodeOS from "node:os";
 import * as NodeFSP from "node:fs/promises";
 import { generator, request } from "./generate.mjs";
-import { start } from "./server.mjs";
+import { start as startHost } from "../../../host/server.mjs";
+import { loadPlugins } from "../../../host/registry.mjs";
+const studio = await loadPlugins(["studio"]);
+const start = (root, connection, provider) => startHost(root, connection, provider, studio);
 import { run, ingest, render } from "./media.mjs";
 const spec = {
   model: "seedance-2.5",
@@ -460,7 +463,7 @@ NodeTest.test(
 );
 
 NodeTest.test("A staged frontend activates once and respects a later custom rebuild", async (t) => {
-  const { activatePending, frontendId } = await import("./frontend.mjs");
+  const { activatePending, frontendId } = await import("../../../host/frontend.mjs");
   const dir = await temp(t),
     index = NodePath.join(dir, "index.html");
   const pending = NodePath.join(dir, ".studio-next");

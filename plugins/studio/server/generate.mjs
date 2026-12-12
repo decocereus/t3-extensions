@@ -1,7 +1,7 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-import { models, validRatio } from "../apps/web/src/studio/model.ts";
+import { models, validRatio } from "../web/model.ts";
 import { run } from "./media.mjs";
 
 export function request(spec, dir) {

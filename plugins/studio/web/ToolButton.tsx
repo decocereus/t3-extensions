@@ -1,6 +1,6 @@
-import { Button } from "../components/ui/button";
+import { Button } from "~/components/ui/button";
 import type { ComponentProps } from "react";
-import { Tooltip, TooltipTrigger, TooltipPopup } from "../components/ui/tooltip";
+import { Tooltip, TooltipTrigger, TooltipPopup } from "~/components/ui/tooltip";
 
 export function ToolButton({ label, ...props }: ComponentProps<"button"> & { label: string }) {
   return (

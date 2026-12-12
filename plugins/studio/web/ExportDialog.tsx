@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useGT } from "gt-react";
-import { Button } from "../components/ui/button";
+import { Button } from "~/components/ui/button";
 import styles from "./studio.module.css";
 import type { OutputSettings } from "./model";
 

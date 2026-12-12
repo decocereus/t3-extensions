@@ -1,7 +1,7 @@
 import { useState } from "react";
-import styles from "./studio.module.css";
+import styles from "./host.module.css";
 
-export function useStudioWidth(storageKey: string, fallback: number) {
+export function usePanelWidth(storageKey: string, fallback: number) {
   const [size, resize] = useState(() => Number(localStorage.getItem(storageKey)) || fallback);
   return [
     size,

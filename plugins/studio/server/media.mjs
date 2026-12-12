@@ -2,7 +2,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 import * as NodeFSP from "node:fs/promises";
-import { frames, validate } from "../apps/web/src/studio/model.ts";
+import { frames, validate } from "../web/model.ts";
 
 export function run(tool, args, input = "", timeout = 3600000, signal, onOutput) {
   return new Promise((resolve, reject) => {

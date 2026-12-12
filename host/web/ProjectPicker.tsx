@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useGT } from "gt-react";
-import { Button } from "../components/ui/button";
+import { Button } from "~/components/ui/button";
 import { call, message } from "./api";
-import styles from "./studio.module.css";
+import styles from "./host.module.css";
 
 export type Project = { id: string; name: string; path: string };
-export type Library = { libraryId: string; projects: Project[] };
+export type Library = { libraryId: string; plugins: string[]; projects: Project[] };
 export function ProjectPicker({
   base,
   current,
@@ -35,7 +35,7 @@ export function ProjectPicker({
   return (
     <dialog
       className={styles["st-settings"]}
-      aria-label={gt`Video projects`}
+      aria-label={gt`Projects`}
       onCancel={close}
       ref={(el) => {
         if (el && !el.open) {
@@ -46,7 +46,7 @@ export function ProjectPicker({
         }
       }}
     >
-      <strong>{gt`Video projects`}</strong>
+      <strong>{gt`Projects`}</strong>
       <form
         className={styles["st-row"]}
         onSubmit={(e) => {
@@ -78,7 +78,7 @@ export function ProjectPicker({
           </button>
         ))}
       </div>
-      <small>{gt`This thread remembers its video project. Other threads can open the same cut. Changing projects clears panel undo history.`}</small>
+      <small>{gt`This thread remembers its project. Other threads can open the same cut. Changing projects clears panel undo history.`}</small>
       <Button size="sm" variant="outline" onClick={close}>{gt`Close`}</Button>
     </dialog>
   );

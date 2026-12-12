@@ -7,7 +7,7 @@ Private Apple Silicon build for macOS 26
    Studio runs in the background and starts at login.
 3. In T3 Code Nightly choose View > Use Custom Frontend. Browse to the
    Frontend folder here. Review the trust prompt and open a local thread.
-4. Click Studio in the thread header. Try the shot picker, then Ask agent.
+4. Click Tools in the thread header. Choose Studio or Clips.
 
 To switch back, choose View > Restore Bundled Frontend. Stop the local
 companion and turn off login startup with Stop Studio.command.
