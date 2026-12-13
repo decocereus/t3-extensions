@@ -6,10 +6,11 @@ Private Apple Silicon build for macOS 26
 2. Double-click Start Studio.command. Close the window when ready.
    Studio runs in the background and starts at login.
 3. In T3 Code Nightly choose View > Use Custom Frontend. Browse to the
-   Frontend folder here. Review the trust prompt and open a local thread.
-4. Click Tools in the thread header. Choose Studio or Clips, or open
-   Extensions to install, enable, reload, disable, or uninstall tools
-   without rebuilding or restarting T3.
+   Frontend folder here and review the trust prompt.
+4. Choose Tools in the sidebar, select Studio or Clips and create a
+   thread. Reopen it from the sidebar. You can also open Tools in an
+   existing thread's header to keep your conversation beside the editor.
+5. Choose Extensions in the sidebar to manage tools without restarting T3.
 
 To switch back, choose View > Restore Bundled Frontend. Stop the local
 companion and turn off login startup with Stop Studio.command. Disabling

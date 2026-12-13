@@ -1,6 +1,6 @@
 # T3 Extensions
 
-Open **Tools** in a T3 Code desktop thread, choose a project, then switch between **Studio** and **Clips**. Use **Extensions** to install or disable tools while T3 is running. The same frontend works with any set of extensions, including an empty one.
+Open **Tools** in the T3 Code desktop sidebar to start a tool thread or return to a recent one. **Extensions** opens the manager, where you can install or disable tools while T3 is running. Both entries remain available even when no tools are enabled.
 
 | Tool | What it does | What it writes |
 | --- | --- | --- |
@@ -50,6 +50,14 @@ npm run upstream -- rollback
 
 A missing release tag, incompatible patch, failed check or changed build stops the update. Keep customizations in the host, integration patch or plugin sources. Direct edits inside Frontend are detected and left alone. For an older build without a manifest, stop the companion, keep the whole old installation as a backup and build in a new directory. Reopen the same project folder. Backups under `.updates/` exclude the private connection. Rollback restores only the custom frontend and its pin. The desktop app, settings, projects and enabled plugin sources stay in place.
 
+## Start a tool thread
+
+Choose **Tools** in the sidebar, then select a tool and name the thread. The T3 project determines where the conversation lives. The media project determines which files the tool opens. Choose a new media project for an independent cut. Two threads connected to the same media project share its files and timeline.
+
+The thread appears in the normal T3 sidebar. Creating it does not send a prompt or start an agent. Open **Chat** to work alongside the editor. In Studio, **Ask agent** puts the frame and scene reference in the draft for you to review.
+
+The tool and media project association stays on this device. Renaming the thread keeps its association. Removing a thread leaves the media project on disk. To use a tool alongside an existing conversation, open **Tools** in that thread's header.
+
 ## Projects are folders
 
 The argument to `npm start` may be a normal directory, a Git checkout or an existing Studio library. A missing directory is created. Git is needed for building the software. Opening or creating a project never runs Git in the user's folder.
@@ -92,6 +100,6 @@ Only enable native extensions you trust. A native worker runs with your account'
 
 ## Repository layout
 
-The tag `studio-6106` preserves the Studio source that shipped before the shared host. The [T3 patch](integration/t3.patch) adds one Tools entry point. The [host](host) owns project selection, the loopback connection and extension routing. [plugins.json](plugins.json) sets the initial selection of built-in tools. The companion remembers subsequent choices in its extension store. [Packaging](packaging/macos) contains launcher templates for the portable Mac build. The repository does not include user footage, local settings, packaged binaries or build output.
+The tag `studio-6106` preserves the Studio source that shipped before the shared host. The [T3 patch](integration/t3.patch) connects Tools and Extensions to T3's sidebar and thread views. The [host](host) owns project selection, the loopback connection and extension routing. [plugins.json](plugins.json) sets the initial selection of built-in tools. The companion remembers subsequent choices in its extension store. [Packaging](packaging/macos) contains launcher templates for the portable Mac build. The repository does not include user footage, local settings, packaged binaries or build output.
 
 The custom frontend uses [T3 Code](https://github.com/pingdotgg/t3code) under [its MIT license](integration/T3-LICENSE). This is an independent project.

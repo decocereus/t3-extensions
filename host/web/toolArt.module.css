@@ -1,0 +1,36 @@
+.art {
+  --art-surface: var(--card, var(--background));
+  --art-ink: var(--contrast-foreground, var(--foreground));
+  --art-primary: var(--primary, var(--ring, var(--art-ink)));
+  --art-tint: color-mix(in srgb, var(--art-ink) 68%, var(--art-surface));
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+  color: var(--art-tint);
+  background: color-mix(in srgb, var(--art-tint) 9%, var(--art-surface));
+  pointer-events: none;
+  user-select: none;
+}
+
+.art[data-kind="studio"] {
+  --art-tint: color-mix(in oklch, var(--art-primary) 66%, #719cff);
+}
+
+.art[data-kind="clips"] {
+  --art-tint: color-mix(in oklch, var(--art-primary) 24%, #af70e5);
+}
+
+.diagram {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3.12;
+  min-height: 66px;
+  max-height: 134px;
+}
+
+@container studio (width < 540px) {
+  .diagram {
+    min-height: 52px;
+  }
+}

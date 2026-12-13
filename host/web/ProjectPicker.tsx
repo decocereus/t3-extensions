@@ -12,11 +12,14 @@ export function ProjectPicker({
   current,
   select,
   close,
+  home = false,
 }: {
   base: string;
   current: Project;
   select: (item: Project) => void;
   close: () => void;
+  /** Opened from Tools home, where the choice is a default rather than one thread's project. */
+  home?: boolean;
 }) {
   const gt = useGT();
   const [items, setItems] = useState([current]);
@@ -48,7 +51,7 @@ export function ProjectPicker({
     }
   }
   return (
-    <Dialog label={gt`Projects`} icon={<FolderOpen />} close={close}>
+    <Dialog label={home ? gt`Media projects` : gt`Projects`} icon={<FolderOpen />} close={close}>
       <form
         className={styles["st-row"]}
         onSubmit={(event) => {
@@ -79,11 +82,15 @@ export function ProjectPicker({
             onClick={() => select(item)}
           >
             <span>{item.name}</span>
-            <small>{item.path}</small>
+            {!home && <small>{item.path}</small>}
           </button>
         ))}
       </div>
-      <small>{gt`This thread remembers its project. Switching clears undo history.`}</small>
+      <small>
+        {home
+          ? gt`This sets the default media project for new tool threads. Existing threads keep their projects.`
+          : gt`This thread remembers its project. Switching clears undo history.`}
+      </small>
       <Button size="sm" variant="outline" onClick={close}>
         {gt`Close`}
       </Button>

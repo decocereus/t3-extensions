@@ -18,7 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { stageHost } from "../scripts/compile.mjs";
+import { lintTargets, stageHost } from "../scripts/compile.mjs";
 import { hash, readJSON, receipt, repo, root, seal, writeJSON } from "../scripts/upstream-lib.mjs";
 import { seal as signRelease } from "./feed.mjs";
 
@@ -182,4 +182,60 @@ test("The staged host contains no extension code or imports", (t) => {
   rmSync(join(target, ".managed"));
   assert.throws(() => stageHost(target, next), /not generated/);
   assert.ok(existsSync(join(target, "host")));
+});
+
+test("Host lint targets come from valid touched TS/TSX paths in the patch", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "t3-lint-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const patch = join(dir, "t3.patch");
+  writeFileSync(
+    patch,
+    [
+      "diff --git a/apps/web/src/routes/_chat.$threadId.tsx b/apps/web/src/routes/_chat.$threadId.tsx",
+      "--- a/apps/web/src/routes/_chat.$threadId.tsx",
+      "+++ b/apps/web/src/routes/_chat.$threadId.tsx",
+      "@@ -1,2 +1,3 @@",
+      "+++ b/apps/web/src/ignored-in-hunk.ts",
+      "diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx",
+      "--- /dev/null",
+      "+++ b/apps/web/src/components/Sidebar.tsx",
+      "@@ -0,0 +1 @@",
+      "+export const Sidebar = () => null;",
+      "diff --git a/apps/web/src/bootstrap.ts b/apps/web/src/bootstrap.ts",
+      "--- a/apps/web/src/bootstrap.ts",
+      "+++ b/apps/web/src/bootstrap.ts",
+      "diff --git a/apps/web/src/bootstrap.ts b/apps/web/src/bootstrap.ts",
+      "--- a/apps/web/src/bootstrap.ts",
+      "+++ b/apps/web/src/bootstrap.ts",
+      "diff --git a/apps/web/src/styles.css b/apps/web/src/styles.css",
+      "--- a/apps/web/src/styles.css",
+      "+++ b/apps/web/src/styles.css",
+      "diff --git a/apps/server/src/index.ts b/apps/server/src/index.ts",
+      "--- a/apps/server/src/index.ts",
+      "+++ b/apps/server/src/index.ts",
+      "diff --git a/apps/web/src/old.ts b/apps/web/src/old.ts",
+      "--- a/apps/web/src/old.ts",
+      "+++ /dev/null",
+    ].join("\n") + "\n",
+  );
+  assert.deepEqual(lintTargets(patch), [
+    "apps/web/src/extensions",
+    "apps/web/src/routes/_chat.$threadId.tsx",
+    "apps/web/src/components/Sidebar.tsx",
+    "apps/web/src/bootstrap.ts",
+  ]);
+
+  const current = lintTargets();
+  assert.equal(current[0], "apps/web/src/extensions");
+  assert.ok(current.includes("apps/web/src/bootstrap.ts"));
+
+  for (const bad of [
+    "apps/web/src/$(whoami).tsx",
+    "apps/web/src/${HOME}.tsx",
+    "apps/web/src/a;b.ts",
+    "apps/web/src/../escape.ts",
+  ]) {
+    writeFileSync(patch, `--- a/x\n+++ b/${bad}\n`);
+    assert.throws(() => lintTargets(patch), /Invalid lint target/);
+  }
 });
