@@ -30,3 +30,6 @@ receipt-*.json
 *.webm
 *.m4a
 .updates/
+
+.wrangler/
+.dev.vars*

@@ -62,12 +62,12 @@ export function Upstream({ base }: { base: string }) {
   }
   function description() {
     if (state?.phase === "building")
-      return gt`Building and testing the matching T3 release. You can close this dialog and keep working.`;
+      return gt`Preparing the matching T3 release. You can close this dialog and keep working.`;
     if (state?.phase === "applying") return gt`Installing the checked build…`;
     if (applied) return gt`Update installed. Reload this window to finish.`;
     if (ready)
       return gt`The build passed its checks. Save your work before applying. T3 may reload all windows and clear undo history.`;
-    return gt`Build the matching T3 release with your enabled tools. This downloads source and dependencies and requires Git and Vite+ on this Mac.`;
+    return gt`Get the matching T3 release with your enabled tools. Local source builds require Git and Vite+.`;
   }
   if (!mismatch) return null;
   const title = gt`Repair Tools for this T3 version`;
@@ -124,7 +124,7 @@ export function Upstream({ base }: { base: string }) {
                 size="sm"
                 disabled={waiting}
                 onClick={() => void update(false)}
-              >{gt`Rebuild`}</Button>
+              >{gt`Retry`}</Button>
             )}
             {applied && (
               <Button

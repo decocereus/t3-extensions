@@ -1,3 +1,4 @@
+import { configuredFeed, download } from "./prebuilt.mjs";
 import {
   existsSync,
   realpathSync,
@@ -103,14 +104,29 @@ function discard(saved, kind) {
     console.warn("Kept an older build in .updates for inspection.");
   }
 }
-function prepare(pin, local, check) {
+async function prepare(version, local, check, source) {
   const expected = current();
   const before = inputs();
   const dir = mkdtempSync(join(work, "stage-"));
   const name = dir.slice(work.length + 1);
   const candidate = candidateFor(name);
   try {
-    compile(pin, candidate, { check, fresh: !local });
+    const pinned = readJSON(pinFile);
+    const config = local || source ? null : configuredFeed();
+    let pin;
+    if (config) {
+      console.log("Downloading a signed build for", version);
+      pin = await download(version, candidate, config);
+      if (!pin)
+        throw Error(
+          "No prebuilt release matches this T3 version and your enabled tools yet. Retry later or build with --source.",
+        );
+    } else {
+      pin = local ? pinned : resolveRelease(version);
+    }
+    if (pin.tag === pinned.tag && pin.commit !== pinned.commit)
+      throw Error("The pinned upstream tag moved. Inspect it first.");
+    if (!config) compile(pin, candidate, { check, fresh: !local });
     verify(candidate);
     if (inputs() !== before) throw Error("The extension source changed while building. Try again.");
     const old = existsSync(pending) ? readJSON(pending) : null;
@@ -120,7 +136,7 @@ function prepare(pin, local, check) {
     rmSync(dir, { recursive: true, force: true });
     throw error;
   }
-  console.log("Ready", pin.tag);
+  console.log("Ready", readJSON(pending).pin.tag);
 }
 async function apply(rollback, desktop, explicit) {
   const marker = rollback ? previous : pending;
@@ -222,10 +238,7 @@ export async function run(action = "status", args = []) {
     if (action === "overlay") return compile(readJSON(pinFile), null, { prepareOnly: true });
     const desktop = local || action === "rollback" || explicit ? null : installedVersion(requested);
     if (action !== "apply" && action !== "rollback") {
-      const pin = local ? readJSON(pinFile) : resolveRelease(desktop ?? explicit);
-      if (pin.tag === readJSON(pinFile).tag && pin.commit !== readJSON(pinFile).commit)
-        throw Error("The pinned upstream tag moved. Inspect it first.");
-      prepare(pin, local, action !== "build");
+      await prepare(desktop ?? explicit, local, action !== "build", args.includes("--source"));
       if (action === "prepare") return;
     }
     if (args.includes("--build") && readJSON(pending).build !== args[args.indexOf("--build") + 1])

@@ -18,7 +18,9 @@ export async function prepareDesktop(bridge: DesktopBridge, expected?: string) {
   const toast = toastManager.add({
     type: "loading",
     title: m(msg("Preparing Tools for the T3 update…")),
-    description: m(msg("Building and testing your enabled tools. T3 will restart when ready.")),
+    description: m(
+      msg("Checking the matching release for your enabled tools. T3 will restart when ready."),
+    ),
     timeout: 0,
   });
   try {
