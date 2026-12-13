@@ -85,7 +85,7 @@ jobs:
 
   sign:
     needs: [targets, build]
-    if: always() && !cancelled() && needs.targets.result == 'success' && needs.targets.outputs.versions != '[]'
+    if: always() && !cancelled() && vars.T3_V2_FEED_READY == 'true' && needs.targets.result == 'success' && needs.targets.outputs.versions != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -108,14 +108,10 @@ jobs:
           echo "T3_COMMIT=$commit" >> "$GITHUB_ENV"
       - name: Sign without running build output
         id: sign
+        if: vars.T3_V2_FEED_READY == 'true'
         env:
-          T3_V2_FEED_READY: ${{ vars.T3_V2_FEED_READY }}
-          T3_RELEASE_SIGNING_KEY: ${{ secrets.T3_RELEASE_SIGNING_KEY }}
+          T3_RELEASE_SIGNING_KEY: ${{ secrets.T3_V2_RELEASE_SIGNING_KEY }}
         run: |
-          if [ -z "$T3_RELEASE_SIGNING_KEY" ] && [ "$T3_V2_FEED_READY" != true ]; then
-            echo "::notice::No signing key is configured. Skipped signing."
-            exit 0
-          fi
           node delivery/release.mjs sign "$VERSION"
           echo "signed=true" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

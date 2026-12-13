@@ -55,7 +55,7 @@ jobs:
 
   release:
     needs: pack
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.T3_V2_FEED_READY == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # The catalog update also compares ETags, so a publisher outside this workflow cannot be overwritten.
@@ -87,17 +87,11 @@ jobs:
           echo "Extensions to publish: ${ids:-none}"
       - name: Sign without running build output
         id: sign
-        if: vars.T3_V2_FEED_READY != 'true' || steps.plan.outputs.ids != ''
+        if: vars.T3_V2_FEED_READY == 'true' && steps.plan.outputs.ids != ''
         env:
           IDS: ${{ steps.plan.outputs.ids }}
-          T3_V2_FEED_READY: ${{ vars.T3_V2_FEED_READY }}
-          T3_RELEASE_SIGNING_KEY: ${{ secrets.T3_RELEASE_SIGNING_KEY }}
-        # An empty list signs every extension, which only happens before the v2 feed is ready.
+          T3_RELEASE_SIGNING_KEY: ${{ secrets.T3_V2_RELEASE_SIGNING_KEY }}
         run: |
-          if [ -z "$T3_RELEASE_SIGNING_KEY" ] && [ "$T3_V2_FEED_READY" != true ]; then
-            echo "::notice::No signing key is configured. Skipped signing."
-            exit 0
-          fi
           read -ra ids <<< "$IDS"
           node delivery/release.mjs extension sign "${ids[@]}"
           echo "signed=true" >> "$GITHUB_OUTPUT"
@@ -129,9 +123,9 @@ jobs:
           state=$(node delivery/release.mjs catalog prepare)
           echo "state=$state" >> "$GITHUB_OUTPUT"
       - name: Sign the catalog
-        if: steps.catalog.outputs.state == 'changed'
+        if: vars.T3_V2_FEED_READY == 'true' && steps.catalog.outputs.state == 'changed'
         env:
-          T3_RELEASE_SIGNING_KEY: ${{ secrets.T3_RELEASE_SIGNING_KEY }}
+          T3_RELEASE_SIGNING_KEY: ${{ secrets.T3_V2_RELEASE_SIGNING_KEY }}
         run: node delivery/release.mjs catalog sign
       - name: Publish the catalog
         if: vars.T3_V2_FEED_READY == 'true' && steps.catalog.outputs.state == 'changed'
