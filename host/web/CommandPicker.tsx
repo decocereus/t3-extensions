@@ -100,7 +100,13 @@ export function CommandPicker({
   }
 
   return (
-    <Dialog label={gt`Commands`} icon={<Terminal />} close={close} className={styles.commandDialog}>
+    <Dialog
+      label={gt`Commands`}
+      icon={<Terminal />}
+      close={close}
+      closeLabel={gt`Close commands`}
+      className={styles.commandDialog}
+    >
       <div className={styles["st-row"]}>
         <input
           type="search"

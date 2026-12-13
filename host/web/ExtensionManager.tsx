@@ -530,7 +530,12 @@ function InstallDialog({
     }
   }
   return (
-    <Dialog label={gt`Install local extension`} icon={<FolderPlus />} close={close}>
+    <Dialog
+      label={gt`Install local extension`}
+      icon={<FolderPlus />}
+      close={close}
+      closeLabel={gt`Close install dialog`}
+    >
       <form
         className={styles["st-row"]}
         onSubmit={(event) => {
