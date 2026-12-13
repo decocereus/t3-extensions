@@ -56,7 +56,7 @@ export function Resize({
         const box = grip.parentElement!;
         const initial = box.getBoundingClientRect().width;
         const start = e.clientX;
-        const limit = Math.max(MIN, box.parentElement!.clientWidth - 260);
+        const limit = Math.max(MIN, box.offsetParent!.clientWidth - 260);
         grip.setPointerCapture(e.pointerId);
         grip.onpointermove = (event) => set(Math.min(limit, initial - (event.clientX - start)));
         grip.onlostpointercapture = () => {

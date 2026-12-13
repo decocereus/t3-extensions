@@ -612,3 +612,119 @@ button.extIdentity {
     padding-left: 20px;
   }
 }
+
+/* Native tool-thread layout and titlebar */
+.studio[data-layout="primary"] {
+  flex: 1 1 0%;
+  border-left: 0;
+}
+@media (max-width: 950px) {
+  .studio[data-layout="primary"] {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+  }
+}
+.toolToolbar {
+  gap: 6px;
+  -webkit-app-region: drag;
+}
+.toolToolbar :is(button, a, input, [role="button"]) {
+  -webkit-app-region: no-drag;
+}
+[data-popout-window-buttons] .studio[data-layout="primary"] .toolToolbar {
+  padding-left: var(--desktop-window-controls-inset, 90px);
+}
+[data-sidebar-state="collapsed"]:not([data-sidebar-drag-state="expanded"])
+  .studio[data-layout="primary"]
+  .toolToolbar,
+[data-sidebar-drag-state="collapsed"] .studio[data-layout="primary"] .toolToolbar {
+  padding-left: var(--workspace-titlebar-content-left, 12px);
+}
+@media (max-width: 767px) {
+  [data-sidebar-state="expanded"] .studio[data-layout="primary"] .toolToolbar {
+    padding-left: var(--workspace-titlebar-content-left, 12px);
+  }
+}
+.backBtn {
+  flex-shrink: 0;
+  padding: 5px 8px;
+}
+.toolToolbar .project {
+  max-width: 24%;
+  min-width: 48px;
+  flex-shrink: 1;
+}
+.threadTitle {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.toolGlyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--ink);
+}
+.toolGlyph svg {
+  width: 16px;
+  height: 16px;
+}
+.threadTitleText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--ink);
+}
+.handoffReturn {
+  flex-shrink: 0;
+  max-width: 180px;
+  border: 1px solid var(--edge);
+  background: var(--muted);
+  color: var(--ink);
+  font-size: 0.75rem;
+}
+.handoffReturn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chatToggle {
+  flex-shrink: 0;
+}
+.st-empty .st-row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+@container studio (width < 720px) {
+  .backBtnLabel {
+    display: none;
+  }
+}
+@container studio (width < 600px) {
+  .chatBtnLabel {
+    display: none;
+  }
+  .handoffReturn {
+    max-width: 132px;
+  }
+}
+@container studio (width < 540px) {
+  [data-popout-window-buttons] .studio[data-layout="primary"]:has(.native) .toolToolbar,
+  [data-sidebar-state="collapsed"]:not([data-sidebar-drag-state="expanded"])
+    .studio[data-layout="primary"]:has(.native)
+    .toolToolbar,
+  [data-sidebar-drag-state="collapsed"]
+    .studio[data-layout="primary"]:has(.native)
+    .toolToolbar {
+    padding-left: 6px;
+  }
+  .toolToolbar .project {
+    max-width: 30%;
+  }
+}

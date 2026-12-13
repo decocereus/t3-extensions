@@ -1,8 +1,36 @@
-import { existsSync, mkdtempSync, writeFileSync, mkdirSync, cpSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  cpSync,
+  rmSync,
+} from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { overlayId } from "./prebuilt.mjs";
 import { repo, root, seal, versionOf } from "./upstream-lib.mjs";
+
+const validLintTarget = /^apps\/web\/src\/(?:[A-Za-z0-9._$-]+\/)*[A-Za-z0-9._$-]+\.tsx?$/;
+
+export function lintTargets(patch = join(root, "integration/t3.patch")) {
+  const targets = new Set(["apps/web/src/extensions"]);
+  let inHunk = false;
+  for (const line of readFileSync(patch, "utf8").split(/\r?\n/)) {
+    if (line.startsWith("diff --git ") || line.startsWith("--- a/") || line === "--- /dev/null")
+      inHunk = false;
+    else if (line.startsWith("@@ ")) inHunk = true;
+    else if (!inHunk && line.startsWith("+++ b/apps/web/src/")) {
+      const file = line.slice(6);
+      if (!/\.tsx?$/.test(file)) continue;
+      if (!validLintTarget.test(file) || /(?:^|\/)\.{1,2}(?:\/|$)/.test(file))
+        throw Error("Invalid lint target in patch: " + file);
+      if (!file.startsWith("apps/web/src/extensions/")) targets.add(file);
+    }
+  }
+  return [...targets];
+}
 
 // The host never reads plugins/. Extensions are discovered by the companion at runtime.
 export function stageHost(target, pin, source = join(root, "host/web")) {
@@ -86,15 +114,7 @@ export function compile(pin, staging, { check = false, prepareOnly = false, fres
       ]);
       const tsgo = join(upstream, "node_modules/.bin/effect-tsgo");
       run(upstream, tsgo, ["tsc", "-p", "apps/web", "--noEmit"]);
-      run(upstream, tsgo, [
-        "vp",
-        "lint",
-        "apps/web/src/extensions",
-        "apps/web/src/bootstrap.ts",
-        "apps/web/src/components/desktopUpdate.logic.ts",
-        "apps/web/src/components/ChatView.tsx",
-        "apps/web/src/components/chat/ChatHeader.tsx",
-      ]);
+      run(upstream, tsgo, ["vp", "lint", ...lintTargets(patch)]);
     }
     run(web, "vp", ["build", "--outDir", staging]);
     seal(staging, pin, hostDigest);

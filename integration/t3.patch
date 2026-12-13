@@ -1,15 +1,40 @@
+diff --git a/apps/web/src/bootstrap.ts b/apps/web/src/bootstrap.ts
+index bb68a57a..6d259a63 100644
+--- a/apps/web/src/bootstrap.ts
++++ b/apps/web/src/bootstrap.ts
+@@ -1,3 +1,4 @@
++import { finishDesktopUpdate } from "./extensions/host/desktopSync";
+ import { showBootError } from "./lib/bootError";
+ import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
+ 
+@@ -11,8 +12,12 @@ for (const name of ["dispose", "asyncDispose"] as const) {
+ }
+ 
+ // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
+-export const boot = import("./main")
+-  .then(({ startup }) => startup)
++export const boot = finishDesktopUpdate()
++  .then(async (reloading) => {
++    if (reloading) return;
++    const { startup } = await import("./main");
++    return startup;
++  })
+   .catch((error: unknown) => {
+     if (!chunkLoadState.reloadScheduled) showBootError(error);
+   });
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 921d72b1..42d69214 100644
+index 470f4cd7..d72d00e6 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -1,3 +1,6 @@
+@@ -1,3 +1,7 @@
 +import { lazy, Suspense } from "react";
-+import { Blocks } from "lucide-react";
++import { Blocks, LayoutGrid } from "lucide-react";
++import { toolThreads, useOpenTools, useToolThread } from "../extensions/host/NativeTools";
 +import { Button } from "./ui/button";
  import { m } from "../i18n/messages";
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
  import { useGT, useMessages, plural, part as gtPart } from "gt-react";
-@@ -859,6 +862,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -859,6 +863,7 @@ export default function ChatView(props: ChatViewProps) {
      }
      return accepted;
    });
@@ -17,15 +42,51 @@ index 921d72b1..42d69214 100644
    const [isWorkspaceFileDragActive, setIsWorkspaceFileDragActive] = useState(false);
    const [optimisticBlobPreviews] = useState(createOptimisticBlobPreviews);
    const [heldOptimisticUserMessages, setHeldOptimisticUserMessages] = useState(() =>
-@@ -3924,6 +3928,7 @@ export default function ChatView(props: ChatViewProps) {
-       }}
-     />
-   ) : null;
-+  const showingTools = toolsOpen && !embedded && !rightPanelOpen && !backgroundThread;
-   const panelToggleControlProps = {
-     terminalAvailable: activeProject !== null,
-     terminalOpen: terminalUiState.terminalOpen,
-@@ -3935,8 +3940,18 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2032,6 +2037,25 @@ export default function ChatView(props: ChatViewProps) {
+   };
+   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+   const backgroundThread = use(BackgroundThreadContext);
++  const openToolsPage = useOpenTools();
++  const narrowTools = useMediaQuery("(max-width: 950px)");
++  // A pop-out shows its conversation only, and a draft has no thread to bind yet.
++  const toolThread = useToolThread(
++    isElectron && isServerThread && !embedded && !poppedOut ? routeThreadKey : null,
++  );
++  const showingTools = toolThread
++    ? !rightPanelOpen &&
++      (toolThread.layout === "tool" || (toolThread.layout === "split" && !narrowTools))
++    : toolsOpen && !embedded && !rightPanelOpen && !backgroundThread;
++  const toolFillsPane = showingTools && toolThread?.layout === "tool";
++  const openTools = (open: boolean) => {
++    if (toolThread) toolThreads.setLayout(routeThreadKey, open ? "tool" : "chat");
++    else setToolsOpen(open);
++  };
++  const revealChat = () => {
++    if (toolFillsPane) toolThreads.setLayout(routeThreadKey, "split");
++    else if (!toolThread && narrowTools) setToolsOpen(false);
++  };
+   const ownerDocument = view.document;
+   const scriptKeybindings =
+     useAtomValue(serverEnvironment.configValueAtom(environmentId))?.keybindings ??
+@@ -3245,7 +3269,7 @@ export default function ChatView(props: ChatViewProps) {
+   });
+ 
+   useChatShortcuts({
+-    enabled: activeThreadId !== null && !backgroundThread,
++    enabled: activeThreadId !== null && !backgroundThread && !toolFillsPane,
+     embedded,
+     composerElement: composerOverlayElement,
+     keybindings,
+@@ -3347,7 +3371,7 @@ export default function ChatView(props: ChatViewProps) {
+     copyActiveThreadReferenceStable,
+   ]);
+ 
+-  usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
++  usePasteToFocusComposer(embedded || toolFillsPane ? null : activeThreadId, composerRef);
+   // A delegated task is a remote thread's subagent.
+   const isSubagentThread =
+     activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
+@@ -3940,8 +3964,18 @@ export default function ChatView(props: ChatViewProps) {
      rightPanelAvailable: activeProject !== null,
      rightPanelOpen,
      rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
@@ -33,20 +94,20 @@ index 921d72b1..42d69214 100644
 -    onToggleThreadPanel: toggleThreadPanelStable,
 +    onToggleTerminal: showingTools
 +      ? () => {
-+          if (window.matchMedia("(max-width: 950px)").matches) setToolsOpen(false);
++          revealChat();
 +          toggleTerminalVisibilityStable();
 +        }
 +      : toggleTerminalVisibilityStable,
 +    onToggleThreadPanel: showingTools
 +      ? () => {
-+          if (window.matchMedia("(max-width: 950px)").matches) setToolsOpen(false);
++          revealChat();
 +          toggleThreadPanelStable();
 +        }
 +      : toggleThreadPanelStable,
      onToggleRightPanel: toggleRightPanelStable,
    } satisfies PanelLayoutControlsProps;
    const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
-@@ -3985,7 +4000,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3990,11 +4024,13 @@ export default function ChatView(props: ChatViewProps) {
        {embedded ? null : (
          <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
        )}
@@ -55,7 +116,22 @@ index 921d72b1..42d69214 100644
        <div
          className={cn(
            "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
-@@ -4024,9 +4039,29 @@ export default function ChatView(props: ChatViewProps) {
+           rightPanelMaximized ? "w-0 flex-none" : "flex-1",
++          // Under a full-size tool the chat keeps its layout, scroll position and composer.
++          toolFillsPane && "invisible absolute inset-0",
+         )}
+         data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
+         data-chat-column
+@@ -4003,7 +4039,7 @@ export default function ChatView(props: ChatViewProps) {
+             "--chat-header-height": embedded ? "0px" : "var(--workspace-topbar-height)",
+           } as CSSProperties
+         }
+-        inert={rightPanelMaximized}
++        inert={rightPanelMaximized || toolFillsPane}
+         onMouseUp={preventMiddleClickPasteOutsideEditable}
+       >
+         {embedded ? null : (
+@@ -4029,9 +4065,29 @@ export default function ChatView(props: ChatViewProps) {
                  className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
                />
              ) : null}
@@ -70,13 +146,13 @@ index 921d72b1..42d69214 100644
 +                  size="sm"
 +                  variant="ghost"
 +                  aria-label={gt`Tools`}
-+                  aria-pressed={toolsOpen && !rightPanelOpen}
++                  aria-pressed={showingTools}
 +                  onClick={() => {
 +                    if (rightPanelOpen) closePreviewPanelStable();
-+                    setToolsOpen(!toolsOpen || rightPanelOpen);
++                    openTools(true);
 +                  }}
 +                >
-+                  <Blocks />
++                  {toolThread ? <LayoutGrid /> : <Blocks />}
 +                  {gt`Tools`}
 +                </Button>
 +              </span>
@@ -86,42 +162,95 @@ index 921d72b1..42d69214 100644
                activeThreadEnvironmentId={activeThread.environmentId}
                activeThreadId={activeThread.id}
                isServerThread={isServerThread}
-@@ -4698,6 +4733,27 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4704,6 +4760,49 @@ export default function ChatView(props: ChatViewProps) {
          ) : null}
        </div>
  
-+      {showingTools ? (
-+        <Suspense fallback={null}>
-+          <WorkspaceTools
-+            controls={panelToggleControls}
-+            workspace={
-+              activeProject && !activeProject.isScratch
-+                ? activeProject.environmentId + ":" + activeProject.id
-+                : undefined
-+            }
-+            close={() => setToolsOpen(false)}
-+            thread={activeThreadKey ?? activeThread.id}
-+            brief={(text, frame) => {
-+              const composer = composerRef.current;
-+              if (composer?.insertTextAtEnd(text, { ensureLeadingBoundary: true })) {
-+                composer.addDroppedFiles([frame]);
-+                focusComposerStable();
-+              } else toastManager.add({ type: "error", title: gt`Unable to add to chat` });
-+            }}
-+          />
-+        </Suspense>
++      {showingTools || (toolThread && toolThread.layout !== "chat") ? (
++        // Hidden rather than unmounted, so a tool thread keeps its unsaved tool state.
++        <div className={showingTools ? "contents" : "hidden"}>
++          <Suspense fallback={null}>
++            <WorkspaceTools
++              controls={panelToggleControls}
++              workspace={
++                activeProject && !activeProject.isScratch
++                  ? activeProject.environmentId + ":" + activeProject.id
++                  : undefined
++              }
++              close={() => openTools(false)}
++              {...(toolThread
++                ? {
++                    toolThread: {
++                      binding: toolThread.binding,
++                      title: activeThread.title,
++                      chatOpen: toolThread.layout === "split",
++                      toggleChat: () =>
++                        toolThreads.setLayout(
++                          routeThreadKey,
++                          toolThread.layout === "split" ? "tool" : "split",
++                        ),
++                      openHome: () => openToolsPage("tools"),
++                      openExtensions: () => openToolsPage("extensions"),
++                      updateBinding: (binding) => toolThreads.update(routeThreadKey, binding),
++                    },
++                  }
++                : {})}
++              thread={activeThreadKey ?? activeThread.id}
++              brief={(text, frame) => {
++                const composer = composerRef.current;
++                if (composer?.insertTextAtEnd(text, { ensureLeadingBoundary: true })) {
++                  composer.addDroppedFiles([frame]);
++                  if (toolThread) revealChat();
++                  // The chat can take focus only after it is shown again.
++                  scheduleComposerFocusStable();
++                } else toastManager.add({ type: "error", title: gt`Unable to add to chat` });
++              }}
++            />
++          </Suspense>
++        </div>
 +      ) : null}
        {rightPanelPresent && activeThreadRef && !embedded ? (
          <ChatRightPanel
            ref={rightPanelTabsRef}
-@@ -4813,3 +4869,5 @@ function PreviewSessionSync(props: { readonly threadRef: ScopedThreadRef }) {
+@@ -4819,3 +4918,5 @@ function PreviewSessionSync(props: { readonly threadRef: ScopedThreadRef }) {
    usePreviewSession(props.threadRef);
    return null;
  }
 +
 +const WorkspaceTools = lazy(() => import("../extensions/host/Workspace"));
+diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
+index 2ed4e087..dd8c1526 100644
+--- a/apps/web/src/components/Sidebar.tsx
++++ b/apps/web/src/components/Sidebar.tsx
+@@ -271,6 +271,7 @@ import {
+ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
+ import { onNavigationBlocked } from "../lib/navigationBlockers";
++import { ToolsNavigation } from "../extensions/host/NativeTools";
+ import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
+ import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
+ import {
+@@ -1063,7 +1064,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+   const rangeSelectTo = useThreadSelectionStore((s) => s.rangeSelectTo);
+   const acknowledgeWoke = useAcknowledgeThreadWoke();
+   // A Settings or Usage modal keeps the thread behind it current.
+-  const routeTarget = useShownThreadRouteTarget().shownTarget;
++  const { shownTarget, toolsOpen } = useShownThreadRouteTarget();
++  // Tools is the current page while it is open, so no thread row is.
++  const routeTarget = toolsOpen ? null : shownTarget;
+   // Read matches, not location, so this agrees with the params routeTarget reads.
+   const routeUtilityPathname = useMatches({
+     select: (matches) =>
+@@ -3509,6 +3512,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+         className="min-h-full"
+         fixedHeader={
+           <SidebarGroup className="z-[1]">
++            <ToolsNavigation />
+             <SidebarThreadHeader
+               hasProjects={projectGroups.length > 0}
+               projectScope={
 diff --git a/apps/web/src/components/chat/ChatHeader.tsx b/apps/web/src/components/chat/ChatHeader.tsx
-index c1f1adfd..327b4786 100644
+index 6c0a6546..db04dc77 100644
 --- a/apps/web/src/components/chat/ChatHeader.tsx
 +++ b/apps/web/src/components/chat/ChatHeader.tsx
 @@ -55,6 +55,7 @@ import { GuestShareIndicator } from "./GuestShareControls";
@@ -167,30 +296,6 @@ index c1f1adfd..327b4786 100644
            <>
              <WorkspaceBreadcrumbItem>
                <SharedTooltipTrigger
-diff --git a/apps/web/src/bootstrap.ts b/apps/web/src/bootstrap.ts
-index bb68a57a..6d259a63 100644
---- a/apps/web/src/bootstrap.ts
-+++ b/apps/web/src/bootstrap.ts
-@@ -1,3 +1,4 @@
-+import { finishDesktopUpdate } from "./extensions/host/desktopSync";
- import { showBootError } from "./lib/bootError";
- import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
- 
-@@ -11,8 +12,12 @@ for (const name of ["dispose", "asyncDispose"] as const) {
- }
- 
- // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
--export const boot = import("./main")
--  .then(({ startup }) => startup)
-+export const boot = finishDesktopUpdate()
-+  .then(async (reloading) => {
-+    if (reloading) return;
-+    const { startup } = await import("./main");
-+    return startup;
-+  })
-   .catch((error: unknown) => {
-     if (!chunkLoadState.reloadScheduled) showBootError(error);
-   });
 diff --git a/apps/web/src/components/desktopUpdate.logic.ts b/apps/web/src/components/desktopUpdate.logic.ts
 index ad7a5432..d82c628c 100644
 --- a/apps/web/src/components/desktopUpdate.logic.ts
@@ -234,3 +339,270 @@ index ad7a5432..d82c628c 100644
    } finally {
      unsubscribe();
    }
+diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
+index 2c4809ac..81de37da 100644
+--- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
++++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
+@@ -1,3 +1,4 @@
++import { ToolThreadGlyph } from "../../extensions/host/NativeTools";
+ import { formatModelSlugName } from "@t3tools/shared/model";
+ import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
+ import { useAtomMount, useAtomValue } from "@effect/atom-react";
+@@ -1420,7 +1421,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+   ) : null;
+ 
+   const hostPressureIcon = (
+-    <SidebarThreadHostPressureIcon environmentId={thread.environmentId} threadId={thread.id} />
++    <>
++      <ToolThreadGlyph threadKey={threadKey} />
++      <SidebarThreadHostPressureIcon environmentId={thread.environmentId} threadId={thread.id} />
++    </>
+   );
+ 
+   const environmentIcon = (
+diff --git a/apps/web/src/components/sidebar/mainAppLocation.ts b/apps/web/src/components/sidebar/mainAppLocation.ts
+index f5309e68..60390a30 100644
+--- a/apps/web/src/components/sidebar/mainAppLocation.ts
++++ b/apps/web/src/components/sidebar/mainAppLocation.ts
+@@ -14,6 +14,11 @@ export function isAppModalPage(pathname: string) {
+   );
+ }
+ 
++/** Tools Home and the extension manager cover the last main-app view beside the live sidebar. */
++export function isToolsPage(pathname: string) {
++  return /^\/tools\/?$/.test(pathname);
++}
++
+ export function isSidebarUtilityPage(pathname: string) {
+   return (
+     pathname.startsWith("/projects/") || /^\/(pull-requests|issues|workflows)\/?$/.test(pathname)
+@@ -68,7 +73,7 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
+   initialHistoryIndex = router.state.location.state.__TSR_index;
+   const record = () => {
+     const { pathname } = router.state.location;
+-    if (isAppModalPage(pathname)) {
++    if (isAppModalPage(pathname) || isToolsPage(pathname)) {
+       const key = router.state.location.state.__TSR_key;
+       if (key) appModalEntryKeys.push(key);
+       return;
+diff --git a/apps/web/src/hooks/useShownThreadRouteTarget.ts b/apps/web/src/hooks/useShownThreadRouteTarget.ts
+index 754b53f5..5dec8894 100644
+--- a/apps/web/src/hooks/useShownThreadRouteTarget.ts
++++ b/apps/web/src/hooks/useShownThreadRouteTarget.ts
+@@ -5,6 +5,7 @@ import { useState } from "react";
+ import {
+   getAppModalReturnThreadTarget,
+   isAppModalPage,
++  isToolsPage,
+ } from "../components/sidebar/mainAppLocation";
+ import type { ThreadRouteTarget } from "../threadRoutes";
+ import { useThreadRouteTarget } from "./useThreadRouteTarget";
+@@ -14,18 +15,22 @@ function threadRouteTargetKey(target: ThreadRouteTarget | null) {
+   return target.kind === "server" ? scopedThreadKey(target.threadRef) : target.draftId;
+ }
+ 
+-/** Settings and Usage render over the thread that opened them; that thread stays the shown one. */
++/** Settings, Usage and Tools render over the thread that opened them; that thread stays the shown one. */
+ export function useShownThreadRouteTarget() {
+   const routeTarget = useThreadRouteTarget();
+   // Read matches, not location, so this agrees with the params useThreadRouteTarget reads.
+   const modalOpen = useMatches({
+     select: (matches) => matches.some((match) => isAppModalPage(match.pathname)),
+   });
++  const toolsOpen = useMatches({
++    select: (matches) => matches.some((match) => isToolsPage(match.pathname)),
++  });
++  const covered = modalOpen || toolsOpen;
+   const [backgroundTarget, setBackgroundTarget] = useState(() =>
+-    modalOpen ? getAppModalReturnThreadTarget() : routeTarget,
++    covered ? getAppModalReturnThreadTarget() : routeTarget,
+   );
+-  if (!modalOpen && threadRouteTargetKey(backgroundTarget) !== threadRouteTargetKey(routeTarget)) {
++  if (!covered && threadRouteTargetKey(backgroundTarget) !== threadRouteTargetKey(routeTarget)) {
+     setBackgroundTarget(routeTarget);
+   }
+-  return { shownTarget: modalOpen ? backgroundTarget : routeTarget, modalOpen };
++  return { shownTarget: covered ? backgroundTarget : routeTarget, modalOpen, toolsOpen };
+ }
+diff --git a/apps/web/src/routeTree.gen.ts b/apps/web/src/routeTree.gen.ts
+index adae0ab0..a9972255 100644
+--- a/apps/web/src/routeTree.gen.ts
++++ b/apps/web/src/routeTree.gen.ts
+@@ -20,6 +20,7 @@ import { Route as ChatIndexRouteImport } from './routes/_chat.index'
+ import { Route as ProjectsProjectKeyRouteImport } from './routes/projects.$projectKey'
+ import { Route as ChatWorkflowsRouteImport } from './routes/_chat.workflows'
+ import { Route as ChatUsageRouteImport } from './routes/_chat.usage'
++import { Route as ChatToolsRouteImport } from './routes/_chat.tools'
+ import { Route as ChatSettingsRouteImport } from './routes/_chat.settings'
+ import { Route as ChatPullRequestsRouteImport } from './routes/_chat.pull-requests'
+ import { Route as ChatNewRouteImport } from './routes/_chat.new'
+@@ -111,6 +112,11 @@ const ChatUsageRoute = ChatUsageRouteImport.update({
+   path: '/usage',
+   getParentRoute: () => ChatRoute,
+ } as any)
++const ChatToolsRoute = ChatToolsRouteImport.update({
++  id: '/tools',
++  path: '/tools',
++  getParentRoute: () => ChatRoute,
++} as any)
+ const ChatSettingsRoute = ChatSettingsRouteImport.update({
+   id: '/settings',
+   path: '/settings',
+@@ -313,6 +319,7 @@ export interface FileRoutesByFullPath {
+   '/new': typeof ChatNewRoute
+   '/pull-requests': typeof ChatPullRequestsRoute
+   '/settings': typeof ChatSettingsRouteWithChildren
++  '/tools': typeof ChatToolsRoute
+   '/usage': typeof ChatUsageRoute
+   '/workflows': typeof ChatWorkflowsRoute
+   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
+@@ -360,6 +367,7 @@ export interface FileRoutesByTo {
+   '/new': typeof ChatNewRoute
+   '/pull-requests': typeof ChatPullRequestsRoute
+   '/settings': typeof ChatSettingsRouteWithChildren
++  '/tools': typeof ChatToolsRoute
+   '/usage': typeof ChatUsageRoute
+   '/workflows': typeof ChatWorkflowsRoute
+   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
+@@ -410,6 +418,7 @@ export interface FileRoutesById {
+   '/_chat/new': typeof ChatNewRoute
+   '/_chat/pull-requests': typeof ChatPullRequestsRoute
+   '/_chat/settings': typeof ChatSettingsRouteWithChildren
++  '/_chat/tools': typeof ChatToolsRoute
+   '/_chat/usage': typeof ChatUsageRoute
+   '/_chat/workflows': typeof ChatWorkflowsRoute
+   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
+@@ -461,6 +470,7 @@ export interface FileRouteTypes {
+     | '/new'
+     | '/pull-requests'
+     | '/settings'
++    | '/tools'
+     | '/usage'
+     | '/workflows'
+     | '/projects/$projectKey'
+@@ -508,6 +518,7 @@ export interface FileRouteTypes {
+     | '/new'
+     | '/pull-requests'
+     | '/settings'
++    | '/tools'
+     | '/usage'
+     | '/workflows'
+     | '/projects/$projectKey'
+@@ -557,6 +568,7 @@ export interface FileRouteTypes {
+     | '/_chat/new'
+     | '/_chat/pull-requests'
+     | '/_chat/settings'
++    | '/_chat/tools'
+     | '/_chat/usage'
+     | '/_chat/workflows'
+     | '/projects/$projectKey'
+@@ -686,6 +698,13 @@ declare module '@tanstack/react-router' {
+       preLoaderRoute: typeof ChatUsageRouteImport
+       parentRoute: typeof ChatRoute
+     }
++    '/_chat/tools': {
++      id: '/_chat/tools'
++      path: '/tools'
++      fullPath: '/tools'
++      preLoaderRoute: typeof ChatToolsRouteImport
++      parentRoute: typeof ChatRoute
++    }
+     '/_chat/settings': {
+       id: '/_chat/settings'
+       path: '/settings'
+@@ -1012,6 +1031,7 @@ interface ChatRouteChildren {
+   ChatNewRoute: typeof ChatNewRoute
+   ChatPullRequestsRoute: typeof ChatPullRequestsRoute
+   ChatSettingsRoute: typeof ChatSettingsRouteWithChildren
++  ChatToolsRoute: typeof ChatToolsRoute
+   ChatUsageRoute: typeof ChatUsageRoute
+   ChatWorkflowsRoute: typeof ChatWorkflowsRoute
+   ChatIndexRoute: typeof ChatIndexRoute
+@@ -1025,6 +1045,7 @@ const ChatRouteChildren: ChatRouteChildren = {
+   ChatNewRoute: ChatNewRoute,
+   ChatPullRequestsRoute: ChatPullRequestsRoute,
+   ChatSettingsRoute: ChatSettingsRouteWithChildren,
++  ChatToolsRoute: ChatToolsRoute,
+   ChatUsageRoute: ChatUsageRoute,
+   ChatWorkflowsRoute: ChatWorkflowsRoute,
+   ChatIndexRoute: ChatIndexRoute,
+diff --git a/apps/web/src/routes/_chat.tools.tsx b/apps/web/src/routes/_chat.tools.tsx
+new file mode 100644
+index 00000000..025b4d63
+--- /dev/null
++++ b/apps/web/src/routes/_chat.tools.tsx
+@@ -0,0 +1,13 @@
++import { createFileRoute, redirect } from "@tanstack/react-router";
++
++import { isElectron } from "../env";
++import { ToolsPage } from "../extensions/host/NativeTools";
++
++export const Route = createFileRoute("/_chat/tools")({
++  validateSearch: (raw: Record<string, unknown>): { page?: "extensions" } =>
++    raw.page === "extensions" ? { page: "extensions" } : {},
++  beforeLoad: () => {
++    if (!isElectron) throw redirect({ to: "/", replace: true });
++  },
++  component: ToolsPage,
++});
+diff --git a/apps/web/src/routes/_chat.tsx b/apps/web/src/routes/_chat.tsx
+index c65ed390..ee923f5d 100644
+--- a/apps/web/src/routes/_chat.tsx
++++ b/apps/web/src/routes/_chat.tsx
+@@ -2,8 +2,9 @@ import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+ 
+ import { ThreadRouteView } from "../components/ThreadRouteView";
+ import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
+-import { isAppModalPage } from "../components/sidebar/mainAppLocation";
++import { isAppModalPage, isToolsPage } from "../components/sidebar/mainAppLocation";
+ import { SidebarInset } from "../components/ui/sidebar";
++import { cn } from "../lib/utils";
+ import { resolveThreadRouteTarget } from "../threadRoutes";
+ import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
+ import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
+@@ -11,20 +12,26 @@ import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
+ 
+ function ChatRouteLayout() {
+   // Render both routes here so draft promotion keeps the same ChatView mounted.
+-  const { shownTarget, modalOpen } = useShownThreadRouteTarget();
++  const { shownTarget, modalOpen, toolsOpen } = useShownThreadRouteTarget();
++  const covered = modalOpen || toolsOpen;
+   return (
+     <>
+-      {shownTarget?.kind === "server" && !modalOpen ? (
++      {shownTarget?.kind === "server" && !covered ? (
+         <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
+       ) : null}
+-      {shownTarget ? (
+-        <ThreadRouteView target={shownTarget} background={modalOpen} />
+-      ) : modalOpen ? (
+-        <SidebarInset className="h-dvh" />
+-      ) : (
+-        <Outlet />
+-      )}
+-      {modalOpen ? <Outlet /> : null}
++      <div className="relative flex min-w-0 flex-1">
++        {/* Invisible rather than unmounted, so the thread keeps its scroll and layout. */}
++        <div className={cn("contents", toolsOpen && "invisible")}>
++          {shownTarget ? (
++            <ThreadRouteView target={shownTarget} background={covered} />
++          ) : modalOpen ? (
++            <SidebarInset className="h-dvh" />
++          ) : toolsOpen ? null : (
++            <Outlet />
++          )}
++        </div>
++        {covered ? <Outlet /> : null}
++      </div>
+       <GlobalVoiceInputIndicator hidden={modalOpen} />
+     </>
+   );
+@@ -38,7 +45,7 @@ export const Route = createFileRoute("/_chat")({
+     ) {
+       throw redirect({ to: "/pair", replace: true });
+     }
+-    return { appModalPage: isAppModalPage(location.pathname) };
++    return { appModalPage: isAppModalPage(location.pathname) || isToolsPage(location.pathname) };
+   },
+   component: ChatRouteLayout,
+   // Every match carries the whole location's params, so this layout sees the thread route's too.
