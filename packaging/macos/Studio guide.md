@@ -15,7 +15,7 @@ Close the editor with its X. Open **Stop Studio.command** to stop the service an
 
 ## Desktop updates
 
-Use the normal T3 **Update** button. Save drafts and finish active jobs before confirming the restart. Tools builds and tests the matching release with your enabled plugins before T3 restarts. Allow a few minutes, Git, Vite+ (`vp`), network access and several GB of temporary disk space. After restart, Tools activates the verified frontend only for the expected desktop version.
+Use the normal T3 **Update** button. Save drafts and finish active jobs before confirming the restart. Enrolled Macs download a signed build for your enabled plugins. Macs without the private feed build locally using Git and Vite+ (`vp`). Local builds need network access and several GB of temporary disk space. After restart, Tools activates the verified frontend only for the expected desktop version.
 
 If preparation fails, cancel or continue with the T3 update alone. If the versions differ, choose **Tools → Repair Tools → Prepare update**, then **Apply and reload** after saving your work. Reloading can clear undo history and unsaved state in every T3 window.
 

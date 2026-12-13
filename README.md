@@ -28,11 +28,13 @@ Only run one companion per build and one writer per library. Avoid sharing the s
 
 ## Follow desktop updates
 
-Use T3’s usual **Update** button, including **Update Everything**, or install from Settings. Save drafts and finish media jobs before confirming the restart. While T3 waits to restart, Tools fetches the matching official release, reapplies your enabled plugins and checks the build. Allow several minutes and several GB of temporary space. At startup the companion checks the running and installed versions and the prepared build before switching.
+Use T3’s usual **Update** button, including **Update Everything**, or install from Settings. Save drafts and finish media jobs before confirming the restart. On a Mac enrolled in the private release feed, Tools downloads and verifies a signed frontend for that exact T3 release and plugin set. Customers using the feed do not need Git or Vite+. Without an enrolled feed, Tools builds locally, which can take several minutes and several GB of temporary space. At startup the companion checks the running and installed versions and the prepared build before switching.
 
 [T3 loads custom frontends separately](https://t3.codes/docs/custom-frontends). If preparation fails, you can cancel or continue with the desktop update alone. If T3 installs a different release, or updates outside this flow, **Tools → Repair Tools** appears when versions differ. Choose **Prepare update**, then **Apply and reload**. Reloading can clear undo history in all windows.
 
-On macOS the updater checks the running version against the app in `/Applications`. A portable install includes Node and media tools. Install Git and Vite+ first. If a desktop change prevents Tools from opening, use **View → Restore Bundled Frontend**, then **Update Tools.command**. Select the same Frontend folder after a successful build.
+On macOS the updater checks the running version against the app in `/Applications`. A portable install includes Node and media tools. Only source builds require Git and Vite+. If a desktop change prevents Tools from opening, use **View → Restore Bundled Frontend**, then **Update Tools.command**. Select the same Frontend folder after a successful build.
+
+See [private releases](docs/releases.md) for CI, Cloudflare setup and access. A feed miss leaves the current frontend alone. To intentionally build a customized release from source, use `npm run upstream -- sync --source`.
 
 From a source checkout you can also run these commands.
 

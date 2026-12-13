@@ -63,18 +63,26 @@ export async function download(version, destination, config, request = fetch, ke
   if (!/^[a-f0-9]{64}$/.test(config.token)) throw Error("Invalid Tools download credential.");
   const get = (path, ms) =>
     request(base + path, {
-      headers: { Authorization: "Bearer " + config.token },
+      headers: { Authorization: "Bearer " + config.token, "Accept-Encoding": "identity" },
       redirect: "error",
       signal: AbortSignal.timeout(ms),
     });
   const index = await get("manifest.json", 12000);
   if (index.status === 404) return null;
   if (!index.ok) throw Error("Tools update service returned " + index.status + ".");
-  const size = Number(index.headers.get("content-length"));
-  if (!size || size > 8192) throw Error("Invalid release manifest size.");
-  const release = authenticate(await index.json(), version, key);
+  // Intermediaries may compress small responses and omit the length.
+  let manifest = Buffer.alloc(0);
+  for await (const part of index.body) {
+    if (manifest.length + part.length > 8192) throw Error("Invalid release manifest size.");
+    manifest = Buffer.concat([manifest, part]);
+  }
+  const release = authenticate(JSON.parse(manifest.toString("utf8")), version, key);
   const response = await get(release.sha256 + ".tgz", 180000);
-  if (!response.ok || Number(response.headers.get("content-length")) !== release.bytes)
+  if (
+    !response.ok ||
+    (response.headers.has("content-length") &&
+      Number(response.headers.get("content-length")) !== release.bytes)
+  )
     throw Error("The release download is unavailable or incomplete.");
   const archive = join(dirname(destination), "download.tgz");
   let bytes = 0;
