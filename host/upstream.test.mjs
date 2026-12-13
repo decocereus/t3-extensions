@@ -17,11 +17,15 @@ import {
 import {
   installedVersion,
   promote,
+  readJSON,
+  receipt,
   repo,
   resolveRelease,
   seal,
   signature,
   verify,
+  verifyHost,
+  writeJSON,
 } from "../scripts/upstream-lib.mjs";
 import { updates } from "./updates.mjs";
 import { start } from "./server.mjs";
@@ -49,7 +53,13 @@ function fixture(t) {
     mkdirSync(join(path, "assets"), { recursive: true });
     writeFileSync(join(path, "index.html"), pin.tag);
     writeFileSync(join(path, "assets", pin.tag), pin.commit);
-    seal(path, pin, ["studio", "clips"]);
+    seal(path, pin, "c".repeat(64));
+    if (pin === old) {
+      // The installed build carries a v1 receipt, which must stay usable for backup and rollback.
+      const file = join(path, receipt);
+      const { files } = readJSON(file);
+      writeJSON(file, { ...pin, plugins: ["studio", "clips"], files });
+    }
   }
   writeFileSync(join(output, "studio-connect.json"), "private");
   return { output, candidate, backup, expected: signature(output) };
@@ -82,6 +92,17 @@ test("Update and rollback preserve the watched folder and never copy the private
   assert.equal(signature(f.output), f.expected);
   assert.ok(lstatSync(f.output).isSymbolicLink());
   assert.equal(readFileSync(join(f.output, "studio-connect.json"), "utf8"), "private");
+});
+test("Receipts name the host they were built from and reject unknown formats", (t) => {
+  const f = fixture(t);
+  const meta = verifyHost(f.candidate, "c".repeat(64));
+  assert.deepEqual(meta, { ...next, format: 2, protocol: 2, hostDigest: "c".repeat(64) });
+  assert.throws(() => verifyHost(f.candidate, "d".repeat(64)), /different Tools host/);
+  assert.throws(() => verifyHost(f.output, "c".repeat(64)), /different Tools host/);
+  assert.throws(() => seal(f.candidate, next, ["studio"]), /host digest/);
+  const file = join(f.candidate, receipt);
+  writeJSON(file, { ...readJSON(file), format: 3 });
+  assert.throws(() => verify(f.candidate), /Unsupported/);
 });
 test("Changed, extra, stale and incomplete files block the switch", (t) => {
   const f = fixture(t);

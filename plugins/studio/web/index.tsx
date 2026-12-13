@@ -1,19 +1,9 @@
-import type { CSSProperties } from "react";
-import { Resize, usePanelWidth } from "~/extensions/host/Resize";
-import type { ToolProps } from "~/extensions/host/Workspace";
-import { ExportDialog } from "./ExportDialog";
-import { AudioPreview, Mixer } from "./Audio";
-import { Music2 } from "lucide-react";
-import { randomUUID } from "~/lib/utils";
-import { Button } from "~/components/ui/button";
-import { Switch } from "~/components/ui/switch";
-import { toastManager } from "~/components/ui/toast";
-import { GenerationStatus } from "./GenerationStatus";
-import { useGT } from "gt-react";
-import styles from "./studio.module.css";
-import { ToolButton } from "./ToolButton";
-import { useEffectEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
+import { call, message, resourceUrl } from "@t3/sdk";
+import type { ToolProps } from "@t3/sdk/react";
+import { Button, Resize, Switch, ToolButton, usePanelWidth } from "@t3/sdk/ui";
 import {
+  Music2,
   PanelLeft,
   StepForward,
   StepBack,
@@ -37,9 +27,12 @@ import {
   MessageSquarePlus,
   Check,
 } from "lucide-react";
+import { AudioPreview, Mixer } from "./Audio";
+import { ExportDialog } from "./ExportDialog";
 import { Generate, ModelPicker } from "./Generate";
+import { GenerationStatus } from "./GenerationStatus";
 import { Timeline } from "./Timeline";
-import { call, message } from "~/extensions/host/api";
+import styles from "./studio.module.css";
 import {
   isGenerating,
   frames,
@@ -50,12 +43,20 @@ import {
   type Snapshot,
   type Cut,
   type Asset,
-} from "./model";
+} from "../shared/model";
 
 type Moment = { cut: Cut; time: number };
-export default function Studio({ url, close, brief, current }: ToolProps) {
-  const gt = useGT();
-  const [view] = useState(() => randomUUID());
+const emptyCut: Cut = { ratio: "16:9", clips: [] };
+export default function Studio({
+  url,
+  view,
+  storage,
+  close,
+  brief,
+  copy,
+  notify,
+  current,
+}: ToolProps) {
   const handled = useRef("");
   const saving = useRef(false);
   const editor = useRef<HTMLDivElement>(null);
@@ -66,13 +67,11 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
     undo: [],
     redo: [],
   });
-  const [hidden, setBinHidden] = useState(
-    () => localStorage.getItem("studio:mediaHidden") === "true",
-  );
-  const [binWidth, changeBinWidth] = usePanelWidth("studio:mediaWidth", 235);
+  const [hidden, setBinHidden] = useState(() => storage.get("studio:mediaHidden") === "true");
+  const [binWidth, changeBinWidth] = usePanelWidth(storage, "studio:mediaWidth", 235);
   function setHidden(value: boolean) {
     setBinHidden(value);
-    localStorage.setItem("studio:mediaHidden", String(value));
+    storage.set("studio:mediaHidden", String(value));
   }
   const [exportOpen, setExportOpen] = useState(false);
   const [mixOpen, setMixOpen] = useState(false);
@@ -86,17 +85,18 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
   const [playing, setPlaying] = useState(false);
   const [mute, setMute] = useState(false);
   const [settings, setSettings] = useState(false);
-  const [enabled, setEnabled] = useState(() => localStorage.getItem("studio:enabled") === "yes");
-  const [model, setModel] = useState(() => localStorage.getItem("studio:model") || models[0]!.id);
+  const [enabled, setEnabled] = useState(() => storage.get("studio:enabled") === "yes");
+  const [model, setModel] = useState(() => storage.get("studio:model") || models[0]!.id);
   const [generate, setGenerate] = useState(false);
   const [fault, setFault] = useState("");
   const video = useRef<HTMLVideoElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const request = useRef(0);
-  const project = data?.cut ?? { ratio: "16:9", clips: [] };
-  const { clips, total } = layout(project);
+  const project = data?.cut ?? emptyCut;
+  // The playback effects below follow the active clip, so it keeps its identity between renders.
+  const { clips, total } = useMemo(() => layout(project), [project]);
   const active = clips.find((c) => time < c.until) ?? clips.at(-1);
-  const src = active ? url + "media/" + active.asset + "/preview.mp4" : "";
+  const src = active ? resourceUrl(url, "media/" + active.asset + "/preview.mp4") : "";
   const playerPosition = active
     ? Math.min(active.end - 0.00001, active.start + Math.max(0, time - active.offset))
     : 0;
@@ -128,17 +128,13 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
         isGenerating(old.job) &&
         s.job?.status === "complete"
       ) {
-        toastManager.add({
-          type: "success",
-          title: gt`Video ready in Studio`,
-          description: s.job.name,
-        });
+        notify("success", "Video ready in Studio: " + s.job.name);
       }
       if (old && old.revision !== s.revision) {
         setHistory((h) => ({ undo: [...h.undo.slice(-199), { cut: old.cut, time }], redo: [] }));
         setPlaying(false);
         setTime(Math.min(time, layout(s.cut).total));
-        setNotice(gt`Timeline updated from disk. Undo to restore the previous cut.`);
+        setNotice("Timeline updated from disk. Undo to restore the previous cut.");
       }
       const command = s.transport;
       if (command && command.id !== handled.current && command.revision === s.revision) {
@@ -168,7 +164,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
     }
   }
   const pollDisk = useEffectEvent(refresh);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read timeline changes made on disk by the agent.
+  // Read timeline changes made on disk by the agent.
   useEffect(() => {
     let stopped = false;
     let timer: number;
@@ -184,7 +180,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
       void call(url, "revoke", { view }).catch(() => {});
     };
   }, [url, view]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Synchronize playback and gain with the native video element.
+  // Synchronize playback and gain with the native video element.
   useEffect(() => {
     const el = video.current;
     if (!el || !active) return;
@@ -202,7 +198,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
         }
       });
   }, [playing, active, playerPosition]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Use the media clock for the playhead and clip boundaries.
+  // Use the media clock for the playhead and clip boundaries.
   useEffect(() => {
     if (!playing || !active) return;
     const node = video.current;
@@ -283,11 +279,11 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
     setTime(Math.min(pos, layout(cut).total));
   }
   function edit(cut: Cut, pos: number) {
-    void work(gt`Saving…`, () => commit(cut, pos));
+    void work("Saving…", () => commit(cut, pos));
   }
   function travel(mode: "undo" | "redo") {
     const target = history[mode].at(-1);
-    if (target) void work(gt`Saving…`, () => commit(target.cut, target.time, mode));
+    if (target) void work("Saving…", () => commit(target.cut, target.time, mode));
   }
   const asClip = (a: Asset) => ({
     asset: a.id,
@@ -297,10 +293,10 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
   });
   function ingest(files: File[]) {
     if (!files.length) return;
-    void work(gt`Preparing footage…`, async () => {
+    void work("Preparing footage…", async () => {
       const added = [];
       for (const file of files) {
-        setBusy(gt`Importing ` + file.name);
+        setBusy("Importing " + file.name);
         added.push(await call<Asset>(url, "import/" + encodeURIComponent(file.name), file));
       }
       const pictures = added.filter((a) => a.kind !== "audio");
@@ -308,8 +304,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
       if (!clips.length && pictures.length)
         await commit({ ...project, clips: pictures.map(asClip) }, 0);
       else await refresh();
-      if (music.length)
-        setNotice(gt`Audio imported. Select it in Media to add it at the playhead.`);
+      if (music.length) setNotice("Audio imported. Select it in Media to add it at the playhead.");
     });
   }
   async function shareScene() {
@@ -324,8 +319,8 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
       "studio-shot-" + shared.shot + ".jpg",
       { type: "image/jpeg" },
     );
-    brief(
-      `Studio shot ${shared.shot} of ${clips.length} at ${time.toFixed(3)}s. Source ${active.start.toFixed(3)}–${active.end.toFixed(3)}s, frame at ${shared.sourceTime.toFixed(3)}s. Use Studio tools with scene ${shared.scene}. Preserve soundtracks unless asked to change them. If unavailable, read assets.json and timeline.json in ${JSON.stringify(data.path)} and verify clip ${active.index + 1} still matches asset ${active.asset} before editing only timeline.json. Preserve sources. My request: `,
+    await brief(
+      `Studio shot ${shared.shot} of ${clips.length} at ${time.toFixed(3)}s. Source ${active.start.toFixed(3)}–${active.end.toFixed(3)}s, frame at ${shared.sourceTime.toFixed(3)}s. Use Studio tools with scene ${shared.scene}. Preserve soundtracks unless asked to change them. My request: `,
       frame,
     );
   }
@@ -337,7 +332,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
           ...project,
           soundtracks: [
             ...(project.soundtracks ?? []),
-            { ...asClip(a), id: randomUUID(), offset, volume: 0.5 },
+            { ...asClip(a), id: crypto.randomUUID(), offset, volume: 0.5 },
           ],
         },
         offset,
@@ -365,23 +360,25 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
     <Button
       size="sm"
       onClick={() =>
-        void work(gt`Restoring…`, async () => {
+        void work("Restoring…", async () => {
           await call(url, "restore", {});
           await refresh();
         })
       }
-    >{gt`Restore last valid cut`}</Button>
+    >
+      Restore last valid cut
+    </Button>
   ) : null;
   function setDefault(id: string) {
-    localStorage.setItem("studio:model", id);
+    storage.set("studio:model", id);
     setModel(id);
   }
   if (!data)
     return (
       <div className={styles["st-empty"]}>
-        {fault || gt`Opening timeline…`}
+        {fault || "Opening timeline…"}
         {recovery}
-        <button onClick={close}>{gt`Close Studio`}</button>
+        <button onClick={close}>Close Studio</button>
       </div>
     );
   const locked = !!busy || !!fault;
@@ -455,7 +452,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
       <div>
         <div className={styles["st-top"]}>
           <ToolButton
-            label={hidden ? gt`Show media` : gt`Hide media`}
+            label={hidden ? "Show media" : "Hide media"}
             aria-pressed={!hidden}
             onClick={() => setHidden(!hidden)}
           >
@@ -464,29 +461,29 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
           <i />
           <ToolButton
             disabled={locked || !history.undo.length}
-            label={gt`Undo`}
+            label="Undo"
             onClick={() => travel("undo")}
           >
             <Undo2 />
           </ToolButton>
           <ToolButton
             disabled={locked || !history.redo.length}
-            label={gt`Redo`}
+            label="Redo"
             onClick={() => travel("redo")}
           >
             <Redo2 />
           </ToolButton>
           <span className={styles["st-grow"]} />
           <ToolButton
-            label={gt`Add the current shot and preview frame to your draft`}
+            label="Add the current shot and preview frame to your draft"
             disabled={locked || !active}
-            onClick={() => void work(gt`Capturing frame…`, shareScene)}
+            onClick={() => void work("Capturing frame…", shareScene)}
           >
             <MessageSquarePlus />
-            <span className={styles["st-wide"]}>{gt`Ask agent`}</span>
+            <span className={styles["st-wide"]}>Ask agent</span>
           </ToolButton>
           <ToolButton
-            label={gt`Soundtracks`}
+            label="Soundtracks"
             onClick={() => {
               setPlaying(false);
               setMixOpen(true);
@@ -498,7 +495,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
           <Button
             size="icon-sm"
             variant="ghost"
-            aria-label={gt`Studio settings`}
+            aria-label="Studio settings"
             onClick={() => {
               setPlaying(false);
               setSettings(true);
@@ -515,36 +512,36 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
             }}
           >
             <Upload />
-            {gt`Export`}
+            Export
           </Button>
         </div>
         {data.output && data.output.id !== dismissedExport && (
           <div className={styles.job}>
             {data.output.stage === "rendering" ? (
               <>
-                <span role="status">
-                  {gt`Exporting MP4`} {data.output.percent}%
-                </span>
+                <span role="status">Exporting MP4 {data.output.percent}%</span>
                 <progress max="100" value={data.output.percent} />
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() =>
-                    void work(gt`Stopping export…`, async () => {
+                    void work("Stopping export…", async () => {
                       await call(url, "cancel-export", { id: data.output?.id });
                       await refresh();
                     })
                   }
-                >{gt`Cancel export`}</Button>
+                >
+                  Cancel export
+                </Button>
               </>
             ) : (
               <>
                 <div role="status">
                   {data.output.stage === "complete"
-                    ? gt`Export complete`
+                    ? "Export complete"
                     : data.output.stage === "cancelled"
-                      ? gt`Export cancelled`
-                      : gt`Export failed`}
+                      ? "Export cancelled"
+                      : "Export failed"}
                   <small>{data.output.error || data.output.path}</small>
                 </div>
                 {data.output.path && (
@@ -552,16 +549,18 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
                     size="sm"
                     variant="outline"
                     onClick={() =>
-                      void navigator.clipboard
-                        .writeText(data.output?.path ?? "")
-                        .catch(() => setError(gt`Could not copy the export path.`))
+                      void copy(data.output?.path ?? "").catch(() =>
+                        setError("Could not copy the export path."),
+                      )
                     }
-                  >{gt`Copy path`}</Button>
+                  >
+                    Copy path
+                  </Button>
                 )}
                 <Button
                   size="icon-sm"
                   variant="ghost"
-                  aria-label={gt`Dismiss export`}
+                  aria-label="Dismiss export"
                   onClick={() => setDismissedExport(data.output?.id ?? "")}
                 >
                   <X />
@@ -584,7 +583,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
               );
             }}
             act={(action) =>
-              void work(gt`Updating job…`, async () => {
+              void work("Updating job…", async () => {
                 await call(url, action, { key: data.job?.key });
                 await refresh();
               })
@@ -599,7 +598,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
           {recovery}
           {!fault && !busy && (
             <ToolButton
-              label={gt`Dismiss`}
+              label="Dismiss"
               onClick={() => {
                 setError("");
                 setNotice("");
@@ -619,25 +618,29 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
           <div className={styles["st-tabs"]}>
             <button aria-pressed={!generate} onClick={() => setGenerate(false)}>
               <Folder />
-              {gt`Media`}
+              Media
             </button>
             <button aria-pressed={generate} onClick={() => setGenerate(true)}>
               <Video />
-              {gt`Generate`}
+              Generate
             </button>
           </div>
           {generate && !enabled && (
             <div className={styles.enable}>
-              <strong>{gt`Generate video`}</strong>
-              <small>{gt`Connect the Sume CLI on this Mac. Check the price before approving each video.`}</small>
+              <strong>Generate video</strong>
+              <small>
+                Connect the Sume CLI on this Mac. Check the price before approving each video.
+              </small>
               <code>sume auth login</code>
               <Button
                 size="sm"
                 onClick={() => {
                   setEnabled(true);
-                  localStorage.setItem("studio:enabled", "yes");
+                  storage.set("studio:enabled", "yes");
                 }}
-              >{gt`Enable generation`}</Button>
+              >
+                Enable generation
+              </Button>
             </div>
           )}
           {enabled && (
@@ -672,19 +675,19 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
                 onClick={() => picker.current?.click()}
               >
                 <Download />
-                {gt`Import media`}
+                Import media
               </button>
               <div className={styles["st-count"]}>
                 <span>
-                  {data.assets.length} {data.assets.length === 1 ? gt`item` : gt`items`}
+                  {data.assets.length} {data.assets.length === 1 ? "item" : "items"}
                 </span>
                 <select
-                  aria-label={gt`Add media placement`}
+                  aria-label="Add media placement"
                   value={insert ? "after" : "end"}
                   onChange={(e) => setInsert(e.target.value === "after")}
                 >
-                  <option value="end">{gt`Append`}</option>
-                  <option value="after">{gt`After shot`}</option>
+                  <option value="end">Append</option>
+                  <option value="after">After shot</option>
                 </select>
               </div>
               {data.assets.map((a) => (
@@ -695,10 +698,10 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
                   disabled={locked}
                   aria-label={
                     (a.kind === "audio"
-                      ? gt`Add soundtrack `
+                      ? "Add soundtrack "
                       : insert
-                        ? gt`Insert after shot `
-                        : gt`Append `) + a.name
+                        ? "Insert after shot "
+                        : "Append ") + a.name
                   }
                   onClick={() => place(a)}
                 >
@@ -708,29 +711,32 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
                       <small>{timecode(a.duration).slice(3, 8)}</small>
                     </div>
                   ) : (
-                    <div style={{ backgroundImage: `url(${url}media/${a.id}/strip.jpg)` }}>
+                    <div
+                      style={{
+                        backgroundImage: `url(${resourceUrl(url, "media/" + a.id + "/strip.jpg")})`,
+                      }}
+                    >
                       <small>
-                        {a.kind === "image" ? gt`Still` : timecode(a.duration).slice(3, 8)}
+                        {a.kind === "image" ? "Still" : timecode(a.duration).slice(3, 8)}
                       </small>
                     </div>
                   )}
                   <span>
                     {a.name}
-                    <small>{a.kind === "audio" ? gt`Audio` : a.width + " × " + a.height}</small>
+                    <small>{a.kind === "audio" ? "Audio" : a.width + " × " + a.height}</small>
                   </span>
                   <Plus />
                 </button>
               ))}
               {!data.assets.length && (
-                <p>{gt`Drop videos, stills or audio here. Studio keeps a copy in your project.`}</p>
+                <p>Drop videos, stills or audio here. Studio keeps a copy in your project.</p>
               )}
             </>
           )}
         </div>
         {!hidden && (
           <Resize
-            side="media"
-            label={gt`Resize media bin`}
+            label="Resize media bin"
             width={binWidth}
             change={changeBinWidth}
             collapse={() => setHidden(true)}
@@ -759,14 +765,14 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
                 onClick={toggle}
                 onError={() => {
                   setPlaying(false);
-                  setError(gt`Could not open the preview. Check the Studio companion.`);
+                  setError("Could not open the preview. Check the Studio companion.");
                 }}
               />
             ) : (
               <div className={styles["st-empty"]}>
                 <Film />
                 <strong>
-                  {data.assets.length ? gt`Choose a clip from Media` : gt`Start a new cut`}
+                  {data.assets.length ? "Choose a clip from Media" : "Start a new cut"}
                 </strong>
                 <button
                   onClick={() => {
@@ -775,7 +781,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
                   }}
                 >
                   <Video />
-                  {enabled ? gt`Generate a video` : gt`Set up video generation`}
+                  {enabled ? "Generate a video" : "Set up video generation"}
                 </button>
               </div>
             )}
@@ -786,7 +792,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
             </code>
             <div>
               <ToolButton
-                label={gt`Previous cut`}
+                label="Previous cut"
                 disabled={!active}
                 onClick={() =>
                   seek(
@@ -799,28 +805,20 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
                 <SkipBack />
               </ToolButton>
               <ToolButton
-                label={gt`Previous output frame`}
+                label="Previous output frame"
                 disabled={!active}
                 onClick={() => moveFrame(-1)}
               >
                 <StepBack />
               </ToolButton>
-              <ToolButton
-                label={playing ? gt`Pause` : gt`Play`}
-                disabled={!active}
-                onClick={toggle}
-              >
+              <ToolButton label={playing ? "Pause" : "Play"} disabled={!active} onClick={toggle}>
                 {playing ? <Pause /> : <Play fill="currentColor" />}
               </ToolButton>
-              <ToolButton
-                label={gt`Next output frame`}
-                disabled={!active}
-                onClick={() => moveFrame(1)}
-              >
+              <ToolButton label="Next output frame" disabled={!active} onClick={() => moveFrame(1)}>
                 <StepForward />
               </ToolButton>
               <ToolButton
-                label={gt`Next cut`}
+                label="Next cut"
                 disabled={!active}
                 onClick={() => seek(active?.until ?? 0)}
               >
@@ -828,15 +826,11 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
               </ToolButton>
             </div>
             <div>
-              <ToolButton
-                aria-pressed={mute}
-                label={gt`Mute preview`}
-                onClick={() => setMute(!mute)}
-              >
+              <ToolButton aria-pressed={mute} label="Mute preview" onClick={() => setMute(!mute)}>
                 {mute ? <VolumeX /> : <Volume2 />}
               </ToolButton>
               <ToolButton
-                label={gt`Full screen`}
+                label="Full screen"
                 disabled={!active}
                 onClick={() =>
                   void screen.current?.requestFullscreen().catch((e) => setError(message(e)))
@@ -845,7 +839,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
                 <Maximize2 />
               </ToolButton>
               <select
-                aria-label={gt`Canvas ratio`}
+                aria-label="Canvas ratio"
                 disabled={locked}
                 value={project.ratio}
                 onChange={(e) => {
@@ -896,7 +890,7 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
           close={() => setExportOpen(false)}
           submit={(value) => {
             setExportOpen(false);
-            void work(gt`Starting export…`, async () => {
+            void work("Starting export…", async () => {
               await call(url, "export-start", { revision: data.revision, settings: value });
               await refresh();
             });
@@ -910,41 +904,46 @@ export default function Studio({ url, close, brief, current }: ToolProps) {
           }}
           aria-modal="true"
           onCancel={() => setSettings(false)}
-          aria-label={gt`Studio settings`}
+          aria-label="Studio settings"
           className={styles["st-settings"]}
         >
           <div className={styles["st-row"]}>
-            <strong>{gt`Studio settings`}</strong>
-            <ToolButton label={gt`Close settings`} onClick={() => setSettings(false)}>
+            <strong>Studio settings</strong>
+            <ToolButton label="Close settings" onClick={() => setSettings(false)}>
               <X />
             </ToolButton>
           </div>
           <label className={styles["st-row"]}>
-            {gt`Video generation`}
+            Video generation
             <Switch
               size="sm"
-              aria-label={gt`Video generation`}
+              aria-label="Video generation"
               checked={enabled}
               onCheckedChange={(checked) => {
                 setEnabled(checked);
                 setGenerate(false);
-                localStorage.setItem("studio:enabled", checked ? "yes" : "no");
+                storage.set("studio:enabled", checked ? "yes" : "no");
               }}
             />
           </label>
           <small>
-            {gt`Use the Sume CLI signed in on this Mac. Each generation needs your approval after a price check. Switching this off leaves submitted jobs running.`}
+            Use the Sume CLI signed in on this Mac. Each generation needs your approval after a
+            price check. Switching this off leaves submitted jobs running.
           </small>
           {enabled && <ModelPicker id={model} onChange={setDefault} />}
-          <strong>{gt`Keyboard shortcuts`}</strong>
-          <small>{gt`Space plays or pauses. Use the arrow keys for one output frame, Home or End to jump, S to split, I and O to trim, Delete to remove, and Cmd/Ctrl Z to undo. Add Shift to redo.`}</small>
-          <strong>{gt`Project folder`}</strong>
+          <strong>Keyboard shortcuts</strong>
+          <small>
+            Space plays or pauses. Use the arrow keys for one output frame, Home or End to jump, S
+            to split, I and O to trim, Delete to remove, and Cmd/Ctrl Z to undo. Add Shift to redo.
+          </small>
+          <strong>Project folder</strong>
           <small>{data.path}</small>
           <small>
-            {gt`Use Video projects to change folders. Imported media stays local. Export settings apply to the rendered MP4.`}
+            Use Video projects to change folders. Imported media stays local. Export settings apply
+            to the rendered MP4.
           </small>
           <Button size="sm" onClick={() => setSettings(false)}>
-            {gt`Done`}
+            Done
           </Button>
         </dialog>
       )}

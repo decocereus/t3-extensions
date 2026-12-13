@@ -77,17 +77,23 @@ test("Install pinned local Git plugins disabled, reject duplicate installation a
   const dir = await temp(t);
   assert.throws(() => registry(["studio", "studio"]));
   assert.throws(() => registry(["../studio"]));
-  assert.throws(() => registry([]));
+  assert.deepEqual(registry([]), []);
   const fixture = join(dir, "checkout");
   await mkdir(fixture);
   for (const file of [
     "host/registry.mjs",
+    "host/package.mjs",
+    "host/catalog.mjs",
+    "host/store.mjs",
+    "host/lifecycle.mjs",
+    "scripts/ext.mjs",
+    "scripts/ext-init.mjs",
     "scripts/plugins.mjs",
     "plugins/studio",
     "plugins/clips",
   ])
     await cp(join(root, file), join(fixture, file), { recursive: true });
-  await writeFile(join(fixture, "plugins.json"), JSON.stringify(["studio", "clips"]));
+  await writeFile(join(fixture, "plugins.json"), "[]");
   const plugin = join(dir, "notes");
   await mkdir(join(plugin, "web"), { recursive: true });
   await mkdir(join(plugin, "server"));
@@ -117,13 +123,19 @@ test("Install pinned local Git plugins disabled, reject duplicate installation a
       cwd: fixture,
       encoding: "utf8",
       stdio: "pipe",
+      env: { ...process.env, T3_EXTENSIONS_STORE: join(dir, "store") },
     });
   assert.throws(() => cli("install", plugin, "main"));
   cli("install", plugin, sha);
-  assert.match(cli("list"), /disabled notes/);
+  assert.match(cli("list"), /disabled\s+notes/);
   assert.throws(() => cli("install", plugin, sha));
-  cli("enable", "notes");
+  assert.throws(() => cli("enable", "notes"), /Approve this version first/);
+  cli("enable", "notes", "--allow-native");
   assert.match(cli("list"), /enabled\s+notes/);
+  // Approval covers these exact files.
+  await writeFile(join(fixture, "plugins/notes/server/index.mjs"), "export const changed = 1");
+  assert.match(cli("list"), /disabled\s+notes[\s\S]*notes: This extension changed/);
+  cli("enable", "notes", "--allow-native");
   cli("disable", "notes");
-  assert.match(cli("list"), /disabled notes/);
+  assert.match(cli("list"), /disabled\s+notes/);
 });

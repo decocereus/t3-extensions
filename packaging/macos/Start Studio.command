@@ -7,7 +7,7 @@ plist="/Applications/T3 Code (Nightly).app/Contents/Info.plist"
 if [[ -r "$plist" ]]; then
   installed="$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$plist")"
   if [[ "$installed" != "$version" ]]; then
-    echo "Studio was built for Nightly $version. Installed: $installed. Choose Tools > Repair Tools or open Update Tools.command to build the matching release."
+    echo "The Tools host was built for Nightly $version. Installed: $installed. Choose Tools > Repair Tools or open Update Tools.command to update to the matching host release."
   fi
 fi
 if [[ "$(uname -m)" != arm64 ]]; then

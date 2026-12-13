@@ -3,9 +3,8 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { root } from "../host/registry.mjs";
 import { authenticate, download, releasePath, settings } from "../scripts/prebuilt.mjs";
-import { hash, readJSON, versionOf, writeJSON } from "../scripts/upstream-lib.mjs";
+import { hash, readJSON, root, versionOf, writeJSON } from "../scripts/upstream-lib.mjs";
 
 process.umask(0o077);
 const id = process.env.CLOUDFLARE_ACCOUNT_ID;

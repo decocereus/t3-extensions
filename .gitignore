@@ -11,6 +11,8 @@ dist/
 *.log
 *.zip
 *.part
+*.t3ext
+*.t3ext.sig.json
 *.tsbuildinfo
 studio-connect.json
 **/media/

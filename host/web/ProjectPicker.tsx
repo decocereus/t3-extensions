@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useGT } from "gt-react";
+import { FolderOpen } from "lucide-react";
 import { Button } from "~/components/ui/button";
-import { call, message } from "./api";
+import { call, fetchLibrary, message } from "./api";
+import { Dialog } from "./Dialog";
+import type { Project } from "./types";
 import styles from "./host.module.css";
 
-export type Project = { id: string; name: string; path: string };
-export type Library = { libraryId: string; plugins: string[]; projects: Project[] };
 export function ProjectPicker({
   base,
   current,
@@ -18,39 +19,40 @@ export function ProjectPicker({
   close: () => void;
 }) {
   const gt = useGT();
-  const [items, setItems] = useState<Project[]>([current]);
+  const [items, setItems] = useState([current]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reads the companion's current project list when the dialog opens.
+  useEffect(() => {
+    let live = true;
+    fetchLibrary(base).then(
+      ({ projects }) => {
+        if (live) setItems(projects);
+      },
+      (cause: unknown) => {
+        if (live) setError(message(cause));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [base]);
   async function create() {
-    if (!name.trim() || busy) return;
     setBusy(true);
     try {
       select(await call<Project>(base, "projects", { name }));
-    } catch (e) {
-      setError(message(e));
+    } catch (cause) {
+      setError(message(cause));
       setBusy(false);
     }
   }
   return (
-    <dialog
-      className={styles["st-settings"]}
-      aria-label={gt`Projects`}
-      onCancel={close}
-      ref={(el) => {
-        if (el && !el.open) {
-          el.showModal();
-          void call<Library>(base, "projects")
-            .then((lib) => setItems(lib.projects))
-            .catch((e) => setError(message(e)));
-        }
-      }}
-    >
-      <strong>{gt`Projects`}</strong>
+    <Dialog label={gt`Projects`} icon={<FolderOpen />} close={close}>
       <form
         className={styles["st-row"]}
-        onSubmit={(e) => {
-          e.preventDefault();
+        onSubmit={(event) => {
+          event.preventDefault();
           void create();
         }}
       >
@@ -59,16 +61,19 @@ export function ProjectPicker({
           aria-label={gt`Project name`}
           maxLength={80}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(event) => setName(event.target.value)}
           placeholder={gt`New project name`}
         />
-        <Button size="sm" type="submit" disabled={busy || !name.trim()}>{gt`Create`}</Button>
+        <Button size="sm" type="submit" disabled={busy || !name.trim()}>
+          {gt({ context: "verb, add a project" })`Create`}
+        </Button>
       </form>
       {error && <small role="alert">{error}</small>}
       <div className={styles.list}>
         {items.map((item) => (
           <button
             key={item.id}
+            type="button"
             aria-pressed={current.id === item.id}
             disabled={busy}
             onClick={() => select(item)}
@@ -78,8 +83,10 @@ export function ProjectPicker({
           </button>
         ))}
       </div>
-      <small>{gt`This thread remembers its project. Other threads can open the same cut. Changing projects clears panel undo history.`}</small>
-      <Button size="sm" variant="outline" onClick={close}>{gt`Close`}</Button>
-    </dialog>
+      <small>{gt`This thread remembers its project. Switching clears undo history.`}</small>
+      <Button size="sm" variant="outline" onClick={close}>
+        {gt`Close`}
+      </Button>
+    </Dialog>
   );
 }

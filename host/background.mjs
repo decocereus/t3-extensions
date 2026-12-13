@@ -64,19 +64,12 @@ async function stop() {
   }
   if (loaded()) {
     const live = await state().catch(() => null);
-    if (
-      live?.processing ||
-      live?.output?.stage === "rendering" ||
-      ["submitting", "waiting", "preparing"].includes(live?.job?.status)
-    ) {
-      throw Error(
-        "Studio is processing a video. Finish or cancel the job in Studio before stopping.",
-      );
-    }
+    if (live?.processing)
+      throw Error("An extension is still working. Finish or cancel its job before stopping.");
     const result = run("bootout", target);
     if (result.status !== 0 && loaded())
       throw Error(result.stderr.trim() || "Could not stop Studio.");
-    for (let i = 0; i < 80 && loaded(); i++) await NodeTimersPromises.setTimeout(100);
+    for (let i = 0; i < 150 && loaded(); i++) await NodeTimersPromises.setTimeout(100);
     if (loaded()) throw Error("Studio is still stopping. Try again shortly.");
   }
   NodeFS.unlinkSync(plist);
@@ -117,7 +110,13 @@ async function start(project) {
     Label: label,
     ProgramArguments: [process.execPath, "--experimental-strip-types", server, project],
     WorkingDirectory: root,
-    EnvironmentVariables: { HOME: home, PATH: paths.join(":") },
+    EnvironmentVariables: {
+      HOME: home,
+      PATH: paths.join(":"),
+      ...(process.env.T3_EXTENSIONS_STORE && {
+        T3_EXTENSIONS_STORE: NodePath.resolve(process.env.T3_EXTENSIONS_STORE),
+      }),
+    },
     RunAtLoad: true,
     KeepAlive: { SuccessfulExit: false },
     ThrottleInterval: 15,

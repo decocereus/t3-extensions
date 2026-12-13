@@ -1,3 +1,6 @@
+:global(#root) {
+  container-name: studio;
+}
 .studio {
   position: relative;
 }
@@ -60,7 +63,7 @@
 }
 .studio :is(p, small) {
   font-size: 12px;
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
   overflow-wrap: anywhere;
 }
 .studio p {
@@ -73,7 +76,7 @@
 .studio i {
   width: 1px;
   height: 18px;
-  background: var(--edge);
+  background: var(--border);
   margin: 0 6px;
 }
 .studio [role="alert"] {
@@ -81,6 +84,7 @@
 }
 .st-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) 42px clamp(115px, 18vh, 188px) 54px;
   height: 100%;
   outline: 0;
@@ -103,8 +107,8 @@
 .st-tabs,
 .st-transport {
   padding: 6px 12px;
-  background: var(--pane);
-  border-bottom: 1px solid var(--edge);
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
 }
 .st-top {
   height: var(--workspace-topbar-height, 52px);
@@ -147,7 +151,7 @@
   min-height: 0;
 }
 .st-bin {
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--border);
   overflow: auto;
   background: var(--sidebar);
   color: var(--sidebar-foreground);
@@ -171,9 +175,9 @@
   height: 34px;
 }
 .st-count {
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--border);
   padding: 0 13px 12px;
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
   font-size: 12px;
 }
 .studio button.st-item {
@@ -216,7 +220,7 @@
   margin-top: 5px;
 }
 .st-item > svg {
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
 }
 .st-view {
   display: grid;
@@ -247,7 +251,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
   text-align: center;
   padding: 12px;
 }
@@ -257,10 +261,10 @@
   stroke-width: 1.4;
 }
 .st-empty strong {
-  color: var(--ink);
+  color: var(--contrast-foreground);
 }
 .st-empty button {
-  border-color: var(--edge);
+  border-color: var(--border);
   color: var(--primary);
 }
 .st-transport,
@@ -276,7 +280,7 @@
   font-variant-numeric: tabular-nums;
 }
 .st-transport code span {
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
 }
 .st-transport > div {
   gap: 1px;
@@ -301,11 +305,11 @@
   height: 32px;
   display: flex;
   align-items: center;
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
   font: 0.625rem var(--font-mono, monospace);
   background: repeating-linear-gradient(to right, var(--input) 0 1px, transparent 1px 10%) bottom
     left/16.6667% 5px repeat-x;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--border);
 }
 .st-ruler span {
   flex: 1;
@@ -317,7 +321,7 @@
   place-items: center;
   background: var(--muted);
   border-radius: var(--control-radius);
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
   font-size: 12px;
 }
 .st-clip {
@@ -375,7 +379,7 @@
   top: 24px;
   bottom: 0;
   width: 1px;
-  background: var(--ink);
+  background: var(--contrast-foreground);
   z-index: 2;
   pointer-events: none;
 }
@@ -384,14 +388,14 @@
   position: absolute;
   top: 0;
   left: -5px;
-  background: var(--ink);
+  background: var(--contrast-foreground);
   width: 11px;
   height: 10px;
   clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%);
 }
 .st-inspector {
   gap: 10px;
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid var(--border);
   border-bottom: 0;
   font-size: 12px;
   white-space: nowrap;
@@ -547,7 +551,7 @@
 .job code,
 .st-inspector code {
   font: 0.75rem var(--font-mono, monospace);
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
 }
 .studio [data-slot="button"],
 .studio [role="switch"] {
@@ -558,8 +562,6 @@
 }
 .st-top [data-slot="button"] {
   flex-shrink: 0;
-}
-@container studio (width < 630px) {
 }
 .st-work[data-hidden="true"] {
   grid-template-columns: minmax(0, 1fr);
@@ -639,7 +641,7 @@
   padding-block: 6px;
   display: grid;
   gap: 6px;
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid var(--border);
 }
 @container studio (width<720px) {
   .st-transport {
@@ -781,18 +783,18 @@
   display: grid;
   place-items: center;
   background: var(--muted);
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
 }
 .audioCard {
   display: grid;
   gap: 8px;
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid var(--border);
   padding: 8px 0;
 }
 .audioCard label {
   min-width: 0;
   font-size: 0.75rem;
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
 }
 .audioCard input {
   width: 100%;
@@ -831,5 +833,15 @@
 @container studio (width<780px) {
   .st-inspector .st-wide {
     display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spin {
+    animation: spin 1s linear infinite;
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
   }
 }

@@ -4,7 +4,7 @@ import { createReadStream } from "node:fs";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { download, copyVideo } from "./download.mjs";
+import { download, copyVideo, maxSize } from "./download.mjs";
 
 const execute = promisify(execFile);
 const local = [
@@ -14,6 +14,34 @@ const local = [
   "mov,matroska,webm,avi,mpegts,mpeg,flv,ogg",
 ];
 const validRun = /^[a-f0-9-]{36}$/;
+const validClip = /^clip-[1-6]\.mp4$/;
+
+function httpError(status, code, message) {
+  const error = Error(message);
+  error.status = status;
+  error.statusCode = status;
+  error.code = code;
+  return error;
+}
+
+export function parseByteRange(header, size) {
+  if (header === undefined) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(header).trim());
+  if (!match || (!match[1] && !match[2])) return false;
+  if (size <= 0) return false;
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return false;
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(match[1]);
+  if (!Number.isSafeInteger(start) || start < 0 || start >= size) return false;
+  if (!match[2]) return { start, end: size - 1 };
+  const end = Number(match[2]);
+  if (!Number.isSafeInteger(end) || end < start) return false;
+  return { start, end: Math.min(size - 1, end) };
+}
+
 export function settings({ start = 0, length = 15, count = 3 }) {
   if (
     !Number.isFinite(start) ||
@@ -29,10 +57,53 @@ export function settings({ start = 0, length = 15, count = 3 }) {
   return { start, length, count };
 }
 
-export function open({ project, deliver, fetchVideo = download }) {
+export function shouldResume() {
+  return false;
+}
+
+export function pendingJobs() {
+  return [];
+}
+
+async function safeLstat(path) {
+  try {
+    return await lstat(path);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export function open({ project, deliver, fetchVideo = download, jobsChanged }) {
   const folder = join(project.path, "Clips");
   let job = null;
-  let controller;
+  let controller = null;
+  let activeJob = null;
+  let draining = false;
+  const inFlightHandoffs = new Set();
+
+  function currentPendingJobs() {
+    if (!controller || !job) return [];
+    return [
+      {
+        projectId: project.id,
+        key: job.id,
+        kind: "clip",
+        status: job.stage.toLowerCase(),
+        resumable: false,
+        blocksLifecycle: true,
+      },
+    ];
+  }
+  function notifyJobs() {
+    if (jobsChanged) void Promise.resolve(jobsChanged(currentPendingJobs())).catch(() => {});
+  }
+  const isBusy = () => Boolean(controller || inFlightHandoffs.size > 0);
+
+  function ensureAcceptingWork() {
+    if (draining) throw httpError(409, "EXTENSION_BUSY", "Clips is draining.");
+  }
+
   async function checkFolder() {
     await mkdir(folder, { recursive: true });
     if (!(await lstat(folder)).isDirectory()) throw Error("Use a local Clips folder.");
@@ -50,9 +121,7 @@ export function open({ project, deliver, fetchVideo = download }) {
           Array.isArray(batch.clips) &&
           batch.clips.every(
             (c) =>
-              /^clip-[1-6]\.mp4$/.test(c?.name) &&
-              Number.isFinite(c.start) &&
-              Number.isFinite(c.duration),
+              validClip.test(c?.name) && Number.isFinite(c.start) && Number.isFinite(c.duration),
           )
         )
           batches.push(batch);
@@ -62,13 +131,47 @@ export function open({ project, deliver, fetchVideo = download }) {
     }
     return batches.sort((a, b) => b.created - a.created);
   }
+  async function resolveClipFile(id, file) {
+    if (!validRun.test(id) || !validClip.test(file)) return null;
+    const folderStat = await safeLstat(folder);
+    const runStat = await safeLstat(join(folder, id));
+    if (!folderStat?.isDirectory() || !runStat?.isDirectory()) return null;
+    const path = join(folder, id, file);
+    const info = await safeLstat(path);
+    if (!info?.isFile()) return null;
+    return { path, info };
+  }
+  async function sendToStudio(id, file) {
+    ensureAcceptingWork();
+    const clip = await resolveClipFile(id, file);
+    if (!clip) throw httpError(404, "NOT_FOUND", "Not found.");
+    let resolveDone;
+    const marker = new Promise((resolve) => {
+      resolveDone = resolve;
+    });
+    inFlightHandoffs.add(marker);
+    try {
+      return await deliver("studio", { type: "video/mp4", path: clip.path, name: file });
+    } finally {
+      inFlightHandoffs.delete(marker);
+      resolveDone();
+    }
+  }
   async function processVideo(input, params, signal) {
+    ensureAcceptingWork();
     const { start, length, count } = settings(params);
     if (controller) throw Error("A clip job is already running in this project.");
     controller = new AbortController();
-    const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(600000), signal]);
+    const signals = [controller.signal, AbortSignal.timeout(600000)];
+    if (signal) signals.push(signal);
+    const deadline = AbortSignal.any(signals);
     const id = randomUUID();
     job = { id, stage: "Importing", completed: 0, count };
+    let resolveJob;
+    activeJob = new Promise((resolve) => {
+      resolveJob = resolve;
+    });
+    notifyJobs();
     let temp;
     try {
       await checkFolder();
@@ -97,6 +200,7 @@ export function open({ project, deliver, fetchVideo = download }) {
       if (!probe.streams?.length || !Number.isFinite(duration) || start >= duration)
         throw Error("Choose a playable video and a start time inside its duration.");
       job.stage = "Cutting";
+      notifyJobs();
       const clips = [];
       for (let i = 0; i < count; i++) {
         const at = start + i * length;
@@ -170,6 +274,7 @@ export function open({ project, deliver, fetchVideo = download }) {
       return result;
     } catch (error) {
       if (deadline.aborted) throw Error("Clipping cancelled or timed out.");
+      if (error.status) throw error;
       if (error.code || error.stderr)
         throw Error(
           "Could not read this video. Check the file and that FFmpeg and FFprobe are available.",
@@ -181,38 +286,103 @@ export function open({ project, deliver, fetchVideo = download }) {
       } finally {
         controller = null;
         job = null;
+        activeJob = null;
+        resolveJob();
+        notifyJobs();
       }
     }
   }
   return {
-    busy: () => !!controller,
+    busy: isBusy,
+    pendingJobs: currentPendingJobs,
     stop: () => controller?.abort(),
+    disposeView() {
+      return null;
+    },
+    executeCommand({ command }) {
+      if (command === "clips.open") return { view: "clips.main" };
+      throw httpError(404, "NOT_FOUND", "Unknown Clips command.");
+    },
+    async handleRpc({ method, route, data = {} }) {
+      const [action, id, file, extra] = String(route ?? "").split("/");
+      if (extra !== undefined) throw httpError(404, "NOT_FOUND", "Not found.");
+      if (method === "GET" && action === "state" && id === undefined)
+        return { folder, job, batches: await list() };
+      if (method === "POST" && action === "to-studio") return await sendToStudio(id, file);
+      if (method === "POST" && action === "cancel" && file === undefined) {
+        if (job && id === job.id) {
+          controller.abort();
+          return {};
+        }
+        throw httpError(404, "NOT_FOUND", "Not found.");
+      }
+      if (method === "POST" && action === "url" && id === undefined)
+        return await processVideo(null, data);
+      throw httpError(404, "NOT_FOUND", "Not found.");
+    },
+    async drain({ deadlineMs = 30000 } = {}) {
+      draining = true;
+      const deadline = Date.now() + Math.max(0, Number(deadlineMs) || 0);
+      try {
+        while (isBusy()) {
+          const remaining = deadline - Date.now();
+          if (remaining <= 0) break;
+          const active = [];
+          if (activeJob) active.push(activeJob);
+          for (const task of inFlightHandoffs) active.push(task);
+          if (active.length) {
+            await Promise.race([
+              Promise.allSettled(active),
+              new Promise((resolve) => setTimeout(resolve, Math.min(remaining, 100))),
+            ]);
+          } else {
+            await new Promise((resolve) => setTimeout(resolve, Math.min(remaining, 50)));
+          }
+        }
+        return { busy: isBusy(), jobs: currentPendingJobs() };
+      } finally {
+        draining = false;
+      }
+    },
     async handle({ req, res, reply, route, id, file, read }) {
       if (req.method === "GET" && route === "state")
         return reply({ folder, job, batches: await list() });
       const send = req.method === "POST" && route === "to-studio";
-      if (
-        (send || (req.method === "GET" && route === "video")) &&
-        validRun.test(id) &&
-        /^clip-[1-6]\.mp4$/.test(file)
-      ) {
-        const path = join(folder, id, file);
-        if (!(await lstat(folder)).isDirectory() || !(await lstat(join(folder, id))).isDirectory())
-          return res.writeHead(404).end();
-        const info = await lstat(path);
-        if (!info.isFile()) return res.writeHead(404).end();
-        if (send) return reply(await deliver("studio", { type: "video/mp4", path, name: file }));
-        const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
-        const start = Number(range?.[1] || 0),
-          end = Math.min(info.size - 1, Number(range?.[2] || info.size - 1));
-        if (start > end) return res.writeHead(416).end();
-        if (range) res.setHeader("Content-Range", `bytes ${start}-${end}/${info.size}`);
-        res.writeHead(range ? 206 : 200, {
+      const readVideo = (req.method === "GET" || req.method === "HEAD") && route === "video";
+      if ((send || readVideo) && validRun.test(id) && validClip.test(file)) {
+        if (send) {
+          try {
+            return reply(await sendToStudio(id, file));
+          } catch (error) {
+            if (error.status === 404) return res.writeHead(404).end();
+            if (error.status)
+              return reply(
+                { error: error.message, code: error.code ?? "INVALID_REQUEST" },
+                error.status,
+              );
+            throw error;
+          }
+        }
+        const clip = await resolveClipFile(id, file);
+        if (!clip) return res.writeHead(404).end();
+        const { path, info } = clip;
+        const size = info.size;
+        const range = parseByteRange(req.headers.range, size);
+        if (range === false)
+          return res
+            .writeHead(416, { "Content-Range": "bytes */" + size, "Accept-Ranges": "bytes" })
+            .end();
+        const bounds = range ?? { start: 0, end: Math.max(0, size - 1) };
+        const length = range ? bounds.end - bounds.start + 1 : size;
+        const headers = {
           "Content-Type": "video/mp4",
-          "Content-Length": end - start + 1,
+          "Content-Length": length,
           "Accept-Ranges": "bytes",
-        });
-        const stream = createReadStream(path, { start, end });
+          ...(range ? { "Content-Range": `bytes ${bounds.start}-${bounds.end}/${size}` } : {}),
+        };
+        res.writeHead(range ? 206 : 200, headers);
+        if (req.method === "HEAD" || length === 0) return res.end();
+        const stream = createReadStream(path, { start: bounds.start, end: bounds.end });
         res.on("close", () => stream.destroy());
         stream.on("error", () => res.destroy());
         return stream.pipe(res);
@@ -222,6 +392,8 @@ export function open({ project, deliver, fetchVideo = download }) {
         return reply({});
       }
       if (req.method === "POST" && ["upload", "url"].includes(route)) {
+        if (route === "upload" && Number(req.headers["content-length"]) > maxSize)
+          throw httpError(413, "TOO_LARGE", "Choose a video smaller than 512 MiB.");
         const params = route === "url" ? await read() : JSON.parse(decodeURIComponent(id));
         const abort = new AbortController();
         res.once("close", () => {

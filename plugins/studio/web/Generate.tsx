@@ -1,16 +1,14 @@
-import { Button } from "~/components/ui/button";
-import { useGT } from "gt-react";
+import { Button } from "@t3/sdk/ui";
 import styles from "./studio.module.css";
 import { useEffect, useState } from "react";
 import { Video, X, ImagePlus } from "lucide-react";
-import { call, message } from "~/extensions/host/api";
-import { frames, models, isGenerating, type Snapshot } from "./model";
+import { call, message } from "@t3/sdk";
+import { frames, models, isGenerating, type Snapshot } from "../shared/model";
 
 export function ModelPicker({ id, onChange }: { id: string; onChange: (id: string) => void }) {
-  const gt = useGT();
   return (
     <label>
-      {gt`Model`}
+      Model
       <select value={id} onChange={(e) => onChange(e.target.value)}>
         {models.map((m) => (
           <option key={m.id} value={m.id}>
@@ -37,7 +35,6 @@ export function Generate({
   onModel: (id: string) => void;
   refresh: () => Promise<void>;
 }) {
-  const gt = useGT();
   const m = models.find((item) => item.id === model) ?? models[0]!;
   const [prompt, setPrompt] = useState("");
   const [duration, setDuration] = useState(6);
@@ -48,7 +45,7 @@ export function Generate({
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const pending = isGenerating(job);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Expire the displayed price at the same deadline as the companion.
+  // Expire the displayed price at the same deadline as the companion.
   useEffect(() => {
     if (!quote) return;
     const timer = setTimeout(() => setQuote(undefined), Math.max(0, quote.expires - Date.now()));
@@ -56,7 +53,7 @@ export function Generate({
   }, [quote]);
   async function perform(action: "quote" | "generate") {
     setError("");
-    setBusy(action === "quote" ? gt`Checking price…` : gt`Submitting to Sume…`);
+    setBusy(action === "quote" ? "Checking price…" : "Submitting to Sume…");
     try {
       if (action === "quote") {
         const [start, end] = await Promise.all(
@@ -101,9 +98,9 @@ export function Generate({
         }}
       />
       <textarea
-        aria-label={gt`Shot description`}
+        aria-label="Shot description"
         rows={4}
-        placeholder={gt`Describe the shot, camera movement and sound…`}
+        placeholder="Describe the shot, camera movement and sound…"
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
       />
@@ -125,7 +122,7 @@ export function Generate({
               ) : (
                 <>
                   <ImagePlus />
-                  {label} {gt`frame`}
+                  {label} frame
                   <input
                     type="file"
                     hidden
@@ -143,7 +140,7 @@ export function Generate({
       )}
       <div className={styles["st-row"]}>
         <label>
-          {gt`Length`}
+          Length
           <select value={duration} onChange={(e) => setDuration(+e.target.value)}>
             {Array.from({ length: m.max - m.min + 1 }, (_, i) => m.min + i)
               .filter((v) => m.images || v % 2 === 0)
@@ -155,7 +152,7 @@ export function Generate({
           </select>
         </label>
         <label>
-          {gt`Size`}
+          Size
           <select value={resolution} onChange={(e) => setResolution(e.target.value)}>
             {m.sizes.map((v) => (
               <option key={v}>{v}</option>
@@ -165,7 +162,7 @@ export function Generate({
       </div>
       {!images.length && (
         <label>
-          {gt`Aspect ratio`}
+          Aspect ratio
           <select value={shape} onChange={(e) => setShape(e.target.value)}>
             {Object.keys(frames).map((v) => (
               <option key={v}>{v}</option>
@@ -176,10 +173,10 @@ export function Generate({
       <div className={styles.purchase}>
         <small>
           {quote
-            ? gt`Quote expires at ` + new Date(quote.expires).toLocaleTimeString()
+            ? "Quote expires at " + new Date(quote.expires).toLocaleTimeString()
             : images.length
-              ? gt`Sume receives your prompt and reference images when you check the price. The start frame sets the shape.`
-              : gt`Check the price with Sume before spending credits.`}
+              ? "Sume receives your prompt and reference images when you check the price. The start frame sets the shape."
+              : "Check the price with Sume before spending credits."}
         </small>
         <Button
           size="sm"
@@ -187,8 +184,7 @@ export function Generate({
           onClick={() => void perform(quote ? "generate" : "quote")}
         >
           <Video />
-          {busy ||
-            (pending ? gt`Generating…` : quote ? gt`Generate · $` + quote.usd : gt`Check price`)}
+          {busy || (pending ? "Generating…" : quote ? "Generate · $" + quote.usd : "Check price")}
         </Button>
         {error && <small role="alert">{error}</small>}
       </div>

@@ -5,6 +5,7 @@ import { useDesktopUpdateState } from "~/state/desktopUpdate";
 import { Button } from "~/components/ui/button";
 import { frontendVersion } from "./registry.generated";
 import { call, message } from "./api";
+import { Dialog } from "./Dialog";
 import styles from "./host.module.css";
 
 type Status = {
@@ -61,23 +62,19 @@ export function Upstream({ base }: { base: string }) {
     }
   }
   function description() {
-    if (state?.phase === "building")
-      return gt`Preparing the matching T3 release. You can close this dialog and keep working.`;
+    if (state?.phase === "building") return gt`Preparing the matching build. You can keep working.`;
     if (state?.phase === "applying") return gt`Installing the checked build…`;
     if (applied) return gt`Update installed. Reload this window to finish.`;
     if (ready)
-      return gt`The build passed its checks. Save your work before applying. T3 may reload all windows and clear undo history.`;
-    return gt`Get the matching T3 release with your enabled tools. Local source builds require Git and Vite+.`;
+      return gt`The build is ready. Save your work first, because T3 Code may reload and clear undo history.`;
+    return gt`Get the Tools build that matches this version of T3 Code. Building from source needs Git and Vite+.`;
   }
   if (!mismatch) return null;
-  const title = gt`Repair Tools for this T3 version`;
   return (
     <>
       <Button
         variant="outline"
         size="sm"
-        title={title}
-        aria-label={title}
         onClick={() => {
           setOpen(true);
           setError("");
@@ -88,28 +85,13 @@ export function Upstream({ base }: { base: string }) {
         {gt`Repair Tools`}
       </Button>
       {open && (
-        <dialog
-          className={styles["st-settings"]}
-          aria-label={gt`Frontend updates`}
-          onCancel={() => setOpen(false)}
-          ref={(el) => {
-            if (el && !el.open) el.showModal();
-          }}
-        >
-          <strong>{gt`Frontend updates`}</strong>
-          <div>
-            <div>
-              {gt`T3 Code`} · {version || gt`Version unavailable`}
-            </div>
-            <div>
-              {gt`Custom frontend`} · {frontendVersion}
-            </div>
-          </div>
+        <Dialog label={gt`Repair Tools`} icon={<RefreshCw />} close={() => setOpen(false)}>
+          <small>{gt`T3 Code ${{ version }} with Tools for ${{ target: frontendVersion }}`}</small>
           <div role="status">{description()}</div>
           {(error || state?.error) && <small role="alert">{error || state?.error}</small>}
           <div className={styles["st-row"]}>
             <Button variant="outline" size="sm" onClick={() => setOpen(false)}>{gt`Close`}</Button>
-            {mismatch && !applied && (
+            {!applied && (
               <Button
                 size="sm"
                 disabled={busy || waiting || !state}
@@ -133,7 +115,7 @@ export function Upstream({ base }: { base: string }) {
               >{gt`Reload window`}</Button>
             )}
           </div>
-        </dialog>
+        </Dialog>
       )}
     </>
   );

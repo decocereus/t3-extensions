@@ -2,19 +2,18 @@
   height: 100%;
   overflow: auto;
   padding: clamp(16px, 4cqw, 40px);
-  color: var(--ink);
+  color: var(--contrast-foreground);
   background: var(--background);
 }
-.clips form,
 .clips > div {
   max-width: 960px;
   margin-inline: auto;
 }
-.clips form {
+.clips > .form {
   display: grid;
   gap: 16px;
   padding-bottom: 28px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--border);
   margin-bottom: 24px;
 }
 .clips h2,
@@ -38,14 +37,14 @@
 .clips small,
 .clips time,
 .caption span {
-  color: var(--dim);
+  color: var(--contrast-muted-foreground);
   overflow-wrap: anywhere;
   user-select: text;
 }
 .clips p {
   line-height: 1.55;
 }
-.clips > div > p {
+.clips > div:not(.form) > p {
   padding: 36px 0;
 }
 .clips [role="alert"] {

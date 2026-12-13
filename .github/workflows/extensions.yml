@@ -1,0 +1,141 @@
+name: Signed extensions
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/**'
+      - 'packages/**'
+      - 'host/package.mjs'
+      - 'host/registry.mjs'
+      - 'scripts/build-extensions.mjs'
+      - 'delivery/extensions.mjs'
+      - 'delivery/feed.mjs'
+      - 'delivery/release.mjs'
+      - '.github/workflows/extensions.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # No secrets here. This job runs dependency installs, builds and tests.
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb
+        with:
+          version: '0.2.9'
+          node-version: '26.15.0'
+          run-install: false
+      - name: Install FFmpeg and FFprobe for the media tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/media"
+          cd "$RUNNER_TEMP/media"
+          curl -fsSL --retry 3 https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest > release.json
+          jq -e '.assets[] | select(.name=="ffmpeg-master-latest-linux64-gpl.tar.xz")' release.json > asset.json
+          curl -fsSL --retry 3 "$(jq -r .browser_download_url asset.json)" -o ffmpeg.tar.xz
+          echo "$(jq -r '.digest|ltrimstr("sha256:")' asset.json)  ffmpeg.tar.xz" | sha256sum -c -
+          tar xf ffmpeg.tar.xz --strip-components=2 --wildcards '*/bin/ffmpeg' '*/bin/ffprobe'
+          echo "$PWD" >> "$GITHUB_PATH"
+      - run: npm run extensions:build
+      - run: npm test
+      - run: node delivery/release.mjs extension pack
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: packed-extensions
+          path: dist/extensions/*.t3ext
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  release:
+    needs: pack
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # The catalog update also compares ETags, so a publisher outside this workflow cannot be overwritten.
+    concurrency:
+      group: extension-catalog
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb
+        with:
+          version: '0.2.9'
+          node-version: '26.15.0'
+          run-install: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: packed-extensions
+          path: dist/extensions
+      - name: Find versions that are not published yet
+        id: plan
+        if: vars.T3_V2_FEED_READY == 'true'
+        env:
+          T3_RELEASE_ORIGIN: ${{ vars.T3_RELEASE_ORIGIN }}
+          T3_PUBLISH_TOKEN: ${{ secrets.T3_PUBLISH_TOKEN }}
+        run: |
+          ids=$(node delivery/release.mjs extension needed)
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          echo "Extensions to publish: ${ids:-none}"
+      - name: Sign without running build output
+        id: sign
+        if: vars.T3_V2_FEED_READY != 'true' || steps.plan.outputs.ids != ''
+        env:
+          IDS: ${{ steps.plan.outputs.ids }}
+          T3_V2_FEED_READY: ${{ vars.T3_V2_FEED_READY }}
+          T3_RELEASE_SIGNING_KEY: ${{ secrets.T3_RELEASE_SIGNING_KEY }}
+        # An empty list signs every extension, which only happens before the v2 feed is ready.
+        run: |
+          if [ -z "$T3_RELEASE_SIGNING_KEY" ] && [ "$T3_V2_FEED_READY" != true ]; then
+            echo "::notice::No signing key is configured. Skipped signing."
+            exit 0
+          fi
+          read -ra ids <<< "$IDS"
+          node delivery/release.mjs extension sign "${ids[@]}"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: signed-extensions
+          path: dist/extensions/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish to private R2
+        if: vars.T3_V2_FEED_READY == 'true' && steps.plan.outputs.ids != ''
+        env:
+          IDS: ${{ steps.plan.outputs.ids }}
+          T3_RELEASE_ORIGIN: ${{ vars.T3_RELEASE_ORIGIN }}
+          T3_PUBLISH_TOKEN: ${{ secrets.T3_PUBLISH_TOKEN }}
+        run: |
+          read -ra ids <<< "$IDS"
+          node delivery/release.mjs extension publish "${ids[@]}"
+      # Runs even when nothing was published, so a rerun repairs a catalog that a failed run left behind.
+      - name: Prepare the next catalog revision
+        id: catalog
+        if: vars.T3_V2_FEED_READY == 'true'
+        env:
+          T3_RELEASE_ORIGIN: ${{ vars.T3_RELEASE_ORIGIN }}
+          T3_PUBLISH_TOKEN: ${{ secrets.T3_PUBLISH_TOKEN }}
+        run: |
+          state=$(node delivery/release.mjs catalog prepare)
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+      - name: Sign the catalog
+        if: steps.catalog.outputs.state == 'changed'
+        env:
+          T3_RELEASE_SIGNING_KEY: ${{ secrets.T3_RELEASE_SIGNING_KEY }}
+        run: node delivery/release.mjs catalog sign
+      - name: Publish the catalog
+        if: vars.T3_V2_FEED_READY == 'true' && steps.catalog.outputs.state == 'changed'
+        env:
+          T3_RELEASE_ORIGIN: ${{ vars.T3_RELEASE_ORIGIN }}
+          T3_PUBLISH_TOKEN: ${{ secrets.T3_PUBLISH_TOKEN }}
+        run: node delivery/release.mjs catalog publish

@@ -1,6 +1,6 @@
 # T3 Extensions
 
-One custom T3 Code frontend with a project picker and a set of independently enabled tools. Open **Tools** in a desktop thread, choose a folder, then switch between **Studio** and **Clips**.
+Open **Tools** in a T3 Code desktop thread, choose a project, then switch between **Studio** and **Clips**. Use **Extensions** to install or disable tools while T3 is running. The same frontend works with any set of extensions, including an empty one.
 
 | Tool | What it does | What it writes |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Only run one companion per build and one writer per library. Avoid sharing the s
 
 ## Follow desktop updates
 
-Use T3’s usual **Update** button, including **Update Everything**, or install from Settings. Save drafts and finish media jobs before confirming the restart. On a Mac enrolled in the private release feed, Tools downloads and verifies a signed frontend for that exact T3 release and plugin set. Customers using the feed do not need Git or Vite+. Without an enrolled feed, Tools builds locally, which can take several minutes and several GB of temporary space. At startup the companion checks the running and installed versions and the prepared build before switching.
+Use T3’s usual **Update** button, including **Update Everything**, or install from Settings. Save drafts and finish media jobs before confirming the restart. On a Mac enrolled in the private release feed, Tools downloads and verifies a signed frontend for that exact T3 release and host code. Customers using the feed do not need Git or Vite+. Without an enrolled feed, Tools builds locally, which can take several minutes and several GB of temporary space. At startup the companion checks the running and installed versions and the prepared build before switching.
 
 [T3 loads custom frontends separately](https://t3.codes/docs/custom-frontends). If preparation fails, you can cancel or continue with the desktop update alone. If T3 installs a different release, or updates outside this flow, **Tools → Repair Tools** appears when versions differ. Choose **Prepare update**, then **Apply and reload**. Reloading can clear undo history in all windows.
 
@@ -46,7 +46,7 @@ npm run upstream -- apply
 npm run upstream -- rollback
 ```
 
-`npm run upstream -- sync` prepares and applies in one step. To target another machine or choose between desktop channels, pass `--version <exact-version>` to sync, or to both prepare and apply. Only use a release you trust. Building runs upstream and enabled plugin code locally. Inspect the resulting `integration/upstream.json` diff before committing it.
+`npm run upstream -- sync` prepares and applies in one step. To target another machine or choose between desktop channels, pass `--version <exact-version>` to sync, or to both prepare and apply. Only use a release you trust. A source build runs upstream code locally. Inspect the resulting `integration/upstream.json` diff before committing it.
 
 A missing release tag, incompatible patch, failed check or changed build stops the update. Keep customizations in the host, integration patch or plugin sources. Direct edits inside Frontend are detected and left alone. For an older build without a manifest, stop the companion, keep the whole old installation as a backup and build in a new directory. Reopen the same project folder. Backups under `.updates/` exclude the private connection. Rollback restores only the custom frontend and its pin. The desktop app, settings, projects and enabled plugin sources stay in place.
 
@@ -70,7 +70,9 @@ My library/
 
 The T3 workspace and thread remember the active project on this device. Each thread also remembers its last tool. Project contents stay in the folder. Switching tools unmounts the previous view, so Studio's in-memory undo stack and live scene references end. Saved work stays on disk. To move a project, keep the entire folder together.
 
-For agent editing, register the absolute Node executable with the absolute path to `plugins/studio/server/mcp.mjs` as its argument in T3's project MCP settings. See the [Studio guide](packaging/macos/Studio%20guide.md) for the eight tools and generation controls. Sume is optional. No credentials are bundled.
+For agent editing, approve MCP for Studio in **Tools → Extensions**. In T3's project MCP settings, register the absolute Node executable with the absolute path to `host/mcp.mjs` as its argument. Review the approval again when the package changes. See the [Studio guide](packaging/macos/Studio%20guide.md) for the eight tools and generation controls. Sume is optional. No credentials are bundled.
+
+Studio now saves panel width, model and generation settings per project. Choose those settings again after upgrading. For generation, sign in with the local Sume CLI. The worker does not inherit a shell-only `SUME_API_KEY`.
 
 ## Try Clips
 
@@ -80,25 +82,16 @@ This first version uses timed cuts. It does not select highlights automatically 
 
 ## Manage extensions
 
-```sh
-npm run plugins -- list
-npm run plugins -- disable clips
-npm run plugins -- enable clips
-```
+Open **Tools → Extensions**. Install a local package or choose an entry from the private catalog if your Mac is enrolled. Review the requested permissions before enabling it. You can disable every tool and still open the manager.
 
-To bring in another plugin, fetch a dedicated plugin repository at a full Git commit SHA. Use a local path or a credential-free HTTPS URL.
+The command line uses the same store. Use `npm run ext -- list` to inspect it, `npm run ext -- disable clips` to hide Clips, and `npm run ext -- enable clips` to bring it back. Finish active jobs before changing or removing a tool. Removing an installed package leaves your projects intact.
 
-```sh
-npm run plugins -- install "$PLUGIN_REPO" "$COMMIT_SHA"
-# Inspect the fetched source in plugins/ before enabling.
-npm run plugins -- enable "$PLUGIN_ID"
-npm run check
-```
+If an interrupted generation blocks an update, open the library where it started and check the provider receipt. Resolve or archive it in Studio before retrying. Archiving a receipt does not cancel the provider job.
 
-Stop the companion before rebuilding. Restart it after changing the enabled set. Installation alone does not execute the plugin. **An enabled plugin has desktop and local process access.** A pinned commit identifies the source, not whether it is trustworthy. Only enable code you trust. See [the plugin contract](docs/plugins.md).
+Only enable native extensions you trust. A native worker runs with your account's access to files and processes. A separate process lets the companion recover from a crash. Web-only extensions run inside a sandboxed frame and request access through the host. See [the extension guide](docs/plugins.md).
 
 ## Repository layout
 
-The tag `studio-6106` preserves the Studio source that shipped before the shared host. The [T3 patch](integration/t3.patch) adds one Tools entry point. The [host](host) owns project selection, the loopback connection and plugin routing. [plugins.json](plugins.json) controls which modules are built and loaded. [Packaging](packaging/macos) contains launcher templates for the portable Mac build. The repository does not include user footage, local settings, packaged binaries or build output.
+The tag `studio-6106` preserves the Studio source that shipped before the shared host. The [T3 patch](integration/t3.patch) adds one Tools entry point. The [host](host) owns project selection, the loopback connection and extension routing. [plugins.json](plugins.json) sets the initial selection of built-in tools. The companion remembers subsequent choices in its extension store. [Packaging](packaging/macos) contains launcher templates for the portable Mac build. The repository does not include user footage, local settings, packaged binaries or build output.
 
 The custom frontend uses [T3 Code](https://github.com/pingdotgg/t3code) under [its MIT license](integration/T3-LICENSE). This is an independent project.

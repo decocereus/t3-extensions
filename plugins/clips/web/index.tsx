@@ -1,9 +1,8 @@
 import { useEffect, useState, useRef } from "react";
-import { useGT } from "gt-react";
 import { Link2, Scissors, FileVideo, ArrowUpRight, FolderOpen, X } from "lucide-react";
-import { Button } from "~/components/ui/button";
-import { call, message } from "~/extensions/host/api";
-import type { ToolProps } from "~/extensions/host/Workspace";
+import { Button } from "@t3/sdk/ui";
+import { call, message, resourceUrl } from "@t3/sdk";
+import type { ToolProps } from "@t3/sdk/react";
 import styles from "./clips.module.css";
 
 type Clip = { name: string; start: number; duration: number };
@@ -15,7 +14,6 @@ type State = {
 };
 
 export default function Clips({ url, available, openTool }: ToolProps) {
-  const gt = useGT();
   const [source, setSource] = useState("");
   const [file, setFile] = useState<File>();
   const [start, setStart] = useState(0);
@@ -26,7 +24,8 @@ export default function Clips({ url, available, openTool }: ToolProps) {
   const [error, setError] = useState("");
   const [added, setAdded] = useState("");
   const picker = useRef<HTMLInputElement>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Follow running clips after the user switches tools or reopens the panel.
+  const form = useRef<HTMLDivElement>(null);
+  // Follow running clips after the user switches tools or reopens the panel.
   useEffect(() => {
     let stopped = false;
     let timer: number;
@@ -48,14 +47,17 @@ export default function Clips({ url, available, openTool }: ToolProps) {
     };
   }, [url, busy]);
   const locked = busy || !!state?.job;
+  const ready = !locked && (!!source.trim() || !!file);
   function selectSource(value: string, local?: File) {
     if (locked) return;
     setError("");
     setFile(local);
     setSource(value);
   }
+  // The sandbox blocks native form submission, so this repeats its validation step.
   async function submit() {
-    if (locked) return;
+    const inputs = form.current?.querySelectorAll("input") ?? [];
+    if (!ready || Array.from(inputs).some((input) => !input.reportValidity())) return;
     setBusy(true);
     setError("");
     try {
@@ -102,17 +104,26 @@ export default function Clips({ url, available, openTool }: ToolProps) {
         );
       }}
     >
-      <form
-        onSubmit={(e) => {
+      <div
+        ref={form}
+        role="form"
+        aria-label="Make clips"
+        className={styles.form}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+          if (!(e.target instanceof HTMLInputElement)) return;
           e.preventDefault();
           void submit();
         }}
       >
         <h2>
           <Scissors />
-          {gt`Make clips`}
+          Make clips
         </h2>
-        <p>{gt`Split a video into consecutive MP4 clips. Drop a file or paste a direct HTTPS video link. Up to 512 MiB.`}</p>
+        <p>
+          Split a video into consecutive MP4 clips. Drop a file or paste a direct HTTPS video link.
+          Up to 512 MiB.
+        </p>
         <div className={styles.source}>
           {file ? (
             <>
@@ -122,7 +133,7 @@ export default function Clips({ url, available, openTool }: ToolProps) {
                 size="icon-sm"
                 variant="ghost"
                 disabled={locked}
-                aria-label={gt`Remove file`}
+                aria-label="Remove file"
                 onClick={() => selectSource("")}
               >
                 <X />
@@ -132,7 +143,7 @@ export default function Clips({ url, available, openTool }: ToolProps) {
             <>
               <Link2 />
               <input
-                aria-label={gt`Video link`}
+                aria-label="Video link"
                 value={source}
                 required
                 disabled={locked}
@@ -146,7 +157,7 @@ export default function Clips({ url, available, openTool }: ToolProps) {
                 onClick={() => picker.current?.click()}
               >
                 <FolderOpen />
-                {gt`Choose file`}
+                Choose file
               </Button>
               <input
                 hidden
@@ -164,7 +175,7 @@ export default function Clips({ url, available, openTool }: ToolProps) {
         </div>
         <div className={styles.fields}>
           <label>
-            {gt`Start (s)`}
+            Start (s)
             <input
               type="number"
               min={0}
@@ -176,7 +187,7 @@ export default function Clips({ url, available, openTool }: ToolProps) {
             />
           </label>
           <label>
-            {gt`Length (s)`}
+            Length (s)
             <input
               type="number"
               min={1}
@@ -189,7 +200,7 @@ export default function Clips({ url, available, openTool }: ToolProps) {
             />
           </label>
           <label>
-            {gt`Clips`}
+            Clips
             <input
               type="number"
               min={1}
@@ -200,9 +211,9 @@ export default function Clips({ url, available, openTool }: ToolProps) {
               onChange={(e) => setCount(+e.target.value)}
             />
           </label>
-          <Button type="submit" disabled={locked || (!source.trim() && !file)}>
+          <Button disabled={!ready} onClick={() => void submit()}>
             <Scissors />
-            {gt`Make clips`}
+            Make clips
           </Button>
         </div>
         {state?.job && (
@@ -216,24 +227,29 @@ export default function Clips({ url, available, openTool }: ToolProps) {
               onClick={() =>
                 void call(url, "cancel/" + state.job!.id, {}).catch((e) => setError(message(e)))
               }
-            >{gt`Cancel`}</Button>
+            >
+              Cancel
+            </Button>
           </div>
         )}
         {error && <p role="alert">{error}</p>}
-      </form>
+      </div>
       {state && (
         <div>
-          <h3>{gt`Saved clips`}</h3>
+          <h3>Saved clips</h3>
           <small>{state.folder}</small>
           {!state.batches.length && (
-            <p>{gt`Your clips will appear here. The original timeline stays unchanged.`}</p>
+            <p>Your clips will appear here. The original timeline stays unchanged.</p>
           )}
           {state.batches.map((batch) => (
             <article key={batch.id}>
               <time>{new Date(batch.created).toLocaleString()}</time>
               <div className={styles.grid}>
                 {batch.clips.map((c) => {
-                  const video = url + "video/" + batch.id + "/" + encodeURIComponent(c.name);
+                  const video = resourceUrl(
+                    url,
+                    "video/" + batch.id + "/" + encodeURIComponent(c.name),
+                  );
                   return (
                     <div key={video}>
                       <video controls preload="metadata" playsInline src={video} />
@@ -246,7 +262,7 @@ export default function Clips({ url, available, openTool }: ToolProps) {
                       {available.includes("studio") &&
                         (added === video ? (
                           <Button size="sm" variant="outline" onClick={() => openTool("studio")}>
-                            {gt`Open Studio`}
+                            Open Studio
                             <ArrowUpRight />
                           </Button>
                         ) : (
@@ -255,7 +271,9 @@ export default function Clips({ url, available, openTool }: ToolProps) {
                             variant="outline"
                             disabled={locked}
                             onClick={() => void add(batch.id, c.name, video)}
-                          >{gt`Add to Studio media`}</Button>
+                          >
+                            Add to Studio media
+                          </Button>
                         ))}
                     </div>
                   );

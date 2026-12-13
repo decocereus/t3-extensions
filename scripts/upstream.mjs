@@ -1,4 +1,4 @@
-import { configuredFeed, download } from "./prebuilt.mjs";
+import { configuredFeed, download, overlayId } from "./prebuilt.mjs";
 import {
   existsSync,
   realpathSync,
@@ -13,19 +13,17 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createHash } from "node:crypto";
-import { root, registry } from "../host/registry.mjs";
 import { compile } from "./compile.mjs";
 import {
-  hash,
   installedVersion,
-  inventory,
   promote,
   readJSON,
   receipt,
   resolveRelease,
+  root,
   signature,
   verify,
+  verifyHost,
   versionOf,
   writeJSON,
 } from "./upstream-lib.mjs";
@@ -38,17 +36,14 @@ const pending = join(work, "pending.json");
 const previous = join(work, "previous.json");
 const lock = join(work, "lock");
 const pinOf = ({ repo, tag, commit }) => ({ repo, tag, commit });
+const samePin = (a, b) => JSON.stringify(a && pinOf(a)) === JSON.stringify(b && pinOf(b));
+// Extensions are installed at runtime, so only the host patch and host UI invalidate a build.
 function inputs() {
-  const digest = createHash("sha256");
-  for (const dir of [
-    "integration",
-    "scripts",
-    "host",
-    ...registry().map((p) => "plugins/" + p.id),
-  ]) {
-    digest.update(JSON.stringify(inventory(join(root, dir))));
-  }
-  return digest.update(hash(join(root, "plugins.json"))).digest("hex");
+  return overlayId();
+}
+export function requireStopped() {
+  if (existsSync(connection))
+    throw Error("Stop the companion before rebuilding, or use upstream sync.");
 }
 function current() {
   if (!existsSync(output)) return null;
@@ -107,11 +102,11 @@ function discard(saved, kind) {
 async function prepare(version, local, check, source) {
   const expected = current();
   const before = inputs();
+  const pinned = readJSON(pinFile);
   const dir = mkdtempSync(join(work, "stage-"));
   const name = dir.slice(work.length + 1);
   const candidate = candidateFor(name);
   try {
-    const pinned = readJSON(pinFile);
     const config = local || source ? null : configuredFeed();
     let pin;
     if (config) {
@@ -119,7 +114,7 @@ async function prepare(version, local, check, source) {
       pin = await download(version, candidate, config);
       if (!pin)
         throw Error(
-          "No prebuilt release matches this T3 version and your enabled tools yet. Retry later or build with --source.",
+          "No prebuilt release matches this T3 version and Tools host yet. Retry later or build with --source.",
         );
     } else {
       pin = local ? pinned : resolveRelease(version);
@@ -127,10 +122,18 @@ async function prepare(version, local, check, source) {
     if (pin.tag === pinned.tag && pin.commit !== pinned.commit)
       throw Error("The pinned upstream tag moved. Inspect it first.");
     if (!config) compile(pin, candidate, { check, fresh: !local });
-    verify(candidate);
-    if (inputs() !== before) throw Error("The extension source changed while building. Try again.");
+    verifyHost(candidate, before);
+    if (inputs() !== before || !samePin(readJSON(pinFile), pinned))
+      throw Error("The Tools host or pin changed while building. Try again.");
     const old = existsSync(pending) ? readJSON(pending) : null;
-    writeJSON(pending, { name, pin, expected, inputs: before, build: signature(candidate) });
+    writeJSON(pending, {
+      name,
+      pin,
+      base: pinOf(pinned),
+      expected,
+      inputs: before,
+      build: signature(candidate),
+    });
     if (old?.name !== name) discard(old, "stage");
   } catch (error) {
     rmSync(dir, { recursive: true, force: true });
@@ -154,7 +157,9 @@ async function apply(rollback, desktop, explicit) {
     )
       throw Error("Prepare the matching desktop release first.");
     if (saved.inputs !== inputs())
-      throw Error("The patch, pin or extensions changed. Prepare a new build.");
+      throw Error("The patch or Tools host changed. Prepare a new build.");
+    if (!samePin(readJSON(pinFile), saved.base))
+      throw Error("The upstream pin changed. Prepare a new build.");
   }
   check();
   if (current() !== saved.expected) throw Error("The active build changed. Prepare a new build.");
@@ -185,6 +190,7 @@ async function apply(rollback, desktop, explicit) {
           writeJSON(previous, {
             name: dir.slice(work.length + 1),
             pin: pinOf(current),
+            base: pin,
             expected: saved.build,
             inputs: inputs(),
             build: saved.expected,
@@ -226,8 +232,7 @@ export async function run(action = "status", args = []) {
   }
   try {
     const local = ["check", "build", "overlay"].includes(action);
-    if (local && existsSync(connection))
-      throw Error("Stop the companion before rebuilding, or use upstream sync.");
+    if (local) requireStopped();
     const requested = args.includes("--installed")
       ? versionOf(args[args.indexOf("--installed") + 1])
       : null;

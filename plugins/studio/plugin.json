@@ -1,1 +1,51 @@
-{ "id": "studio", "name": "Studio", "version": "0.3.0", "api": 1, "legacyRoutes": true }
+{
+  "$schema": "../../packages/sdk/plugin.schema.json",
+  "api": 2,
+  "id": "studio",
+  "aliases": ["decocereus.studio"],
+  "name": "Studio",
+  "version": "1.0.0",
+  "engines": { "t3Host": "^2.0.0" },
+  "trust": "native",
+  "web": { "entry": "web/dist/index.html" },
+  "main": "server/index.mjs",
+  "activationEvents": [
+    "onView:studio.main",
+    "onCommand:studio.open",
+    "onStartupFinished",
+    "onHandoff",
+    "onMcp"
+  ],
+  "permissions": [
+    "project.read",
+    "project.write",
+    "resource.read",
+    "resource.upload",
+    "network",
+    "process.spawn",
+    "handoff.receive",
+    "ui.openView",
+    "ui.notify",
+    "composer.brief",
+    "storage",
+    "clipboard.write",
+    "mcp"
+  ],
+  "contributes": {
+    "views": [
+      { "id": "studio.main", "title": "Studio", "order": 10 }
+    ],
+    "commands": [
+      {
+        "id": "studio.open",
+        "title": "Open Studio",
+        "view": "studio.main"
+      }
+    ],
+    "mcp": {
+      "id": "studio",
+      "title": "Studio",
+      "tools": "server/tools.json"
+    }
+  }
+}

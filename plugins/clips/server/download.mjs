@@ -54,12 +54,19 @@ function request({ url, address }, signal) {
   });
 }
 export const maxSize = 512 * 1024 * 1024;
+function tooLarge() {
+  const error = Error("Choose a video smaller than 512 MiB.");
+  error.status = 413;
+  error.statusCode = 413;
+  error.code = "TOO_LARGE";
+  return error;
+}
 export async function copyVideo(stream, file, signal, limit = maxSize) {
   let total = 0;
   const bound = new Transform({
     transform(chunk, _, done) {
       total += chunk.length;
-      if (total > limit) return done(Error("Choose a video smaller than 512 MiB."));
+      if (total > limit) return done(tooLarge());
       done(null, chunk);
     },
   });
@@ -85,7 +92,7 @@ export async function download(value, file, signal, open = request, resolve = lo
     }
     if (Number(stream.headers["content-length"]) > maxSize) {
       stream.destroy();
-      throw Error("Choose a video smaller than 512 MiB.");
+      throw tooLarge();
     }
     await copyVideo(stream, file, signal);
     return;

@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { useGT } from "gt-react";
-import { Button } from "~/components/ui/button";
+import { Button } from "@t3/sdk/ui";
 import styles from "./studio.module.css";
-import type { OutputSettings } from "./model";
+import type { OutputSettings } from "../shared/model";
 
 export function ExportDialog({
   title,
@@ -17,7 +16,6 @@ export function ExportDialog({
   close: () => void;
   submit: (value: OutputSettings) => void;
 }) {
-  const gt = useGT();
   const [settings, update] = useState<OutputSettings>({
     name: title.replace(/[\\/]/g, "-").slice(0, 60),
     size: 1080,
@@ -31,12 +29,12 @@ export function ExportDialog({
         if (el && !el.open) el.showModal();
       }}
       className={styles["st-settings"]}
-      aria-label={gt`Export video`}
+      aria-label="Export video"
       onCancel={close}
     >
-      <strong>{gt`Export video`}</strong>
+      <strong>Export video</strong>
       <label>
-        {gt`File name`}
+        File name
         <input
           type="text"
           maxLength={60}
@@ -46,7 +44,7 @@ export function ExportDialog({
       </label>
       <div className={styles["st-row"]}>
         <label>
-          {gt`Resolution`}
+          Resolution
           <select
             value={settings.size}
             onChange={(e) =>
@@ -58,7 +56,7 @@ export function ExportDialog({
           </select>
         </label>
         <label>
-          {gt`Frame rate`}
+          Frame rate
           <select
             value={settings.fps}
             onChange={(e) => update({ ...settings, fps: e.target.value as OutputSettings["fps"] })}
@@ -71,20 +69,20 @@ export function ExportDialog({
         </label>
       </div>
       <label>
-        {gt`Quality`}
+        Quality
         <select
           value={settings.quality}
           onChange={(e) =>
             update({ ...settings, quality: e.target.value as OutputSettings["quality"] })
           }
         >
-          <option value="high">{gt`High quality`}</option>
-          <option value="balanced">{gt`Balanced`}</option>
-          <option value="small">{gt`Smaller file`}</option>
+          <option value="high">High quality</option>
+          <option value="balanced">Balanced</option>
+          <option value="small">Smaller file</option>
         </select>
       </label>
       <label className={styles["st-row"]}>
-        {gt`Include audio`}
+        Include audio
         <input
           type="checkbox"
           checked={settings.sound}
@@ -92,16 +90,20 @@ export function ExportDialog({
         />
       </label>
       <small>
-        {gt`MP4 · H.264`} · {ratio} {settings.sound ? gt`· AAC` : ""}
+        MP4 · H.264 · {ratio} {settings.sound ? "· AAC" : ""}
       </small>
       <small>{folder + "/exports"}</small>
       <div className={styles["st-row"]}>
-        <Button size="sm" variant="outline" onClick={close}>{gt`Cancel`}</Button>
+        <Button size="sm" variant="outline" onClick={close}>
+          Cancel
+        </Button>
         <Button
           size="sm"
           disabled={!settings.name.trim() || /[\\/]/.test(settings.name)}
           onClick={() => submit(settings)}
-        >{gt`Export MP4`}</Button>
+        >
+          Export MP4
+        </Button>
       </div>
     </dialog>
   );
