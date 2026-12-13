@@ -73,10 +73,7 @@ if (variables.some((v) => v.name === "T3_RELEASE_ORIGIN" && v.value !== previous
 const names = JSON.parse(gh(["api", "repos/" + github + "/actions/secrets"])).secrets.map(
   (s) => s.name,
 );
-if (
-  !names.includes("T3_RELEASE_SIGNING_KEY") ||
-  (!previous.origin && names.includes("T3_PUBLISH_TOKEN"))
-)
+if (!previous.origin && names.includes("T3_PUBLISH_TOKEN"))
   throw Error("Check the repository release secrets first.");
 mkdirSync(state, { recursive: true, mode: 0o700 });
 if (!existsSync(secrets))
