@@ -236,6 +236,7 @@
   color: var(--destructive);
 }
 .dialogTitle {
+  grid-area: 1 / 1;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -246,6 +247,17 @@
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+}
+.dialogTitle:has(~ .dialogClose) {
+  padding-inline-end: 32px;
+}
+/* Shares the title's grid cell. The negative margins line the icon up with the dialog padding. */
+.dialogClose {
+  grid-area: 1 / 1;
+  display: flex;
+  place-self: center end;
+  margin: -6px;
+  margin-inline-start: 0;
 }
 .dialogActions {
   display: flex;

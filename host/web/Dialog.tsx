@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { X } from "lucide-react";
+import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import styles from "./host.module.css";
 
@@ -7,12 +9,15 @@ export function Dialog({
   label,
   icon,
   close,
+  closeLabel,
   className,
   children,
 }: {
   label: string;
   icon?: ReactNode;
   close: () => void;
+  /** Names and shows a close button in the title row. */
+  closeLabel?: string;
   className?: string | undefined;
   children: ReactNode;
 }) {
@@ -33,6 +38,14 @@ export function Dialog({
         {label}
       </strong>
       {children}
+      {/* Last, so `showModal` focuses the first control in `children` instead. */}
+      {closeLabel && (
+        <span className={styles.dialogClose}>
+          <Button type="button" size="icon-sm" variant="ghost" aria-label={closeLabel} onClick={close}>
+            <X />
+          </Button>
+        </span>
+      )}
     </dialog>
   );
 }
