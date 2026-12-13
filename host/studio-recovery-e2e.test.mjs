@@ -18,6 +18,12 @@ const sourceRepo = fileURLToPath(new URL("../", import.meta.url));
 const shellQuote = (value) => "'" + value.replace(/'/g, "'\\''") + "'";
 const isProdFile = (path) => !/(?:\.test\.mjs|\/node_modules|\/\.DS_Store)$/.test(path);
 
+function nextPatchVersion(version) {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.exec(version);
+  assert.ok(match, `Unexpected built-in Studio version: ${version}`);
+  return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
+}
+
 async function copyBuiltInStudio(fromDir, toDir, version) {
   for (const part of ["plugin.json", "server", "shared"])
     await cp(join(fromDir, part), join(toDir, part), { recursive: true, filter: isProdFile });
@@ -143,6 +149,10 @@ async function setupFixture(t) {
   await mkdir(home, { recursive: true });
   await copyBuiltInStudio(join(sourceRepo, "plugins", "studio"), join(repo, "plugins", "studio"));
   await writeFile(join(repo, "plugins.json"), '["studio"]\n');
+  const builtInVersion = JSON.parse(
+    await readFile(join(repo, "plugins", "studio", "plugin.json"), "utf8"),
+  ).version;
+  const upgradeVersion = nextPatchVersion(builtInVersion);
 
   execFileSync("ffmpeg", [
     "-nostdin",
@@ -254,7 +264,17 @@ async function setupFixture(t) {
     assert.deepEqual(leftover, []);
   }
 
-  return { dir, home, sume, open, close, stageUpgrade, assertSocketsClean };
+  return {
+    dir,
+    home,
+    sume,
+    open,
+    close,
+    stageUpgrade,
+    assertSocketsClean,
+    builtInVersion,
+    upgradeVersion,
+  };
 }
 
 test("Built-in Studio resumes a saved waiting job once across restart, blocks lifecycle changes, completes without resubmitting, and interrupts ambiguous submitting", async (t) => {
@@ -265,18 +285,18 @@ test("Built-in Studio resumes a saved waiting job once across restart, blocks li
   const initialStudio = await first.summary();
   assert.deepEqual(
     [initialStudio.source, initialStudio.version, initialStudio.enabled, initialStudio.status],
-    ["builtin", "1.0.0", true, "active"],
+    ["builtin", f.builtInVersion, true, "active"],
   );
   const waitingProject = await first.ok("POST", "projects", { name: "Waiting Work" }, 201);
   const submittingProject = await first.ok("POST", "projects", { name: "Ambiguous Work" }, 201);
-  const upgradeDir = await f.stageUpgrade("1.0.1");
+  const upgradeDir = await f.stageUpgrade(f.upgradeVersion);
   const candidate = await first.ok(
     "POST",
     "extensions/install",
     { source: "directory", path: upgradeDir },
     201,
   );
-  assert.equal(candidate.version, "1.0.1");
+  assert.equal(candidate.version, f.upgradeVersion);
   await f.close();
   await f.assertSocketsClean();
 
@@ -390,7 +410,7 @@ test("Built-in Studio resumes a saved waiting job once across restart, blocks li
     allowNative: true,
     digest: candidate.digest,
   });
-  assert.deepEqual([upgraded.version, upgraded.enabled], ["1.0.1", true]);
+  assert.deepEqual([upgraded.version, upgraded.enabled], [f.upgradeVersion, true]);
   const disabled = await third.ok("POST", "extensions/studio/disable", {});
   assert.deepEqual([disabled.enabled, disabled.status], [false, "disabled"]);
   assert.equal(f.sume.calls.length, 1);

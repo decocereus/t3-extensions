@@ -26,7 +26,9 @@ export class ExtensionError extends Error {
 
 export const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export interface Extension extends Omit<Init, "type" | "protocol" | "storage" | "theme"> {
+export interface Extension extends Omit<Init, "type" | "protocol" | "storage" | "theme" | "visible"> {
+  /** Whether this view is currently visible, combining host layout visibility and document visibility. */
+  readonly visible: boolean;
   /** Calls any host method. Prefer the named helpers below. */
   request<M extends Method>(
     method: M,
@@ -42,6 +44,7 @@ export interface Extension extends Omit<Init, "type" | "protocol" | "storage" | 
   upload(route: string, file: Blob): Promise<unknown>;
   close(): Promise<void>;
   onTheme(listener: (theme: Theme) => void): () => void;
+  onVisibility(listener: (visible: boolean) => void): () => void;
   onEvent(listener: (name: string, data: unknown) => void): () => void;
   /** Runs once, after the host closes the view. Every later request rejects. */
   onDispose(listener: (reason: string) => void): () => void;
@@ -82,6 +85,30 @@ function applyTheme({ mode, variables }: Theme) {
   for (const name of themed) if (!names.includes(name)) root.style.removeProperty(name);
   for (const name of names) root.style.setProperty(name, variables[name]!);
   themed = names;
+}
+
+type MediaContainer = Pick<ParentNode, "querySelectorAll">;
+
+function documentVisible(): boolean {
+  return typeof document === "undefined" || document.visibilityState !== "hidden";
+}
+
+/** Pauses every audio and video element inside `root` (defaults to the current document). */
+export function pauseMedia(
+  root: MediaContainer | null | undefined = typeof document !== "undefined" ? document : undefined,
+): void {
+  const media = root?.querySelectorAll?.("audio, video");
+  if (!media) return;
+  for (const node of media) {
+    const element = node as Partial<HTMLMediaElement>;
+    if (typeof element.pause === "function") {
+      try {
+        element.pause();
+      } catch {
+        // Ignore detached or unready media elements.
+      }
+    }
+  }
 }
 
 function takeNonce() {
@@ -218,7 +245,8 @@ function createStorage(
 function createExtension(
   init: Init,
   channel: ReturnType<typeof transport>,
-  events: Pick<Extension, "onTheme" | "onEvent" | "onDispose">,
+  events: Pick<Extension, "onTheme" | "onVisibility" | "onEvent" | "onDispose">,
+  getVisible: () => boolean,
 ): Extension {
   const { extensionId, viewId, viewInstanceId, project, available, resourceBase } = init;
   async function request<M extends Method>(
@@ -236,6 +264,9 @@ function createExtension(
     project,
     available,
     resourceBase,
+    get visible() {
+      return getVisible();
+    },
     ...events,
     request,
     storage: createStorage(init.storage, (key, value) => request("storage.set", { key, value })),
@@ -289,17 +320,51 @@ async function open() {
   const { port1, port2 } = new MessageChannel();
   const channel = transport(port1);
   const themes = listeners<[Theme]>();
+  const visibilities = listeners<[visible: boolean]>();
   const events = listeners<[name: string, data: unknown]>();
   const disposals = listeners<[reason: string]>();
+  let hostVisible = true;
+  let currentVisible = documentVisible();
+  let started = false;
+  let disposed = false;
+
+  const readVisible = () => hostVisible && documentVisible();
+  function syncVisibility() {
+    const next = readVisible();
+    if (!next) pauseMedia();
+    if (next === currentVisible) return;
+    currentVisible = next;
+    if (started && !disposed) visibilities.emit(next);
+  }
+  const onDocumentVisibility = () => {
+    if (started && !disposed) syncVisibility();
+  };
+  const onMediaPlay = (event: Event) => {
+    if (!started || disposed || readVisible()) return;
+    const target = event.target as Partial<HTMLMediaElement> | null;
+    if (target && typeof target.pause === "function") {
+      try {
+        target.pause();
+      } catch {
+        // Ignore elements that refuse pause.
+      }
+    }
+  };
+  function cleanupDom() {
+    if (typeof document === "undefined") return;
+    document.removeEventListener?.("visibilitychange", onDocumentVisibility);
+    document.removeEventListener?.("play", onMediaPlay, true);
+  }
 
   return new Promise<Extension>((resolve, reject) => {
-    let started = false;
     const timer = setTimeout(
       () => fail("T3 Code did not answer. Close this view and open it again.", "HANDSHAKE_TIMEOUT"),
       limits.handshakeMs,
     );
     function fail(text: string, code: string) {
+      disposed = true;
       clearTimeout(timer);
+      cleanupDom();
       channel.close(text);
       reject(new ExtensionError(text, code));
     }
@@ -310,6 +375,9 @@ async function open() {
     port1.onmessage = ({ data }: MessageEvent<HostMessage>) => {
       if ("jsonrpc" in data) return channel.receive(data);
       if (data.type === "dispose") {
+        disposed = true;
+        cleanupDom();
+        pauseMedia();
         if (!started) return fail(data.reason, "VIEW_CLOSED");
         channel.close(data.reason);
         return disposals.emit(data.reason);
@@ -321,18 +389,36 @@ async function open() {
         started = true;
         clearTimeout(timer);
         applyTheme(data.theme);
+        hostVisible = typeof data.visible === "boolean" ? data.visible : true;
+        currentVisible = readVisible();
+        if (typeof document !== "undefined") {
+          document.addEventListener?.("visibilitychange", onDocumentVisibility);
+          document.addEventListener?.("play", onMediaPlay, true);
+        }
+        if (!currentVisible) pauseMedia();
         return resolve(
-          createExtension(data, channel, {
-            onTheme: themes.add,
-            onEvent: events.add,
-            onDispose: disposals.add,
-          }),
+          createExtension(
+            data,
+            channel,
+            {
+              onTheme: themes.add,
+              onVisibility: visibilities.add,
+              onEvent: events.add,
+              onDispose: disposals.add,
+            },
+            readVisible,
+          ),
         );
       }
       if (!started) return;
       if (data.type === "theme") {
         applyTheme(data.theme);
         themes.emit(data.theme);
+      } else if (data.type === "visibility") {
+        if (typeof data.visible === "boolean") {
+          hostVisible = data.visible;
+          syncVisibility();
+        }
       } else if (data.type === "event") events.emit(data.name, data.data);
     };
     const ready: Ready = { type: "ready", protocol: PROTOCOL, nonce };

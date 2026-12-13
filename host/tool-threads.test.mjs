@@ -241,3 +241,118 @@ test("An invalid tool never reaches T3", async () => {
   await assert.rejects(done, /cannot be linked/);
   assert.equal(calls.dispatch, 0);
 });
+
+const SYNC = "t3-tools:sync:v1";
+
+/** A device whose storage also keeps the sync notes. */
+function synced() {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => void values.set(key, value),
+    notes: () => JSON.parse(values.get(SYNC) ?? "{}"),
+    writes: 0,
+  };
+  const setItem = storage.setItem;
+  storage.setItem = (key, value) => {
+    storage.writes++;
+    setItem(key, value);
+  };
+  return { storage, threads: open(storage) };
+}
+
+test("Ordinary chats are never written, whatever their machine says", () => {
+  const { storage, threads } = synced();
+  threads.remove("env:chat");
+  threads.setLayout("env:chat", "tool");
+  assert.equal(threads.sync.merge("env:chat", null), undefined);
+  assert.equal(storage.writes, 0);
+  assert.deepEqual(threads.sync.owed("env"), []);
+});
+
+test("A choice made here is owed to the thread's machine until it accepts that same choice", () => {
+  const { storage, threads } = synced();
+  threads.bind("env:t", CLIPS);
+  threads.bind("other:t", STUDIO);
+  assert.deepEqual(threads.sync.owed("env"), [{ key: "env:t", binding: CLIPS }]);
+
+  // The user picks another view while the first one is on its way.
+  threads.update("env:t", STUDIO);
+  threads.sync.settle("env:t", CLIPS);
+  assert.deepEqual(threads.sync.owed("env"), [{ key: "env:t", binding: STUDIO }]);
+  threads.sync.settle("env:t", STUDIO);
+  assert.deepEqual(threads.sync.owed("env"), []);
+  assert.deepEqual(storage.notes()["env:t"], { base: STUDIO });
+
+  // Layouts stay on this device.
+  threads.setLayout("env:t", "split");
+  assert.deepEqual(threads.sync.owed("env"), []);
+});
+
+test("Removing the tool is owed as a removal, and the machine's old answer never restores it", () => {
+  const { storage, threads } = synced();
+  threads.bind("env:t", CLIPS);
+  threads.sync.settle("env:t", CLIPS);
+  threads.remove("env:t");
+  assert.deepEqual(threads.sync.owed("env"), [{ key: "env:t", binding: null }]);
+  assert.equal(threads.sync.merge("env:t", CLIPS), undefined);
+  assert.equal(threads.get("env:t"), undefined);
+  threads.sync.settle("env:t", null);
+  assert.deepEqual(storage.notes(), {});
+  assert.deepEqual(threads.sync.owed("env"), []);
+});
+
+test("Another device's change replaces the binding here and keeps this device's layout", () => {
+  const { threads } = synced();
+  threads.bind("env:t", CLIPS);
+  threads.setLayout("env:t", "split");
+  threads.sync.settle("env:t", CLIPS);
+  assert.equal(threads.sync.merge("env:t", STUDIO), undefined);
+  assert.deepEqual(threads.get("env:t").binding, STUDIO);
+  assert.equal(threads.get("env:t").layout, "split");
+  // Another device removed it.
+  assert.equal(threads.sync.merge("env:t", null), undefined);
+  assert.equal(threads.get("env:t"), undefined);
+});
+
+test("Before the first comparison a tool made here is kept and offered to the machine", () => {
+  const storage = device(
+    JSON.stringify({
+      "env:old": { binding: CLIPS, layout: "tool", updatedAt: "2026-01-01T00:00:00.000Z" },
+      "env:mine": { binding: CLIPS, layout: "split", updatedAt: "2026-01-01T00:00:00.000Z" },
+    }),
+  );
+  const threads = open(storage);
+  // The machine has nothing yet, so this device's tool goes there.
+  assert.deepEqual(threads.sync.merge("env:old", null), CLIPS);
+  // The machine has another library's tool, which this device's own choice is not mixed up with.
+  assert.equal(threads.sync.merge("env:mine", STUDIO), undefined);
+  assert.deepEqual(threads.get("env:mine").binding, CLIPS);
+  assert.equal(threads.get("env:mine").layout, "split");
+});
+
+test("A tool found on another device opens with its chat in front", () => {
+  const { threads } = synced();
+  assert.equal(threads.sync.merge("env:t", STUDIO, "2025-06-01T00:00:00.000Z"), undefined);
+  assert.deepEqual(threads.get("env:t"), {
+    binding: STUDIO,
+    layout: "chat",
+    updatedAt: "2025-06-01T00:00:00.000Z",
+  });
+  assert.equal(threads.sync.merge("not a key", STUDIO), undefined);
+  assert.equal(threads.get("not a key"), undefined);
+});
+
+test("A window that reads another window's change first still tells its listeners", () => {
+  const storage = device();
+  const [first, second] = [open(storage), open(storage)];
+  second.all();
+  let heard = 0;
+  second.subscribe(() => heard++);
+  first.bind("env:a", CLIPS);
+  // The sync reads storage before the browser's storage event arrives.
+  second.sync.owed("env");
+  assert.equal(heard, 1);
+  second.refresh(KEY);
+  assert.equal(heard, 1);
+});

@@ -4,7 +4,7 @@
   "id": "clips",
   "aliases": ["decocereus.clips"],
   "name": "Clips",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "engines": { "t3Host": "^2.0.0" },
   "trust": "native",
   "web": { "entry": "web/dist/index.html" },

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
-import { call, message, resourceUrl } from "@t3/sdk";
+import { call, message, pauseMedia, resourceUrl } from "@t3/sdk";
 import type { ToolProps } from "@t3/sdk/react";
 import { Button, Resize, Switch, ToolButton, usePanelWidth } from "@t3/sdk/ui";
 import {
@@ -32,6 +32,7 @@ import { ExportDialog } from "./ExportDialog";
 import { Generate, ModelPicker } from "./Generate";
 import { GenerationStatus } from "./GenerationStatus";
 import { Timeline } from "./Timeline";
+import { resolveTogglePlayback, resolveTransportCommand } from "./playback";
 import styles from "./studio.module.css";
 import {
   isGenerating,
@@ -51,6 +52,7 @@ export default function Studio({
   url,
   view,
   storage,
+  visible = true,
   close,
   brief,
   copy,
@@ -83,6 +85,8 @@ export default function Studio({
   const [notice, setNotice] = useState("");
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const visibleRef = useRef(visible);
+  const activePlaying = playing && visible;
   const [mute, setMute] = useState(false);
   const [settings, setSettings] = useState(false);
   const [enabled, setEnabled] = useState(() => storage.get("studio:enabled") === "yes");
@@ -139,13 +143,13 @@ export default function Studio({
       const command = s.transport;
       if (command && command.id !== handled.current && command.revision === s.revision) {
         handled.current = command.id;
-        if (command.action === "seek" && command.seconds !== undefined) {
-          setPlaying(false);
-          setTime(command.seconds);
-        } else {
-          if (command.action === "play" && time >= total) setTime(0);
-          setPlaying(command.action === "play");
-        }
+        const next = resolveTransportCommand(command, {
+          visible: visibleRef.current,
+          time,
+          total,
+        });
+        if (next.time !== undefined) setTime(next.time);
+        setPlaying(next.playing);
         void call(url, "ack", { view, id: command.id }).catch(() => {
           handled.current = "";
         });
@@ -180,12 +184,20 @@ export default function Studio({
       void call(url, "revoke", { view }).catch(() => {});
     };
   }, [url, view]);
+  // Pause playback when the host or window hides Studio; never auto-resume on return.
+  useEffect(() => {
+    visibleRef.current = visible;
+    if (visible) return;
+    setPlaying(false);
+    pauseMedia(editor.current);
+    video.current?.pause();
+  }, [visible]);
   // Synchronize playback and gain with the native video element.
   useEffect(() => {
     const el = video.current;
     if (!el || !active) return;
     el.volume = active.volume;
-    if (!playing) {
+    if (!activePlaying) {
       el.pause();
       el.currentTime = playerPosition;
       return;
@@ -197,10 +209,10 @@ export default function Studio({
           setError(message(e));
         }
       });
-  }, [playing, active, playerPosition]);
+  }, [activePlaying, active, playerPosition]);
   // Use the media clock for the playhead and clip boundaries.
   useEffect(() => {
-    if (!playing || !active) return;
+    if (!activePlaying || !active) return;
     const node = video.current;
     if (!node) return;
     let handle: number;
@@ -220,11 +232,17 @@ export default function Studio({
     }
     handle = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(handle);
-  }, [playing, active, clips.length, total]);
+  }, [activePlaying, active, clips.length, total]);
   function toggle() {
-    if (!active) return;
-    if (time >= total) seek(0);
-    setPlaying(!playing);
+    const next = resolveTogglePlayback({
+      visible: visible && visibleRef.current,
+      playing: activePlaying,
+      hasActiveClip: !!active,
+      time,
+      total,
+    });
+    if (next.seekToZero) seek(0);
+    setPlaying(next.playing);
   }
   async function work(label: string, task: () => Promise<void>) {
     if (busy) return;
@@ -436,7 +454,7 @@ export default function Studio({
             }
           }
           if (e.key.toLowerCase() === "k") setPlaying(false);
-          if (e.key.toLowerCase() === "l" && !playing) toggle();
+          if (e.key.toLowerCase() === "l" && !activePlaying) toggle();
         }
         if (e.key === " ") {
           e.preventDefault();
@@ -759,8 +777,14 @@ export default function Studio({
                   e.currentTarget.currentTime = playerPosition;
                 }}
                 onCanPlay={(e) => {
-                  if (playing && e.currentTarget.paused)
+                  if (activePlaying && e.currentTarget.paused)
                     void e.currentTarget.play().catch(() => setPlaying(false));
+                }}
+                onPlay={(e) => {
+                  if (!visible || !visibleRef.current) {
+                    e.currentTarget.pause();
+                    setPlaying(false);
+                  }
                 }}
                 onClick={toggle}
                 onError={() => {
@@ -811,8 +835,12 @@ export default function Studio({
               >
                 <StepBack />
               </ToolButton>
-              <ToolButton label={playing ? "Pause" : "Play"} disabled={!active} onClick={toggle}>
-                {playing ? <Pause /> : <Play fill="currentColor" />}
+              <ToolButton
+                label={activePlaying ? "Pause" : "Play"}
+                disabled={!active}
+                onClick={toggle}
+              >
+                {activePlaying ? <Pause /> : <Play fill="currentColor" />}
               </ToolButton>
               <ToolButton label="Next output frame" disabled={!active} onClick={() => moveFrame(1)}>
                 <StepForward />
@@ -869,7 +897,7 @@ export default function Studio({
           key={track.id}
           track={track}
           time={time}
-          playing={playing}
+          playing={activePlaying}
           mute={mute}
           fail={setError}
           url={url}

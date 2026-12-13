@@ -12,6 +12,7 @@ import { createLifecycle } from "./lifecycle.mjs";
 import { claimStore, readJSON, writePrivate } from "./owner.mjs";
 import { libraryAt } from "./projects.mjs";
 import { HOST_VERSION, readTools, root as repository } from "./registry.mjs";
+import { ORIGINS, createRelay } from "./relay.mjs";
 import { MAX_UPLOAD, isResource, mediaType, uploadLimit } from "./resources.mjs";
 import { createSessions, jsonRoute } from "./sessions.mjs";
 import { createStore, defaultStoreDir } from "./store.mjs";
@@ -24,12 +25,12 @@ const MAX_JSON = 250000;
 const notFound = () => new HostError(404, "Not found.");
 const wrongMethod = () => new HostError(405, "Method not allowed.");
 
-export async function readBody(req) {
+export async function readBody(req, limit = MAX_JSON) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > MAX_JSON) throw new HostError(413, "Request too large.");
+    if (size > limit) throw new HostError(413, "Request too large.");
     chunks.push(chunk);
   }
   let data;
@@ -49,15 +50,51 @@ function approvedTools(store, id) {
   if (!extension.enabled || !extension.contributes.mcp) throw notFound();
   if (!extension.permissions.includes("mcp") || !extension.mcpApproved)
     throw new HostError(403, `Approve MCP access for ${extension.name} first.`, "MCP_NOT_APPROVED");
-  return { id: extension.id, tools: readTools(extension.dir, extension) };
+  return {
+    id: extension.id,
+    digest: extension.digest,
+    tools: readTools(extension.dir, extension),
+  };
 }
-async function callTool({ store, runtime }, id, { name, arguments: args = {} }) {
+// What Studio and its worker say about a scene they do not have.
+const unknownScene = [
+  "Use Ask agent in Studio to share this scene again.",
+  "Open the extension and share a scene again.",
+];
+const sceneMissing = () =>
+  new HostError(
+    404,
+    "This scene is not open on this machine. It may be open on another device, or sharing may have ended. Use Ask agent in Studio to share this scene again.",
+    "SCENE_NOT_SHARED",
+  );
+async function callTool({ store, runtime, relay }, id, { name, arguments: args = {} }, signal) {
   const approved = approvedTools(store, id);
   if (!approved.tools.some((tool) => tool.name === name))
     throw new HostError(404, "This extension does not declare that tool.", "UNKNOWN_TOOL");
   if (!args || typeof args !== "object" || Array.isArray(args))
     throw new HostError(400, "Tool arguments must be an object.");
-  return runtime.agent(approved.id, { name, arguments: args });
+  if (approved.id !== "studio") return runtime.agent(approved.id, { name, arguments: args });
+  const relayed = relay.submit(name, args, signal);
+  if (relayed) return relayed;
+  return runtime.agent(approved.id, { name, arguments: args }).catch((error) => {
+    throw unknownScene.includes(error.message) ? sceneMissing() : error;
+  });
+}
+// Aborts when the agent disconnects before it has a reply.
+function abandoned(res) {
+  const controller = new AbortController();
+  if (res.destroyed) controller.abort();
+  else res.once("close", () => controller.abort());
+  return controller.signal;
+}
+// The relay's client takes 403 to mean an old token, so a missing approval is a conflict there.
+function studioApproval(store) {
+  try {
+    return approvedTools(store, "studio");
+  } catch (error) {
+    if (error.code === "MCP_NOT_APPROVED") throw new HostError(409, error.message, error.code);
+    throw new HostError(409, "Enable Studio on the agent's machine first.", "STUDIO_UNAVAILABLE");
+  }
 }
 function toolContent(result) {
   if (Array.isArray(result?.content)) return result;
@@ -79,7 +116,8 @@ function createRuntime({ library, root, storeDir, enabled, origin, updating }) {
     const lifecycle = createLifecycle({ store, runtime });
     const sessions = createSessions({ library, runtime, store, origin, blocked: updating });
     runtime.onRevoke(sessions.revoke);
-    return { store, runtime, lifecycle, sessions, release };
+    const relay = createRelay({ storeDir, approval: () => studioApproval(store), read: readBody });
+    return { store, runtime, lifecycle, sessions, relay, release };
   } catch (error) {
     release();
     throw error;
@@ -128,19 +166,19 @@ async function sessionRoute({ sessions }, { method, parts, read, reply, res }) {
   throw notFound();
 }
 
-async function mcpRoute(services, { method, parts, read, reply }) {
+async function mcpRoute(services, { method, parts, read, reply, res }) {
   const [id, action] = parts.map(decodeURIComponent);
   if (parts.length !== 2) throw notFound();
   if (action === "tools" && method === "GET")
     return reply({ tools: approvedTools(services.store, id).tools });
   if (action === "call" && method === "POST")
-    return reply(toolContent(await callTool(services, id, await read())));
+    return reply(toolContent(await callTool(services, id, await read(), abandoned(res))));
   throw notFound();
 }
 
 // The project-scoped routes that predate sessions.
 async function projectRoute(services, { id, projectId, parts, req, res, read, reply }) {
-  const { store, runtime } = services;
+  const { runtime } = services;
   const route = parts.join("/");
   if (["GET", "HEAD"].includes(req.method) && isResource(route))
     return runtime.stream(id, {
@@ -153,7 +191,8 @@ async function projectRoute(services, { id, projectId, parts, req, res, read, re
   if (!["GET", "POST"].includes(req.method)) throw wrongMethod();
   if (req.method === "POST" && route === "agent") {
     const { tool, ...args } = await read();
-    return reply(await callTool({ store, runtime }, id, { name: tool, arguments: args }));
+    const call = { name: tool, arguments: args };
+    return reply(await callTool(services, id, call, abandoned(res)));
   }
   const limit = req.method === "POST" ? uploadLimit(route) : null;
   if (limit !== null) {
@@ -235,6 +274,7 @@ export function start(root, connection, generationCli, enabled, updater = null, 
         hostVersion: HOST_VERSION,
         revision: revision(),
         features,
+        ...(services?.relay.capability() && { relay: services.relay.capability() }),
       });
     }
     if (area === "projects" && !rest.length) {
@@ -254,7 +294,8 @@ export function start(root, connection, generationCli, enabled, updater = null, 
     if (method !== "GET" && method !== "HEAD" && area !== "sessions" && updating())
       throw new HostError(409, "Update in progress. Try again after reload.", "UPDATE_IN_PROGRESS");
     if (services) {
-      if (area === "extensions") return extensionRoute(services, context);
+      if (area === "extensions")
+        return extensionRoute(services, context).finally(() => services.relay.recheck());
       if (area === "sessions") return sessionRoute(services, context);
       if (area === "mcp") return mcpRoute(services, context);
       if (area === "catalog" && method === "GET") return reply({ extensions: await listCatalog() });
@@ -293,10 +334,9 @@ export function start(root, connection, generationCli, enabled, updater = null, 
       return refuse(new HostError(403, "Denied."));
     if (closing) return refuse(new HostError(503, "The companion is stopping."));
     if (services && req.url.startsWith("/s/")) return services.sessions.handle(req, res);
-    if (from !== undefined && !["t3code://app", "t3code-dev://app"].includes(from))
-      return refuse(new HostError(403, "Denied."));
+    if (from !== undefined && !ORIGINS.includes(from)) return refuse(new HostError(403, "Denied."));
     // The packaged desktop client strips the Origin header on loopback requests.
-    res.setHeader("Access-Control-Allow-Origin", from ?? "t3code://app");
+    res.setHeader("Access-Control-Allow-Origin", from ?? ORIGINS[0]);
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, POST, DELETE, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "content-type,range");
@@ -326,6 +366,7 @@ export function start(root, connection, generationCli, enabled, updater = null, 
     for (const file of files)
       if (url && readJSON(file)?.url === url) NodeFS.rmSync(file, { force: true });
     services?.sessions.close();
+    await services?.relay.close();
     await runtime.close();
     services?.release();
   }
@@ -352,6 +393,9 @@ export function start(root, connection, generationCli, enabled, updater = null, 
     // Unfinished jobs resume before anyone can find the companion and change the store.
     runtime
       .start()
+      .catch((error) => console.error(describe(error, [secret]).error))
+      // The companion still works on this machine when the relay cannot start.
+      .then(() => services.relay.start())
       .catch((error) => console.error(describe(error, [secret]).error))
       .then(publish);
   });

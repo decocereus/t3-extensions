@@ -6,6 +6,7 @@ import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import { resolveMedia, copyVideo, download } from "./download.mjs";
 import { open, settings, shouldResume, pendingJobs } from "./index.mjs";
 import { loadPlugins, readManifest } from "../../../host/registry.mjs";
@@ -174,11 +175,11 @@ test("URL to clips to Studio media, no edits to the timeline, persisted per fold
 });
 
 test("Clips v2 manifest, range streaming/HEAD, RPC, pendingJobs and drain", async (t) => {
-  const manifest = readManifest(new URL("../", import.meta.url).pathname);
+  const manifest = readManifest(fileURLToPath(new URL("../", import.meta.url)));
   assert.equal(manifest.api, 2);
   assert.equal(manifest.id, "clips");
   assert.deepEqual(manifest.aliases, ["decocereus.clips"]);
-  assert.equal(manifest.version, "1.0.0");
+  assert.equal(manifest.version, "1.1.0");
   assert.equal(manifest.trust, "native");
   assert.ok(manifest.permissions.includes("handoff.send:studio"));
   assert.equal(shouldResume({ id: "p1", path: "/nonexistent" }), false);

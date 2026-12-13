@@ -112,6 +112,7 @@ export type BridgeOptions = {
   getExpectedSource: () => unknown;
   getAvailable: () => string[];
   getTheme: () => Theme;
+  getVisible?: () => boolean;
   sessionRpc: (method: string, params: Params) => Promise<unknown>;
   /** Returns the view an enabled command opens, if it declares one. */
   getCommandView?: (command: string) => string | undefined;
@@ -138,6 +139,8 @@ export function createBridgeController(options: BridgeOptions) {
   let port: MessagePort | undefined;
   let closed = false;
   let inFlight = 0;
+  let pendingVisible: boolean | undefined;
+  let lastSentVisible: boolean | undefined;
   const timer = setTimeout(() => {
     closed = true;
     options.onTimeout?.();
@@ -328,6 +331,8 @@ export function createBridgeController(options: BridgeOptions) {
     clearTimeout(timer);
     port = offered;
     port.onmessage = (event) => void receive(event);
+    const visible = pendingVisible ?? Boolean(options.getVisible?.() ?? true);
+    lastSentVisible = visible;
     const init: InitMessage = {
       type: "init",
       protocol: 2,
@@ -339,6 +344,7 @@ export function createBridgeController(options: BridgeOptions) {
       resourceBase: session.resourceBase,
       storage: session.storage ?? {},
       theme: options.getTheme(),
+      visible,
     };
     post(init);
     options.onReady?.();
@@ -348,6 +354,17 @@ export function createBridgeController(options: BridgeOptions) {
   return {
     handleWindowMessage,
     sendTheme: (theme: Theme) => post({ type: "theme", theme }),
+    sendVisibility(visible: boolean) {
+      const next = Boolean(visible);
+      if (closed) return;
+      if (!port) {
+        pendingVisible = next;
+        return;
+      }
+      if (lastSentVisible === next) return;
+      lastSentVisible = next;
+      post({ type: "visibility", visible: next });
+    },
     sendEvent(name: string, data: unknown) {
       if (!secret || !JSON.stringify(data ?? null).includes(secret))
         post({ type: "event", name, data });

@@ -6,25 +6,45 @@ const base = "http://127.0.0.1:4000/s/token/resource/";
 let copies = 0;
 
 /** Loads a fresh SDK inside a fake sandboxed page. `host` is the other end of the message port. */
-async function page(t, { nonce = "n-1_A", embedded = true, fetch: upload } = {}) {
+async function page(
+  t,
+  { nonce = "n-1_A", embedded = true, fetch: upload, visibilityState = "visible", media = [] } = {},
+) {
   const styles = new Map();
   const classes = new Set();
   const posted = [];
+  const docListeners = new Map();
+  const addDocListener = (type, listener, capture = false) => {
+    const key = `${type}:${Boolean(capture)}`;
+    if (!docListeners.has(key)) docListeners.set(key, new Set());
+    docListeners.get(key).add(listener);
+  };
+  const removeDocListener = (type, listener, capture = false) => {
+    docListeners.get(`${type}:${Boolean(capture)}`)?.delete(listener);
+  };
+  const dispatchDoc = (type, event = {}, capture = false) => {
+    for (const listener of docListeners.get(`${type}:${Boolean(capture)}`) ?? []) listener(event);
+  };
   const window = { parent: { postMessage: (...args) => posted.push(args) } };
   if (!embedded) window.parent = window;
+  const document = {
+    visibilityState,
+    addEventListener: addDocListener,
+    removeEventListener: removeDocListener,
+    querySelectorAll: (selector) => (selector === "audio, video" ? media : []),
+    documentElement: {
+      classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
+      style: {
+        setProperty: (name, value) => styles.set(name, value),
+        removeProperty: (name) => styles.delete(name),
+      },
+    },
+  };
   const globals = {
     window,
     location: { hash: nonce && "#nonce=" + nonce, pathname: "/s/token/web/index.html", search: "" },
     history: { replaceState: (...args) => (globals.location.hash = new URL(args[2], base).hash) },
-    document: {
-      documentElement: {
-        classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
-        style: {
-          setProperty: (name, value) => styles.set(name, value),
-          removeProperty: (name) => styles.delete(name),
-        },
-      },
-    },
+    document,
     ...(upload && { fetch: upload }),
   };
   for (const [name, value] of Object.entries(globals)) {
@@ -35,7 +55,22 @@ async function page(t, { nonce = "n-1_A", embedded = true, fetch: upload } = {})
     );
   }
   const sdk = await import("../packages/sdk/index.ts?copy=" + ++copies);
-  return { sdk, posted, styles, classes, location: globals.location };
+  return {
+    sdk,
+    posted,
+    styles,
+    classes,
+    location: globals.location,
+    document,
+    docListeners,
+    setDocumentVisibility(next) {
+      document.visibilityState = next;
+      dispatchDoc("visibilitychange", { type: "visibilitychange" }, false);
+    },
+    dispatchPlay(target) {
+      dispatchDoc("play", { type: "play", target }, true);
+    },
+  };
 }
 
 const init = (changes) => ({
@@ -52,7 +87,7 @@ const init = (changes) => ({
   ...changes,
 });
 
-async function connected(t, { answer, ...options } = {}) {
+async function connected(t, { answer, initChanges, ...options } = {}) {
   const env = await page(t, options);
   const connection = env.sdk.connect();
   const [ready, origin, [host]] = env.posted[0];
@@ -63,7 +98,7 @@ async function connected(t, { answer, ...options } = {}) {
     const reply = answer?.(call);
     if (reply !== undefined) host.postMessage({ jsonrpc: "2.0", id: call.id, ...reply });
   });
-  host.postMessage(init());
+  host.postMessage(init(initChanges));
   const extension = await connection;
   return { ...env, extension, host, calls, ready, origin };
 }
@@ -280,4 +315,175 @@ test("resource URLs cannot leave the resource base", async (t) => {
     "media/%zz",
   ])
     assert.throws(() => sdk.resourceUrl(base, route), code("INVALID_ROUTE"), route);
+});
+
+const fakeMedia = () => {
+  const element = {
+    paused: false,
+    pauses: 0,
+    plays: 0,
+    play() {
+      element.paused = false;
+      element.plays++;
+    },
+    pause() {
+      element.paused = true;
+      element.pauses++;
+    },
+  };
+  return element;
+};
+
+test("visibility defaults to true for legacy hosts, combines host and document state, and pauses media without auto-resume", async (t) => {
+  const video = fakeMedia();
+  const audio = fakeMedia();
+  const env = await connected(t, { media: [video, audio] });
+  assert.equal(env.extension.visible, true);
+  assert.equal(video.paused, false);
+  assert.equal(audio.paused, false);
+
+  const seen = [];
+  env.extension.onVisibility((visible) => seen.push(visible));
+
+  // Host hides the frame -> pauses media and emits false.
+  env.host.postMessage({ type: "visibility", visible: false });
+  await until(() => seen.length === 1);
+  assert.equal(env.extension.visible, false);
+  assert.deepEqual(seen, [false]);
+  assert.equal(video.paused, true);
+  assert.equal(audio.paused, true);
+  assert.equal(video.pauses, 1);
+  assert.equal(audio.pauses, 1);
+
+  // Attempting to play media while hidden is immediately paused by the SDK capture guard.
+  const stray = fakeMedia();
+  env.dispatchPlay(stray);
+  assert.equal(stray.paused, true);
+  assert.equal(stray.pauses, 1);
+
+  // Document hiding while host is already hidden does not emit a duplicate transition.
+  env.setDocumentVisibility("hidden");
+  assert.equal(env.extension.visible, false);
+  assert.deepEqual(seen, [false]);
+
+  // Host showing while document is still hidden keeps effective visibility false.
+  env.host.postMessage({ type: "visibility", visible: true });
+  await turn();
+  assert.equal(env.extension.visible, false);
+  assert.deepEqual(seen, [false]);
+
+  // Document becoming visible while host is visible emits true, without auto-resuming media.
+  env.setDocumentVisibility("visible");
+  assert.equal(env.extension.visible, true);
+  assert.deepEqual(seen, [false, true]);
+  assert.equal(video.paused, true);
+  assert.equal(audio.paused, true);
+  assert.equal(video.plays, 0);
+  assert.equal(audio.plays, 0);
+
+  // Playing media once visible again is allowed.
+  const allowed = fakeMedia();
+  env.dispatchPlay(allowed);
+  assert.equal(allowed.paused, false);
+  assert.equal(allowed.pauses, 0);
+
+  // Document hiding while host is visible pauses media and emits false.
+  allowed.paused = false;
+  video.paused = false;
+  env.setDocumentVisibility("hidden");
+  assert.equal(env.extension.visible, false);
+  assert.deepEqual(seen, [false, true, false]);
+  assert.equal(video.paused, true);
+});
+
+test("starting hidden in init pauses existing media immediately and disposal detaches DOM listeners", async (t) => {
+  const video = fakeMedia();
+  const env = await connected(t, { initChanges: { visible: false }, media: [video] });
+  assert.equal(env.extension.visible, false);
+  assert.equal(video.paused, true);
+  assert.equal(video.pauses, 1);
+
+  const seen = [];
+  env.extension.onVisibility((visible) => seen.push(visible));
+  env.host.postMessage({ type: "dispose", reason: "closed" });
+  await until(() => (env.docListeners.get("visibilitychange:false")?.size ?? 0) === 0);
+  assert.equal(env.docListeners.get("play:true")?.size ?? 0, 0);
+
+  // Late document events after dispose do nothing.
+  env.setDocumentVisibility("hidden");
+  env.setDocumentVisibility("visible");
+  assert.deepEqual(seen, []);
+});
+
+test("Studio playback helpers block play and transport play while hidden without blocking seek", async () => {
+  const { resolveTogglePlayback, resolveTransportCommand } = await import(
+    "../plugins/studio/web/playback.ts"
+  );
+
+  assert.deepEqual(
+    resolveTransportCommand(
+      { id: "c1", action: "play", revision: "r1" },
+      { visible: false, time: 10, total: 10 },
+    ),
+    { playing: false },
+  );
+  assert.deepEqual(
+    resolveTransportCommand(
+      { id: "c2", action: "play", revision: "r1" },
+      { visible: true, time: 10, total: 10 },
+    ),
+    { playing: true, time: 0 },
+  );
+  assert.deepEqual(
+    resolveTransportCommand(
+      { id: "c3", action: "play", revision: "r1" },
+      { visible: true, time: 2, total: 10 },
+    ),
+    { playing: true },
+  );
+  assert.deepEqual(
+    resolveTransportCommand(
+      { id: "c4", action: "seek", seconds: 3.5, revision: "r1" },
+      { visible: false, time: 1, total: 10 },
+    ),
+    { playing: false, time: 3.5 },
+  );
+  assert.deepEqual(
+    resolveTransportCommand(
+      { id: "c5", action: "pause", revision: "r1" },
+      { visible: true, time: 1, total: 10 },
+    ),
+    { playing: false },
+  );
+
+  assert.deepEqual(
+    resolveTogglePlayback({
+      visible: false,
+      playing: false,
+      hasActiveClip: true,
+      time: 0,
+      total: 10,
+    }),
+    { playing: false, seekToZero: false },
+  );
+  assert.deepEqual(
+    resolveTogglePlayback({
+      visible: true,
+      playing: false,
+      hasActiveClip: true,
+      time: 10,
+      total: 10,
+    }),
+    { playing: true, seekToZero: true },
+  );
+  assert.deepEqual(
+    resolveTogglePlayback({
+      visible: true,
+      playing: true,
+      hasActiveClip: true,
+      time: 4,
+      total: 10,
+    }),
+    { playing: false, seekToZero: false },
+  );
 });

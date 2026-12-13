@@ -21,6 +21,8 @@ type Props = {
   project: Project;
   /** IDs of the enabled extensions. */
   available: string[];
+  /** Whether this view is visible in the host layout. Defaults to `true`. */
+  visible?: boolean | undefined;
   /** Changes whenever the companion may have ended this view's session. */
   stamp: string;
   /** Reads the companion's current state, which updates `stamp`. */
@@ -75,6 +77,9 @@ export function ExtensionFrame({ openManager, ...props }: Props & { openManager:
   );
 }
 
+/** A view is visible only while both the host layout and the window show it. */
+const isShown = (visible: boolean) => visible && document.visibilityState !== "hidden";
+
 type Copy = { id: number; text: string; resolve: () => void; reject: (error: Error) => void };
 
 function SessionFrame(
@@ -88,7 +93,9 @@ function SessionFrame(
   const [session, setSession] = useState<SessionDescriptor & { stamp: string }>();
   const [ready, setReady] = useState(false);
   const [copies, setCopies] = useState<Copy[]>([]);
+  const visible = props.visible ?? true;
   const latest = useEffectEvent(() => props);
+  const readVisible = useEffectEvent(() => isShown(visible));
   const renew = useEffectEvent(async (sid: string) => {
     try {
       await renewSession(base, sid);
@@ -123,6 +130,7 @@ function SessionFrame(
         getExpectedSource: () => iframe.current?.contentWindow,
         getAvailable: () => latest().available,
         getTheme: () => readTheme(container.current),
+        getVisible: readVisible,
         getCommandView: (command) => latest().commandView(command),
         sessionRpc: async (method, params) => {
           try {
@@ -154,11 +162,15 @@ function SessionFrame(
       });
       const receive = (event: MessageEvent) => void controller.handleWindowMessage(event);
       const stopTheme = observeTheme(container.current, controller.sendTheme);
+      const syncVisibility = () => controller.sendVisibility(readVisible());
       window.addEventListener("message", receive);
+      document.addEventListener("visibilitychange", syncVisibility);
       bridge.current = controller;
       release = () => {
         window.removeEventListener("message", receive);
+        document.removeEventListener("visibilitychange", syncVisibility);
         stopTheme();
+        if (bridge.current === controller) bridge.current = null;
         controller.dispose("unmount");
         revoke();
       };
@@ -188,6 +200,11 @@ function SessionFrame(
       available: available ? available.split(",") : [],
     });
   }, [available]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tells the sandboxed frame when the host shows or hides it.
+  useEffect(() => {
+    bridge.current?.sendVisibility(isShown(visible));
+  }, [visible]);
 
   return (
     <div ref={container} className={styles.frame}>

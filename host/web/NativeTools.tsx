@@ -47,6 +47,7 @@ import {
   readThreadShell,
   useProjects,
   useQuietThreadShell,
+  useThreadShells,
   useVisibleThreadShells,
   waitForThreadShell,
 } from "~/state/entities";
@@ -57,9 +58,12 @@ import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { ToolGlyph } from "./ToolArt";
+import { connectToolRelay, threadHash } from "./toolRelay";
+import { createToolSync } from "./toolSync";
 import {
   createBoundThread,
   createToolThreads,
+  readBinding,
   recentTools,
   type ToolBinding,
 } from "./toolThreads";
@@ -72,6 +76,65 @@ type Page = "tools" | "extensions";
 export const toolThreads = createToolThreads(() => localStorage);
 if (typeof window !== "undefined")
   window.addEventListener("storage", (event) => toolThreads.refresh(event.key));
+
+/**
+ * Opens a tool beside the chat of an existing thread, and from then on whenever the thread opens.
+ * Throws when the key or the binding is not valid.
+ */
+export function attachToolThread(threadKey: string, binding: ToolBinding): void {
+  toolThreads.bind(threadKey, binding, "split");
+}
+
+/** Makes a thread ordinary again on every device. Its chat and the tool's project stay. */
+export function detachToolThread(threadKey: string): void {
+  toolThreads.remove(threadKey);
+}
+
+const toolSync = createToolSync({
+  store: toolThreads,
+  connect: connectToolRelay,
+  hash: threadHash,
+  readBinding,
+  exclusive: (name, task) => navigator.locks.request(name, task),
+  visible: () => document.visibilityState === "visible",
+});
+
+let syncMounts = 0;
+
+/** Shares tool bindings with the machines this window is already connected to. */
+function ToolThreadSync() {
+  const connected = useConnectedEnvironmentIds();
+  const shells = useThreadShells();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the companions' sync which machines are connected and which threads they list
+  useEffect(() => {
+    const threads = new Map(
+      connected.map((id) => [id, [] as { key: string; updatedAt: string }[]]),
+    );
+    for (const shell of shells)
+      if (shell.archivedAt == null && shell.deletedAt == null)
+        threads.get(shell.environmentId)?.push({
+          key: scopedThreadKey(scopeThreadRef(shell.environmentId, shell.id)),
+          updatedAt: shell.updatedAt,
+        });
+    toolSync.watch([...threads].map(([environmentId, list]) => ({ environmentId, threads: list })));
+  }, [connected, shells]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows window focus, and closes the companion connections with the last sidebar
+  useEffect(() => {
+    syncMounts++;
+    const wake = () => {
+      if (document.visibilityState === "visible") toolSync.wake();
+    };
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      window.removeEventListener("focus", wake);
+      document.removeEventListener("visibilitychange", wake);
+      // The sidebar can render twice, as on narrow windows. Only the last one stops the sync.
+      if (--syncMounts === 0) toolSync.watch([]);
+    };
+  }, []);
+  return null;
+}
 
 /** The saved tool of a thread, or undefined for an ordinary thread. */
 export function useToolThread(threadKey: string | null) {
@@ -125,6 +188,7 @@ export function ToolsNavigation() {
   }
   return (
     <SidebarMenu className="mb-1 flex-row">
+      <ToolThreadSync />
       <SidebarMenuItem className="min-w-0 flex-1">
         <SidebarMenuButton
           size="sm"

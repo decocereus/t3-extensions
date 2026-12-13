@@ -23,18 +23,27 @@ index bb68a57a..6d259a63 100644
      if (!chunkLoadState.reloadScheduled) showBootError(error);
    });
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 470f4cd7..d72d00e6 100644
+index 470f4cd7..45ac4bc5 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -1,3 +1,7 @@
+@@ -1,3 +1,16 @@
 +import { lazy, Suspense } from "react";
-+import { Blocks, LayoutGrid } from "lucide-react";
-+import { toolThreads, useOpenTools, useToolThread } from "../extensions/host/NativeTools";
++import { Blocks } from "lucide-react";
++import {
++  attachToolThread,
++  detachToolThread,
++  toolThreads,
++  useOpenTools,
++  useToolThread,
++} from "../extensions/host/NativeTools";
++import { useToolContext } from "../extensions/host/toolContext";
++import { studioShot } from "../extensions/host/contextNote";
++import { ToolThreadControls, useNarrowToolPane, useStartedTool } from "./chat/ToolThreadControls";
 +import { Button } from "./ui/button";
  import { m } from "../i18n/messages";
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
  import { useGT, useMessages, plural, part as gtPart } from "gt-react";
-@@ -859,6 +863,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -859,6 +872,7 @@ export default function ChatView(props: ChatViewProps) {
      }
      return accepted;
    });
@@ -42,21 +51,28 @@ index 470f4cd7..d72d00e6 100644
    const [isWorkspaceFileDragActive, setIsWorkspaceFileDragActive] = useState(false);
    const [optimisticBlobPreviews] = useState(createOptimisticBlobPreviews);
    const [heldOptimisticUserMessages, setHeldOptimisticUserMessages] = useState(() =>
-@@ -2032,6 +2037,25 @@ export default function ChatView(props: ChatViewProps) {
+@@ -2032,6 +2046,32 @@ export default function ChatView(props: ChatViewProps) {
    };
    const keybindings = useAtomValue(primaryServerKeybindingsAtom);
    const backgroundThread = use(BackgroundThreadContext);
 +  const openToolsPage = useOpenTools();
-+  const narrowTools = useMediaQuery("(max-width: 950px)");
++  const narrowTools = useNarrowToolPane(workspaceLayoutElement);
 +  // A pop-out shows its conversation only, and a draft has no thread to bind yet.
-+  const toolThread = useToolThread(
-+    isElectron && isServerThread && !embedded && !poppedOut ? routeThreadKey : null,
-+  );
++  const canBindTool = isElectron && isServerThread && !embedded && !poppedOut;
++  const toolThread = useToolThread(canBindTool ? routeThreadKey : null);
++  // Without room for a split, `split` shows its chat until the pane grows or the tool is opened.
 +  const showingTools = toolThread
 +    ? !rightPanelOpen &&
 +      (toolThread.layout === "tool" || (toolThread.layout === "split" && !narrowTools))
-+    : toolsOpen && !embedded && !rightPanelOpen && !backgroundThread;
++    : toolsOpen && !embedded && !poppedOut && !rightPanelOpen && !backgroundThread;
 +  const toolFillsPane = showingTools && toolThread?.layout === "tool";
++  const toolStarted = useStartedTool(toolThread ? routeThreadKey : null, showingTools);
++  const toolsVisible = showingTools && !backgroundThread;
++  const toolContext = useToolContext({
++    threadKey: routeThreadKey,
++    viewId: toolThread?.binding.viewId,
++    visible: toolsVisible,
++  });
 +  const openTools = (open: boolean) => {
 +    if (toolThread) toolThreads.setLayout(routeThreadKey, open ? "tool" : "chat");
 +    else setToolsOpen(open);
@@ -68,7 +84,7 @@ index 470f4cd7..d72d00e6 100644
    const ownerDocument = view.document;
    const scriptKeybindings =
      useAtomValue(serverEnvironment.configValueAtom(environmentId))?.keybindings ??
-@@ -3245,7 +3269,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3245,7 +3285,7 @@ export default function ChatView(props: ChatViewProps) {
    });
  
    useChatShortcuts({
@@ -77,7 +93,7 @@ index 470f4cd7..d72d00e6 100644
      embedded,
      composerElement: composerOverlayElement,
      keybindings,
-@@ -3347,7 +3371,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3347,7 +3387,7 @@ export default function ChatView(props: ChatViewProps) {
      copyActiveThreadReferenceStable,
    ]);
  
@@ -86,7 +102,15 @@ index 470f4cd7..d72d00e6 100644
    // A delegated task is a remote thread's subagent.
    const isSubagentThread =
      activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
-@@ -3940,8 +3964,18 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3492,6 +3532,7 @@ export default function ChatView(props: ChatViewProps) {
+     activeProjectDefaultModelSelection,
+     activeMessageCount,
+     isServerThread,
++    toolContextAllowed: canBindTool,
+     isLocalDraftThread,
+     isGitRepo,
+     knownIsGitRepo,
+@@ -3940,8 +3981,18 @@ export default function ChatView(props: ChatViewProps) {
      rightPanelAvailable: activeProject !== null,
      rightPanelOpen,
      rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
@@ -107,7 +131,7 @@ index 470f4cd7..d72d00e6 100644
      onToggleRightPanel: toggleRightPanelStable,
    } satisfies PanelLayoutControlsProps;
    const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
-@@ -3990,11 +4024,13 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3990,11 +4041,13 @@ export default function ChatView(props: ChatViewProps) {
        {embedded ? null : (
          <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
        )}
@@ -122,7 +146,7 @@ index 470f4cd7..d72d00e6 100644
          )}
          data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
          data-chat-column
-@@ -4003,7 +4039,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4003,7 +4056,7 @@ export default function ChatView(props: ChatViewProps) {
              "--chat-header-height": embedded ? "0px" : "var(--workspace-topbar-height)",
            } as CSSProperties
          }
@@ -131,7 +155,7 @@ index 470f4cd7..d72d00e6 100644
          onMouseUp={preventMiddleClickPasteOutsideEditable}
        >
          {embedded ? null : (
-@@ -4029,9 +4065,29 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4029,9 +4082,44 @@ export default function ChatView(props: ChatViewProps) {
                  className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
                />
              ) : null}
@@ -140,7 +164,22 @@ index 470f4cd7..d72d00e6 100644
 +              ? panelLayoutControls
 +              : null}
              {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
-+            {isElectron && !backgroundThread && !showingTools && (
++            {toolThread && !backgroundThread ? (
++              <ToolThreadControls
++                viewId={toolThread.binding.viewId}
++                showing={showingTools}
++                canSplit={!narrowTools}
++                onOpen={(layout) => {
++                  if (rightPanelOpen) closePreviewPanelStable();
++                  toolThreads.setLayout(routeThreadKey, layout);
++                }}
++                onRemove={() => {
++                  setToolsOpen(false);
++                  detachToolThread(routeThreadKey);
++                }}
++              />
++            ) : null}
++            {isElectron && !poppedOut && !toolThread && !backgroundThread && !showingTools && (
 +              <span className="mr-1 shrink-0 [-webkit-app-region:no-drag]">
 +                <Button
 +                  size="sm"
@@ -152,7 +191,7 @@ index 470f4cd7..d72d00e6 100644
 +                    openTools(true);
 +                  }}
 +                >
-+                  {toolThread ? <LayoutGrid /> : <Blocks />}
++                  <Blocks />
 +                  {gt`Tools`}
 +                </Button>
 +              </span>
@@ -162,15 +201,39 @@ index 470f4cd7..d72d00e6 100644
                activeThreadEnvironmentId={activeThread.environmentId}
                activeThreadId={activeThread.id}
                isServerThread={isServerThread}
-@@ -4704,6 +4760,49 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4283,6 +4371,7 @@ export default function ChatView(props: ChatViewProps) {
+                     }
+                   >
+                     <ChildThreadApprovals threadRef={activeThreadRef} />
++                    {canBindTool ? toolContext.chip : null}
+                     <div className="relative">
+                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
+                         <ComposerSurface.Host
+@@ -4704,6 +4793,97 @@ export default function ChatView(props: ChatViewProps) {
          ) : null}
        </div>
  
-+      {showingTools || (toolThread && toolThread.layout !== "chat") ? (
-+        // Hidden rather than unmounted, so a tool thread keeps its unsaved tool state.
++      {showingTools || toolStarted ? (
 +        <div className={showingTools ? "contents" : "hidden"}>
-+          <Suspense fallback={null}>
++          <Suspense
++            fallback={
++              <div
++                className={cn(
++                  "flex min-w-0 flex-col items-center justify-center gap-3 bg-background p-4 text-center",
++                  toolFillsPane ? "flex-1" : "w-[min(375px,50%)] flex-none border-l",
++                )}
++              >
++                <p role="status" className="text-sm text-muted-foreground">
++                  {gt`Opening tools…`}
++                </p>
++                <Button size="sm" variant="outline" onClick={() => openTools(false)}>
++                  {gt`Back to chat`}
++                </Button>
++              </div>
++            }
++          >
 +            <WorkspaceTools
++              visible={toolsVisible}
 +              controls={panelToggleControls}
 +              workspace={
 +                activeProject && !activeProject.isScratch
@@ -184,6 +247,7 @@ index 470f4cd7..d72d00e6 100644
 +                      binding: toolThread.binding,
 +                      title: activeThread.title,
 +                      chatOpen: toolThread.layout === "split",
++                      narrow: narrowTools,
 +                      toggleChat: () =>
 +                        toolThreads.setLayout(
 +                          routeThreadKey,
@@ -194,15 +258,46 @@ index 470f4cd7..d72d00e6 100644
 +                      updateBinding: (binding) => toolThreads.update(routeThreadKey, binding),
 +                    },
 +                  }
-+                : {})}
-+              thread={activeThreadKey ?? activeThread.id}
-+              brief={(text, frame) => {
++                : canBindTool && !backgroundThread
++                  ? {
++                      attach: (binding) => {
++                        attachToolThread(routeThreadKey, binding);
++                        // The tool is already beside this chat, so linking it keeps both in view.
++                        toolThreads.setLayout(routeThreadKey, narrowTools ? "tool" : "split");
++                        setToolsOpen(false);
++                      },
++                    }
++                  : {})}
++              thread={toolThread ? routeThreadKey : (activeThreadKey ?? activeThread.id)}
++              brief={(text, frame, extensionId) => {
 +                const composer = composerRef.current;
-+                if (composer?.insertTextAtEnd(text, { ensureLeadingBoundary: true })) {
++                // A shared shot shows as a chip instead of text. Its frame is a normal attachment.
++                const shared =
++                  composer !== null &&
++                  canBindTool &&
++                  toolContext.acceptBrief(text, frame, extensionId);
++                // Only a shared shot may give the agent Studio's scene, so elsewhere it is left out.
++                const studio = !shared && extensionId === "studio";
++                const shot = studio ? studioShot(text) : null;
++                const seconds = (value: number) => value.toFixed(3);
++                const described = shot
++                  ? gt`Studio shot ${{ shot: shot.shot }} of ${{ count: shot.count }}, at ${{ time: seconds(shot.time) }}s in the cut (source ${{ start: seconds(shot.start) }}s to ${{ end: seconds(shot.end) }}s). `
++                  : "";
++                const added = shared ? "" : studio ? described : text;
++                if (
++                  composer &&
++                  (!added || composer.insertTextAtEnd(added, { ensureLeadingBoundary: true }))
++                ) {
 +                  composer.addDroppedFiles([frame]);
 +                  if (toolThread) revealChat();
 +                  // The chat can take focus only after it is shown again.
 +                  scheduleComposerFocusStable();
++                  if (studio && !canBindTool)
++                    toastManager.add({
++                      type: "info",
++                      title: gt`Only the image is shared`,
++                      description: gt`To let the agent edit this cut, send your first message, then choose Ask agent in Studio again.`,
++                    });
 +                } else toastManager.add({ type: "error", title: gt`Unable to add to chat` });
 +              }}
 +            />
@@ -212,7 +307,7 @@ index 470f4cd7..d72d00e6 100644
        {rightPanelPresent && activeThreadRef && !embedded ? (
          <ChatRightPanel
            ref={rightPanelTabsRef}
-@@ -4819,3 +4918,5 @@ function PreviewSessionSync(props: { readonly threadRef: ScopedThreadRef }) {
+@@ -4819,3 +4999,5 @@ function PreviewSessionSync(props: { readonly threadRef: ScopedThreadRef }) {
    usePreviewSession(props.threadRef);
    return null;
  }
@@ -296,6 +391,402 @@ index 6c0a6546..db04dc77 100644
            <>
              <WorkspaceBreadcrumbItem>
                <SharedTooltipTrigger
+diff --git a/apps/web/src/components/chat/QueuedRunsControl.tsx b/apps/web/src/components/chat/QueuedRunsControl.tsx
+index 0ccaaa3e..3250afe8 100644
+--- a/apps/web/src/components/chat/QueuedRunsControl.tsx
++++ b/apps/web/src/components/chat/QueuedRunsControl.tsx
+@@ -44,6 +44,7 @@ import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime
+ import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+ 
+ import { useAssetUrls } from "../../assets/assetUrls";
++import { stripToolContext } from "../../extensions/host/contextNote";
+ import { threadEnvironment } from "../../state/threads";
+ import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entities";
+ import { useEnvironment } from "../../state/environments";
+@@ -167,7 +168,7 @@ export function QueuedRunsControl({
+       startsOwnTurn: queued[serverIndex]!.startsOwnTurn,
+       stopBlocksPromotion: queued[serverIndex]!.stopBlocksPromotion,
+       serverIndex,
+-      text,
++      text: stripToolContext(text),
+       // A guest's message keeps the guest's words; the owner can cancel it, not rewrite it.
+       editable: context?.guest === undefined,
+       attachments,
+diff --git a/apps/web/src/components/chat/ToolThreadControls.browser.test.tsx b/apps/web/src/components/chat/ToolThreadControls.browser.test.tsx
+new file mode 100644
+index 00000000..32d7eb99
+--- /dev/null
++++ b/apps/web/src/components/chat/ToolThreadControls.browser.test.tsx
+@@ -0,0 +1,91 @@
++import { useState } from "react";
++import { describe, expect, it, vi } from "vite-plus/test";
++import { page } from "vite-plus/test/browser";
++
++import "~/index.css";
++import { render } from "../../../test/render";
++import { ConfirmDialogHost } from "../ConfirmDialogHost";
++import { ToolThreadControls, useNarrowToolPane, useStartedTool } from "./ToolThreadControls";
++
++function StartedTool(props: { threadKey: string | null; showing: boolean }) {
++  return useStartedTool(props.threadKey, props.showing) ? <input aria-label="tool" /> : null;
++}
++
++function Pane({ width }: { width: number }) {
++  const [pane, setPane] = useState<HTMLElement | null>(null);
++  const narrow = useNarrowToolPane(pane);
++  return (
++    <div ref={setPane} style={{ width }}>
++      {narrow ? "narrow" : "wide"}
++    </div>
++  );
++}
++
++describe("tool thread", () => {
++  it("starts its tool on first show and keeps the same one until the thread changes", async () => {
++    const tool = () => document.querySelector('[aria-label="tool"]');
++    await using screen = await render(<StartedTool threadKey="env:a" showing={false} />);
++    expect(tool()).toBeNull();
++    await screen.rerender(<StartedTool threadKey="env:a" showing />);
++    const started = tool();
++    expect(started).not.toBeNull();
++    await screen.rerender(<StartedTool threadKey="env:a" showing={false} />);
++    await screen.rerender(<StartedTool threadKey="env:a" showing />);
++    expect(tool()).toBe(started);
++
++    await screen.rerender(<StartedTool threadKey="env:b" showing={false} />);
++    expect(tool()).toBeNull();
++    await screen.rerender(<StartedTool threadKey="env:a" showing={false} />);
++    expect(tool()).toBeNull();
++    // An unlinked thread has no tool, even while the ordinary tools panel shows.
++    await screen.rerender(<StartedTool threadKey={null} showing />);
++    expect(tool()).toBeNull();
++  });
++
++  it("measures the pane rather than the window", async () => {
++    await using screen = await render(<Pane width={1000} />);
++    await expect.element(screen.getByText("wide")).toBeInTheDocument();
++    await screen.rerender(<Pane width={700} />);
++    await expect.element(screen.getByText("narrow")).toBeInTheDocument();
++  });
++
++  it("names its tool, splits only with room and unlinks after confirmation", async () => {
++    const onOpen = vi.fn();
++    const onRemove = vi.fn();
++    const controls = (canSplit: boolean, viewId = "studio.main") => (
++      <>
++        <ToolThreadControls
++          viewId={viewId}
++          showing={false}
++          canSplit={canSplit}
++          onOpen={onOpen}
++          onRemove={onRemove}
++        />
++        <ConfirmDialogHost />
++      </>
++    );
++    await using screen = await render(controls(true));
++    await screen.getByRole("button", { name: "Open beside chat" }).click();
++    await screen.getByRole("button", { name: "Open Studio" }).click();
++    expect(onOpen.mock.calls).toEqual([["split"], ["tool"]]);
++    await screen.rerender(controls(false));
++    expect(screen.getByRole("button", { name: "Open beside chat" }).query()).toBeNull();
++    await screen.rerender(controls(false, "clips.main"));
++    await expect.element(screen.getByRole("button", { name: "Open Clips" })).toBeInTheDocument();
++    await screen.rerender(controls(false, "notes.main"));
++    await expect.element(screen.getByRole("button", { name: "Open tool" })).toBeInTheDocument();
++
++    for (const answer of ["Cancel", "Confirm"]) {
++      await screen.getByRole("button", { name: "Tool options" }).click();
++      await page.getByRole("menuitem", { name: /Remove tool/ }).click();
++      const dialog = page.getByRole("alertdialog");
++      await expect
++        .element(dialog.getByRole("heading", { name: "Remove the tool from this thread?" }))
++        .toBeVisible();
++      expect(onRemove).not.toHaveBeenCalled();
++      await dialog.getByRole("button", { name: answer, exact: true }).click();
++      await expect.element(dialog).not.toBeInTheDocument();
++    }
++    await vi.waitFor(() => expect(onRemove).toHaveBeenCalledOnce());
++  });
++});
+diff --git a/apps/web/src/components/chat/ToolThreadControls.tsx b/apps/web/src/components/chat/ToolThreadControls.tsx
+new file mode 100644
+index 00000000..facaef0c
+--- /dev/null
++++ b/apps/web/src/components/chat/ToolThreadControls.tsx
+@@ -0,0 +1,111 @@
++import { settlePromise } from "@t3tools/client-runtime/state/runtime";
++import { useGT } from "gt-react";
++import { Columns2Icon, EllipsisIcon, UnlinkIcon } from "lucide-react";
++import { useLayoutEffect, useState } from "react";
++
++import { ToolGlyph, toolKind } from "../../extensions/host/ToolArt";
++import { observeResize } from "../../lib/observeResize";
++import { readLocalApi } from "../../localApi";
++import { Button } from "../ui/button";
++import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
++import { SharedTooltipTrigger } from "../ui/shared-tooltip";
++
++/** Below this, a chat and a tool side by side are both too small to use. */
++const MIN_SPLIT_WIDTH = 900;
++
++/** Whether the pane beside the sidebar is too small for a split. */
++export function useNarrowToolPane(pane: HTMLElement | null) {
++  const [narrow, setNarrow] = useState(() => window.innerWidth < MIN_SPLIT_WIDTH);
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measures the pane before paint, because the sidebar changes its width without a window resize.
++  useLayoutEffect(() => {
++    if (!pane) return;
++    const measure = () => {
++      // An unlaid-out pane reports no width, which says nothing about a split.
++      if (pane.clientWidth > 0) setNarrow(pane.clientWidth < MIN_SPLIT_WIDTH);
++    };
++    measure();
++    return observeResize(pane, measure);
++  }, [pane]);
++  return narrow;
++}
++
++/**
++ * Whether a tool thread's tool stays mounted. It starts when it is first shown. Closing it then only
++ * hides it until the route leaves the thread, so its selection, undo history and loaded media are
++ * there when it opens again.
++ */
++export function useStartedTool(threadKey: string | null, showing: boolean) {
++  const [startedKey, setStartedKey] = useState<string | null>(null);
++  const nextKey = showing || startedKey === threadKey ? threadKey : null;
++  if (nextKey !== startedKey) setStartedKey(nextKey);
++  return nextKey !== null;
++}
++
++/** Brings a tool thread's closed tool back, and unlinks the tool from the thread. */
++export function ToolThreadControls(props: {
++  viewId: string;
++  /** The tool is beside the chat, so its own toolbar already has the layout controls. */
++  showing: boolean;
++  canSplit: boolean;
++  onOpen: (layout: "tool" | "split") => void;
++  onRemove: () => void;
++}) {
++  const gt = useGT();
++  const kind = toolKind(props.viewId);
++  const openLabel =
++    kind === "studio" ? gt`Open Studio` : kind === "clips" ? gt`Open Clips` : gt`Open tool`;
++  const remove = async () => {
++    const api = readLocalApi();
++    if (!api) return;
++    const confirmed = await settlePromise(() =>
++      api.dialogs.confirm(
++        [
++          gt`Remove the tool from this thread?`,
++          gt`The chat and your media stay. You can add a tool again later.`,
++        ].join("\n"),
++      ),
++    );
++    if (confirmed._tag === "Success" && confirmed.value) props.onRemove();
++  };
++  return (
++    <div className="mr-1 flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]">
++      {props.showing ? null : (
++        <>
++          <Button size="sm" variant="outline" onClick={() => props.onOpen("tool")}>
++            <ToolGlyph viewId={props.viewId} size={14} />
++            {openLabel}
++          </Button>
++          {props.canSplit ? (
++            <SharedTooltipTrigger
++              side="bottom"
++              label={gt`Open beside chat`}
++              render={
++                <Button
++                  size="icon-sm"
++                  variant="ghost"
++                  aria-label={gt`Open beside chat`}
++                  onClick={() => props.onOpen("split")}
++                />
++              }
++            >
++              <Columns2Icon />
++            </SharedTooltipTrigger>
++          ) : null}
++        </>
++      )}
++      <Menu>
++        <MenuTrigger
++          render={<Button size="icon-sm" variant="ghost" aria-label={gt`Tool options`} />}
++        >
++          <EllipsisIcon />
++        </MenuTrigger>
++        <MenuPopup align="end">
++          <MenuItem onClick={() => void remove()}>
++            <UnlinkIcon />
++            {gt`Remove tool from thread…`}
++          </MenuItem>
++        </MenuPopup>
++      </Menu>
++    </div>
++  );
++}
+diff --git a/apps/web/src/components/chat/useComposerSend.ts b/apps/web/src/components/chat/useComposerSend.ts
+index 6fde79ab..4a345e74 100644
+--- a/apps/web/src/components/chat/useComposerSend.ts
++++ b/apps/web/src/components/chat/useComposerSend.ts
+@@ -2,7 +2,11 @@ import * as Equal from "effect/Equal";
+ import { msg } from "gt-react";
+ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+ import { m } from "~/i18n/messages";
+-import { isClearComposerCommand, parseSideChatCommand } from "@t3tools/shared/composerTrigger";
++import {
++  isClearComposerCommand,
++  isSlashCommand,
++  parseSideChatCommand,
++} from "@t3tools/shared/composerTrigger";
+ import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
+ import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
+ import {
+@@ -122,6 +126,7 @@ import {
+   referencedThreadContexts,
+ } from "./composerSend.logic";
+ import { useMultipleModelSend } from "./useMultipleModelSend";
++import { keepToolContext, withToolContext } from "../../extensions/host/toolContext";
+ import type { SideChatMessage } from "./useSideChat";
+ import { type ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
+ import {
+@@ -239,6 +244,8 @@ interface ComposerSendInput {
+   readonly activeProjectDefaultModelSelection: ModelSelection | null;
+   readonly activeMessageCount: number;
+   readonly isServerThread: boolean;
++  /** Whether a message may carry the note about this window's tool. */
++  readonly toolContextAllowed: boolean;
+   readonly isLocalDraftThread: boolean;
+   readonly isGitRepo: boolean;
+   /** Undefined until the project folder's Git status has loaded. */
+@@ -344,6 +351,7 @@ export function useComposerSend(input: ComposerSendInput) {
+     activeProjectDefaultModelSelection,
+     activeMessageCount,
+     isServerThread,
++    toolContextAllowed,
+     isLocalDraftThread,
+     isGitRepo,
+     knownIsGitRepo,
+@@ -1174,9 +1182,18 @@ export function useComposerSend(input: ComposerSendInput) {
+       effort: ctxSelectedPromptEffort,
+       text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+     });
++    // Only the agent reads the tool note. The draft, title and shown message keep the user's text,
++    // a command reaches its provider as typed, and feedback or a multi-model start never takes it.
++    const providerMessageText =
++      toolContextAllowed &&
++      multipleModelSelections === null &&
++      approvalFeedbackTarget === undefined &&
++      !isSlashCommand({ text: outgoingMessageText, attachments: [] })
++        ? withToolContext(routeThreadKey, outgoingMessageText)
++        : outgoingMessageText;
+     if (
+       isCurrentRouteThread() &&
+-      composerRef.current?.validateProviderInput(outgoingMessageText) === false
++      composerRef.current?.validateProviderInput(providerMessageText) === false
+     ) {
+       return;
+     }
+@@ -1656,6 +1673,10 @@ export function useComposerSend(input: ComposerSendInput) {
+           )
+         : null;
+       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
++      // Uploads can outlast a shared shot, so its note goes out only if the shot is still shared.
++      const sentMessageText =
++        outgoingMessageText +
++        keepToolContext(routeThreadKey, providerMessageText.slice(outgoingMessageText.length));
+       const startPromise = startThreadTurn({
+         environmentId,
+         input: {
+@@ -1665,7 +1686,7 @@ export function useComposerSend(input: ComposerSendInput) {
+             role: "user",
+             attachments: turnAttachmentsResult.value,
+             ...withMessageContext({
+-              text: outgoingMessageText,
++              text: sentMessageText,
+               context: buildOutgoingMessageContext(
+                 boundAttachmentIds(turnAttachmentsResult.value, composerAttachmentsSnapshot),
+               ),
+diff --git a/apps/web/src/components/chat/useQueuedRunEdit.ts b/apps/web/src/components/chat/useQueuedRunEdit.ts
+index 5a2dba34..54b1bc3f 100644
+--- a/apps/web/src/components/chat/useQueuedRunEdit.ts
++++ b/apps/web/src/components/chat/useQueuedRunEdit.ts
+@@ -32,9 +32,12 @@ import {
+   stripAttachmentOnlyBootstrapPrompt,
+ } from "@t3tools/shared/composerContextReferences";
+ import { restoreTrailingTokenSpace } from "@t3tools/shared/composerInlineTokens";
++import { isSlashCommand } from "@t3tools/shared/composerTrigger";
+ import { Atom } from "effect/reactivity";
+ import type { RefObject } from "react";
+ import { useAssetUrls } from "../../assets/assetUrls";
++import { stripToolContext } from "../../extensions/host/contextNote";
++import { keepToolContext } from "../../extensions/host/toolContext";
+ import {
+   queuedRunEditDraftId,
+   useComposerDraftStore,
+@@ -90,6 +93,8 @@ interface EditingQueuedRun {
+   readonly runId: RunId;
+   readonly messageId: MessageId;
+   readonly originalText: string;
++  /** The tool note the message was queued with, kept out of the draft and put back on save. */
++  readonly toolNote: string;
+   readonly originalModelSelection?: ModelSelection;
+   readonly followsThreadSelection: boolean;
+   readonly originalAttachments: ReadonlyArray<ChatAttachment>;
+@@ -122,6 +127,7 @@ const isDraftOwnedRecord = (record: ComposerContextRecord) =>
+ 
+ async function submitQueuedRunEdit(input: {
+   readonly environmentId: EnvironmentId;
++  readonly threadKey: string;
+   readonly draftTarget: ComposerThreadTarget;
+   readonly editing: EditingQueuedRun;
+   readonly content: QueuedRunEditContent;
+@@ -188,12 +194,16 @@ async function submitQueuedRunEdit(input: {
+           attachmentId: uploads[editing.existingAttachments.length + index]?.id ?? attachment.id,
+         })),
+       })?.records ?? [];
++    // A command reaches its provider as typed, and a shot that is no longer shared loses its note.
++    const toolNote = isSlashCommand({ text: editText, attachments: [] })
++      ? ""
++      : keepToolContext(input.threadKey, editing.toolNote);
+     const result = await input.editQueuedRun({
+       environmentId,
+       input: {
+         threadId: editing.threadId,
+         runId: editing.runId,
+-        text: restoreAttachmentOnlyBootstrapPrompt(editText, uploads.length > 0),
++        text: restoreAttachmentOnlyBootstrapPrompt(editText, uploads.length > 0) + toolNote,
+         ...(input.modelSelection ? { modelSelection: input.modelSelection } : {}),
+         edit: {
+           messageId: editing.messageId,
+@@ -318,8 +328,9 @@ export function useQueuedRunEdit(input: {
+     if (activeThreadId === null) return;
+     if (editing !== null && editing.runId !== request.runId) clearEditDraft(editing.runId);
+     const target = queuedRunEditDraftId(routeThreadRef, request.runId);
+-    const sentText = stripAttachmentOnlyBootstrapPrompt(request.text);
++    const sentText = stripAttachmentOnlyBootstrapPrompt(stripToolContext(request.text));
+     const message = serverProjection?.messages.find((message) => message.id === request.messageId);
++    const queuedText = message?.text ?? request.text;
+     const context = message?.context;
+     const referenced = new Set(collectInlineContextIds(sentText));
+     const records = (context?.records ?? []).filter((record) => referenced.has(record.contextId));
+@@ -358,6 +369,7 @@ export function useQueuedRunEdit(input: {
+         runId: request.runId,
+         messageId: request.messageId,
+         originalText: text,
++        toolNote: queuedText.slice(stripToolContext(queuedText).length),
+         followsThreadSelection,
+         ...(originalModelSelection ? { originalModelSelection } : {}),
+         originalAttachments: request.attachments,
+@@ -575,6 +587,7 @@ export function useQueuedRunEdit(input: {
+       );
+     const error = await submitQueuedRunEdit({
+       environmentId,
++      threadKey: editKey,
+       draftTarget,
+       editing,
+       content,
 diff --git a/apps/web/src/components/desktopUpdate.logic.ts b/apps/web/src/components/desktopUpdate.logic.ts
 index ad7a5432..d82c628c 100644
 --- a/apps/web/src/components/desktopUpdate.logic.ts
@@ -606,3 +1097,21 @@ index c65ed390..ee923f5d 100644
    },
    component: ChatRouteLayout,
    // Every match carries the whole location's params, so this layout sees the thread route's too.
+diff --git a/apps/web/src/session-logic.ts b/apps/web/src/session-logic.ts
+index fc744833..edff7a19 100644
+--- a/apps/web/src/session-logic.ts
++++ b/apps/web/src/session-logic.ts
+@@ -1,3 +1,4 @@
++import { stripToolContext } from "./extensions/host/contextNote";
+ import type { ThreadStructure, ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
+ import { msg, plural, part } from "gt-react";
+ import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
+@@ -666,7 +667,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
+       const message: ChatMessage = {
+         id: item.messageId,
+         role: item.type === "user_message" ? "user" : "assistant",
+-        text: item.text,
++        text: item.type === "user_message" ? stripToolContext(item.text) : item.text,
+         ...(item.type === "user_message" && item.context ? { context: item.context } : {}),
+         ...((item.attachments?.length ?? 0) > 0
+           ? {

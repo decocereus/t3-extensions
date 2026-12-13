@@ -13,6 +13,8 @@ export interface ToolProps {
   storage: ViewStorage;
   /** Canonical IDs of the enabled extensions. */
   available: string[];
+  /** Whether this view is currently visible in T3 Code and the window is not hidden. */
+  visible: boolean;
   /** Adds text and a JPEG to the T3 draft. */
   brief: (text: string, frame: File) => Promise<void>;
   copy: (text: string) => Promise<void>;
@@ -65,6 +67,7 @@ export async function mount(Page: ComponentType<ToolProps>) {
       view: extension.viewInstanceId,
       storage: extension.storage,
       available: extension.available,
+      visible: extension.visible,
       brief: extension.brief,
       copy: extension.copy,
       notify,
@@ -72,6 +75,10 @@ export async function mount(Page: ComponentType<ToolProps>) {
       close: () => void extension.close().catch(report),
     };
     render = () => root.render(<Page {...props} />);
+    extension.onVisibility((visible) => {
+      props = { ...props, visible };
+      render();
+    });
     extension.onEvent((name, data) => {
       if (name !== "extensions.changed") return;
       props = { ...props, available: (data as { available: string[] }).available };

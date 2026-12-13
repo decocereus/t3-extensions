@@ -97,6 +97,7 @@ export type InitMessage = {
   resourceBase: string;
   storage: Record<string, string>;
   theme: Theme;
+  visible: boolean;
 };
 
 export type RpcCall = {
@@ -117,6 +118,7 @@ export type RpcReply =
 export type HostMessage =
   | InitMessage
   | { type: "theme"; theme: Theme }
+  | { type: "visibility"; visible: boolean }
   | { type: "event"; name: string; data: unknown }
   | { type: "dispose"; reason: string }
   | RpcReply;

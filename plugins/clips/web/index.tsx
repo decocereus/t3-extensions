@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { Link2, Scissors, FileVideo, ArrowUpRight, FolderOpen, X } from "lucide-react";
 import { Button } from "@t3/sdk/ui";
-import { call, message, resourceUrl } from "@t3/sdk";
+import { call, message, pauseMedia, resourceUrl } from "@t3/sdk";
 import type { ToolProps } from "@t3/sdk/react";
 import styles from "./clips.module.css";
 
@@ -13,7 +13,7 @@ type State = {
   batches: Batch[];
 };
 
-export default function Clips({ url, available, openTool }: ToolProps) {
+export default function Clips({ url, available, visible = true, openTool }: ToolProps) {
   const [source, setSource] = useState("");
   const [file, setFile] = useState<File>();
   const [start, setStart] = useState(0);
@@ -25,6 +25,12 @@ export default function Clips({ url, available, openTool }: ToolProps) {
   const [added, setAdded] = useState("");
   const picker = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLDivElement>(null);
+  const section = useRef<HTMLElement>(null);
+  // Pause clip previews when Clips is hidden; never auto-resume on return.
+  useEffect(() => {
+    if (visible) return;
+    pauseMedia(section.current);
+  }, [visible]);
   // Follow running clips after the user switches tools or reopens the panel.
   useEffect(() => {
     let stopped = false;
@@ -86,6 +92,7 @@ export default function Clips({ url, available, openTool }: ToolProps) {
   }
   return (
     <section
+      ref={section}
       className={styles.clips}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -252,7 +259,15 @@ export default function Clips({ url, available, openTool }: ToolProps) {
                   );
                   return (
                     <div key={video}>
-                      <video controls preload="metadata" playsInline src={video} />
+                      <video
+                        controls
+                        preload="metadata"
+                        playsInline
+                        src={video}
+                        onPlay={(e) => {
+                          if (!visible) e.currentTarget.pause();
+                        }}
+                      />
                       <div className={styles.caption}>
                         <strong>{c.name}</strong>
                         <span>
