@@ -2,6 +2,7 @@ import {
   existsSync,
   realpathSync,
   readdirSync,
+  rmdirSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -58,9 +59,11 @@ function current() {
   return signature(output);
 }
 export function status() {
+  const staged = existsSync(pending) ? readJSON(pending) : null;
   return {
     pin: readJSON(pinFile).tag,
-    ready: existsSync(pending) ? readJSON(pending).pin.tag : null,
+    ready: staged?.pin.tag ?? null,
+    build: staged?.build ?? null,
     rollback: existsSync(previous) ? readJSON(previous).pin.tag : null,
   };
 }
@@ -182,7 +185,8 @@ async function apply(rollback, desktop, explicit) {
   if (existsSync(pending)) {
     const stage = readJSON(pending);
     rmSync(pending);
-    discard(stage, "stage");
+    if (saved.expected === null) rmdirSync(join(work, saved.name));
+    else discard(stage, "stage");
   }
   console.log("Installed", pin.tag, output);
 }
@@ -224,6 +228,8 @@ export async function run(action = "status", args = []) {
       prepare(pin, local, action !== "build");
       if (action === "prepare") return;
     }
+    if (args.includes("--build") && readJSON(pending).build !== args[args.indexOf("--build") + 1])
+      throw Error("The prepared frontend changed.");
     await apply(action === "rollback", desktop, explicit);
   } finally {
     rmSync(lock, { force: true });

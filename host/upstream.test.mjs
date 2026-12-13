@@ -144,3 +144,70 @@ test("The update route rejects concurrent prepares, uninstalled versions and act
   await fetch(url + "plugins/test/state");
   assert.match((await (await post("apply")).json()).error, /media jobs/);
 });
+
+test("The desktop prepares the next public tag, but only the installed version can activate it", () => {
+  const commands = [];
+  const child = Object.assign(new EventEmitter(), { stderr: new PassThrough() });
+  const manager = updates({
+    installed: (v) => installedVersion(v, () => old.tag.slice(1)),
+    launch: (_command, args) => {
+      commands.push(args.slice(1));
+      return child;
+    },
+    state: () => ({ ready: next.tag, build: "approval" }),
+  });
+  assert.throws(() => manager.begin("stage", version, "0.0.0"), /match/);
+  assert.throws(() => manager.begin("stage", "main", old.tag), /Expected/);
+  manager.begin("stage", version, old.tag);
+  assert.deepEqual(commands, [["prepare", "--version", version]]);
+  child.emit("close", 0);
+  assert.throws(() => manager.begin("apply", version), /match/);
+  assert.throws(() => manager.begin("apply", old.tag, undefined, "stale"), /changed/);
+  assert.equal(commands.length, 1);
+});
+
+test("Native install stages before restart and applies exactly the verified build after restart", async () => {
+  const { prepareRelease, activateRelease } = await import("./web/desktopSync.ts");
+  const commands = [];
+  const current = old.tag.slice(1);
+  const initial = {
+    pin: old.tag,
+    phase: "idle",
+    error: "",
+    ready: next.tag,
+    build: "digest",
+    processing: false,
+  };
+  let status = initial;
+  const request = async (action, payload) => {
+    if (action) commands.push([action, payload]);
+    if (action === "stage") return { ...initial, phase: "building" };
+    if (action === "apply") {
+      status = { ...initial, pin: next.tag, ready: null };
+      return { ...initial, phase: "applying" };
+    }
+    return status;
+  };
+  const pause = async () => {};
+  const release = await prepareRelease(current, version, request, pause);
+  assert.deepEqual(commands, [["stage", { current, version }]]);
+  assert.equal(await activateRelease(release, current, request, pause), false);
+  assert.equal(await activateRelease(release, "1.2.3", request, pause), false);
+  status = { ...initial, build: "replaced" };
+  assert.equal(await activateRelease(release, version, request, pause), false);
+  status = { ...initial, processing: true };
+  assert.equal(await activateRelease(release, version, request, pause), false);
+  assert.equal(commands.length, 1);
+  status = initial;
+  assert.equal(await activateRelease(release, version, request, pause), true);
+  assert.deepEqual(commands[1], ["apply", { version, build: "digest" }]);
+  await assert.rejects(
+    prepareRelease(
+      current,
+      version,
+      async () => ({ ...initial, error: "incompatible patch" }),
+      pause,
+    ),
+    /incompatible patch/,
+  );
+});

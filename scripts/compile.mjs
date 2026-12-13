@@ -86,12 +86,22 @@ export function compile(pin, staging, { check = false, prepareOnly = false, fres
       ]);
     run(upstream, "vp", ["i", "--frozen-lockfile"]);
     if (check) {
+      run(web, "vp", [
+        "test",
+        "run",
+        "--project",
+        "unit",
+        "src/bootstrap.test.ts",
+        "src/components/desktopUpdate.logic.test.ts",
+      ]);
       const tsgo = join(upstream, "node_modules/.bin/effect-tsgo");
       run(upstream, tsgo, ["tsc", "-p", "apps/web", "--noEmit"]);
       run(upstream, tsgo, [
         "vp",
         "lint",
         "apps/web/src/extensions",
+        "apps/web/src/bootstrap.ts",
+        "apps/web/src/components/desktopUpdate.logic.ts",
         "apps/web/src/components/ChatView.tsx",
         "apps/web/src/components/chat/ChatHeader.tsx",
       ]);

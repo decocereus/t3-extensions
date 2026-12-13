@@ -10,15 +10,25 @@ export function updates({ launch = spawn, installed = installedVersion, state = 
   function snapshot() {
     return { ...state(), phase, error };
   }
-  function begin(action, version) {
+  function begin(action, version, current, build) {
     if (phase !== "idle") throw Error("An update is already running.");
-    if (!["prepare", "apply"].includes(action)) throw Error("Unknown action.");
-    const target = installed(versionOf(version));
+    if (!["prepare", "apply", "stage"].includes(action)) throw Error("Unknown action.");
+    const staging = action === "stage";
+    const target = versionOf(version);
+    installed(staging ? versionOf(current) : target);
+    if (action === "apply" && build !== undefined && state().build !== build)
+      throw Error("The staged build changed. Prepare the release again.");
     if (action === "apply" && state().ready !== "v" + target)
       throw Error("Prepare the matching release first.");
     const child = launch(
       process.execPath,
-      [join(root, "scripts/upstream.mjs"), action, "--installed", target],
+      [
+        join(root, "scripts/upstream.mjs"),
+        staging ? "prepare" : action,
+        staging ? "--version" : "--installed",
+        target,
+        ...(action === "apply" && build !== undefined ? ["--build", build] : []),
+      ],
       {
         cwd: root,
         stdio: ["ignore", "ignore", "pipe"],

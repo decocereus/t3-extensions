@@ -101,11 +101,13 @@ export function start(root, connection, generationCli, enabled = plugins, update
         parts.length <= 2 &&
         projectId === "default"
       ) {
-        if (req.method === "GET" && !id) return reply(updater.snapshot());
+        if (req.method === "GET" && !id)
+          return reply({ ...updater.snapshot(), processing: busy() });
         if (req.method !== "POST" || !id) return res.writeHead(405).end();
-        const { version } = await readBody(req);
-        if (id === "apply" && busy()) throw Error("Wait for media jobs to finish.");
-        return reply(updater.begin(id, version), 202);
+        const { version, current, build } = await readBody(req);
+        if ((id === "apply" || id === "stage") && busy())
+          throw Error("Wait for media jobs to finish.");
+        return reply(updater.begin(id, version, current, build), 202);
       }
       if (req.method === "POST" && updater?.applying())
         return reply({ error: "Update in progress. Try again after reload." }, 409);

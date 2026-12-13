@@ -28,7 +28,9 @@ Only run one companion per build and one writer per library. Avoid sharing the s
 
 ## Follow desktop updates
 
-Keep using T3’s normal desktop updater. [T3 loads custom frontends from a separate folder](https://t3.codes/docs/custom-frontends). When the running version differs, open **Tools → Update** and choose **Prepare update**. This downloads the matching public release, reapplies the integration patch and your enabled plugins, then runs the full checks in a fresh checkout. Allow several GB of temporary disk space. Save your drafts and finish active media jobs before **Apply and reload**. The desktop may reload every window and clear panel undo stacks.
+Use T3’s usual **Update** button, including **Update Everything**, or install from Settings. Save drafts and finish media jobs before confirming the restart. While T3 waits to restart, Tools fetches the matching official release, reapplies your enabled plugins and checks the build. Allow several minutes and several GB of temporary space. At startup the companion checks the running and installed versions and the prepared build before switching.
+
+[T3 loads custom frontends separately](https://t3.codes/docs/custom-frontends). If preparation fails, you can cancel or continue with the desktop update alone. If T3 installs a different release, or updates outside this flow, **Tools → Repair Tools** appears when versions differ. Choose **Prepare update**, then **Apply and reload**. Reloading can clear undo history in all windows.
 
 On macOS the updater checks the running version against the app in `/Applications`. A portable install includes Node and media tools. Install Git and Vite+ first. If a desktop change prevents Tools from opening, use **View → Restore Bundled Frontend**, then **Update Tools.command**. Select the same Frontend folder after a successful build.
 

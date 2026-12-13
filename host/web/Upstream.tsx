@@ -65,19 +65,17 @@ export function Upstream({ base }: { base: string }) {
       return gt`Building and testing the matching T3 release. You can close this dialog and keep working.`;
     if (state?.phase === "applying") return gt`Installing the checked build…`;
     if (applied) return gt`Update installed. Reload this window to finish.`;
-    if (!version) return gt`Open Tools in the desktop app to check compatibility.`;
-    if (!mismatch)
-      return gt`Your frontend matches T3 Code. Use the desktop app to update T3 as usual.`;
     if (ready)
       return gt`The build passed its checks. Save your work before applying. T3 may reload all windows and clear undo history.`;
     return gt`Build the matching T3 release with your enabled tools. This downloads source and dependencies and requires Git and Vite+ on this Mac.`;
   }
-  const title = mismatch ? gt`Update Tools for this T3 version` : gt`Frontend updates`;
+  if (!mismatch) return null;
+  const title = gt`Repair Tools for this T3 version`;
   return (
     <>
       <Button
-        variant={mismatch ? "outline" : "ghost"}
-        size={mismatch ? "sm" : "icon-sm"}
+        variant="outline"
+        size="sm"
         title={title}
         aria-label={title}
         onClick={() => {
@@ -87,7 +85,7 @@ export function Upstream({ base }: { base: string }) {
         }}
       >
         <RefreshCw />
-        {mismatch && gt`Update`}
+        {gt`Repair Tools`}
       </Button>
       {open && (
         <dialog

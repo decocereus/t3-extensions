@@ -17,9 +17,9 @@ For the eight direct agent tools, add Studio MCP.command as the stdio
 command in your T3 project settings. See Studio guide.md for details.
 Sume sign-in is optional. No credentials or personal settings are included.
 
-Keep updating T3 Code as usual. When the versions differ, open Tools >
-Update > Prepare update. This uses Git and Vite+ (vp) to build locally.
-Save your work before Apply and reload. If the custom UI won't open, use
-View > Restore Bundled Frontend and open Update Tools.command in Finder.
+Use the usual T3 Update button. Save drafts and finish media work first.
+Tools builds the matching release before restart using Git and Vite+ (vp).
+If the versions still differ, use Tools > Repair Tools. If Tools won't open,
+choose View > Restore Bundled Frontend and open Update Tools.command in Finder.
 Roll Back Tools.command restores the last saved custom build. It leaves
 the installed T3 app and your project files alone.

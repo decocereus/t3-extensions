@@ -11,7 +11,13 @@ Studio adds a video editor with one picture track and independent soundtracks be
 5. **Ask agent** pauses the preview and adds the selected shot, playhead time and a JPEG to the current draft. Check the attachment before sending. Append your request and send it from a local thread that can access the project folder. For example, ask it to shorten each clip to two seconds, reverse their order and mute the first. Studio reads changes from disk. Use Undo while the panel is open to revert a valid edit.
 6. **Export** writes a new MP4 in the project's exports folder. Watch progress or cancel the render in the panel. You can keep editing while Studio exports a snapshot of the cut. Only one export runs at a time. Keep the service running until it finishes.
 
-Close the editor with its X. Open **Stop Studio.command** to stop the service and turn off login startup. Do this before moving the library folder. Start Studio.command turns it back on. The T3 frontend still works with the service stopped. Choose **View → Restore Bundled Frontend** to switch back. After a T3 update, **Tools → Update** shows the installed version and the custom build version. Choose **Prepare update** to fetch that release and test it with the enabled plugins. This requires Git, Vite+ (`vp`), network access and several GB of free space. Save drafts and finish media jobs before **Apply and reload**. The new UI can reset unsaved state in every T3 window.
+Close the editor with its X. Open **Stop Studio.command** to stop the service and turn off login startup. Do this before moving the library folder. Start Studio.command turns it back on. The T3 frontend still works with the service stopped. Choose **View → Restore Bundled Frontend** to switch back.
+
+## Desktop updates
+
+Use the normal T3 **Update** button. Save drafts and finish active jobs before confirming the restart. Tools builds and tests the matching release with your enabled plugins before T3 restarts. Allow a few minutes, Git, Vite+ (`vp`), network access and several GB of temporary disk space. After restart, Tools activates the verified frontend only for the expected desktop version.
+
+If preparation fails, cancel or continue with the T3 update alone. If the versions differ, choose **Tools → Repair Tools → Prepare update**, then **Apply and reload** after saving your work. Reloading can clear undo history and unsaved state in every T3 window.
 
 If Tools can't open, switch to the bundled frontend and use **Update Tools.command**. Choose the same Frontend folder again after it finishes. **Roll Back Tools.command** restores the previous custom build when available. It leaves T3 at its installed version, so the bundled UI may be safer after a breaking change.
 

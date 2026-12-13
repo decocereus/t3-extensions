@@ -167,3 +167,70 @@ index c1f1adfd..327b4786 100644
            <>
              <WorkspaceBreadcrumbItem>
                <SharedTooltipTrigger
+diff --git a/apps/web/src/bootstrap.ts b/apps/web/src/bootstrap.ts
+index bb68a57a..6d259a63 100644
+--- a/apps/web/src/bootstrap.ts
++++ b/apps/web/src/bootstrap.ts
+@@ -1,3 +1,4 @@
++import { finishDesktopUpdate } from "./extensions/host/desktopSync";
+ import { showBootError } from "./lib/bootError";
+ import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
+ 
+@@ -11,8 +12,12 @@ for (const name of ["dispose", "asyncDispose"] as const) {
+ }
+ 
+ // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
+-export const boot = import("./main")
+-  .then(({ startup }) => startup)
++export const boot = finishDesktopUpdate()
++  .then(async (reloading) => {
++    if (reloading) return;
++    const { startup } = await import("./main");
++    return startup;
++  })
+   .catch((error: unknown) => {
+     if (!chunkLoadState.reloadScheduled) showBootError(error);
+   });
+diff --git a/apps/web/src/components/desktopUpdate.logic.ts b/apps/web/src/components/desktopUpdate.logic.ts
+index ad7a5432..d82c628c 100644
+--- a/apps/web/src/components/desktopUpdate.logic.ts
++++ b/apps/web/src/components/desktopUpdate.logic.ts
+@@ -1,3 +1,4 @@
++import { forgetDesktopUpdate } from "../extensions/host/desktopSync";
+ import { desktopTrackMismatchText } from "@t3tools/client-runtime/state/server";
+ import type {
+   DesktopBridge,
+@@ -237,6 +238,12 @@ export async function installDesktopUpdate(
+   bridge: Pick<DesktopBridge, "installUpdate" | "onUpdateState">,
+   expectedVersion?: string,
+ ): Promise<DesktopUpdateActionResult> {
++  const desktop = typeof window !== "undefined" ? window.desktopBridge : undefined;
++  let target = expectedVersion;
++  if (desktop && desktop === bridge) {
++    const { prepareDesktop } = await import("../extensions/host/prepareDesktop");
++    target = await prepareDesktop(desktop, expectedVersion);
++  }
+   let awaitingFailure = false;
+   let reportFailure: (state: DesktopUpdateState) => void = () => {};
+   const failure = new Promise<DesktopUpdateState>((resolve) => {
+@@ -246,12 +253,18 @@ export async function installDesktopUpdate(
+     if (awaitingFailure && state.errorContext === "install") reportFailure(state);
+   });
+   try {
+-    const result = await bridge.installUpdate(expectedVersion);
++    const result = await bridge.installUpdate(target);
++    if (!result.accepted || getDesktopUpdateActionError(result) !== null) forgetDesktopUpdate();
+     if (!result.accepted || result.completed || getDesktopUpdateActionError(result) !== null) {
+       return result;
+     }
+     awaitingFailure = true;
+-    return { ...result, state: await failure };
++    const state = await failure;
++    forgetDesktopUpdate();
++    return { ...result, state };
++  } catch (error) {
++    forgetDesktopUpdate();
++    throw error;
+   } finally {
+     unsubscribe();
+   }
