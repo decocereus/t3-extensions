@@ -18,10 +18,12 @@ if (process.env.GITHUB_EVENT_NAME === "schedule") {
     if (tag) targets.add(versionOf(tag));
   }
 }
+// Until the operator upgrades the Worker, it only serves v1 paths, so never ask it about v2.
+const feedReady = process.env.T3_V2_FEED_READY === "true";
 const needed = [];
 for (const version of targets) {
   if (
-    !process.env.T3_RELEASE_ORIGIN ||
+    !feedReady ||
     execFileSync(process.execPath, ["delivery/release.mjs", "needed", version], {
       encoding: "utf8",
     }).trim() === "missing"

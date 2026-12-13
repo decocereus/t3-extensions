@@ -7,12 +7,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { authenticate, download, overlayId, releasePath } from "../scripts/prebuilt.mjs";
 import { hash, repo, seal, verify } from "../scripts/upstream-lib.mjs";
-import { registry } from "./registry.mjs";
 
 const config = { origin: "https://example.invalid", token: "a".repeat(64) };
 const version = "0.1.17-nightly.20261213.6145";
 const pin = { repo, tag: "v" + version, commit: "a".repeat(40) };
-function fixture(t) {
+function fixture(t, hostDigest = overlayId()) {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const dir = mkdtempSync(join(tmpdir(), "release-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -21,22 +20,20 @@ function fixture(t) {
     file = join(dir, "test.tgz");
   mkdirSync(source);
   writeFileSync(join(source, "index.html"), "test");
-  seal(
-    source,
-    pin,
-    registry().map((p) => p.id),
-  );
+  seal(source, pin, hostDigest);
   execFileSync("/usr/bin/tar", ["-czf", file, "-C", source, "."], {
     env: { ...process.env, COPYFILE_DISABLE: "1" },
   });
   const bytes = readFileSync(file);
   const release = {
-    format: 1,
+    format: 2,
+    kind: "host",
+    protocol: 2,
+    overlay: overlayId(),
     tag: pin.tag,
     commit: pin.commit,
-    overlay: overlayId(),
-    bytes: bytes.length,
     sha256: hash(file),
+    bytes: bytes.length,
   };
   const signed = (data) => ({
     release: data,
@@ -65,11 +62,12 @@ function fixture(t) {
 test("A matching signed prebuilt installs without a source checkout", async (t) => {
   const f = fixture(t);
   assert.deepEqual(await f.load(), pin);
-  assert.equal(verify(f.dest).tag, pin.tag);
+  assert.equal(verify(f.dest).hostDigest, overlayId());
+  assert.match(releasePath(version), /^\/v2\/hosts\/[a-f0-9]{64}\/0\.1\.17-nightly/);
   const prefix = config.origin + releasePath(version);
   assert.deepEqual(f.requests, [prefix + "manifest.json", prefix + f.release.sha256 + ".tgz"]);
 });
-test("Reject altered release, wrong desktop, wrong plugins and unknown key before download", async (t) => {
+test("Reject altered release, wrong desktop, wrong host and unknown key before download", async (t) => {
   const f = fixture(t);
   assert.throws(() => authenticate(f.envelope, version), /signature/);
   assert.throws(() => authenticate(f.envelope, "1.2.3", f.publicKey), /does not match/);
@@ -77,10 +75,19 @@ test("Reject altered release, wrong desktop, wrong plugins and unknown key befor
     () => authenticate(f.signed({ ...f.release, overlay: "0".repeat(64) }), version, f.publicKey),
     /does not match/,
   );
+  for (const change of [{ format: 1 }, { kind: "extension" }, { protocol: 3 }])
+    assert.throws(
+      () => authenticate(f.signed({ ...f.release, ...change }), version, f.publicKey),
+      /does not match/,
+    );
   f.envelope.release.bytes++;
   await assert.rejects(f.load(), /signature/);
   assert.equal(f.requests.length, 1);
   assert.equal(existsSync(f.dest), false);
+});
+test("Refuse an archive whose receipt names another host", async (t) => {
+  const f = fixture(t, "0".repeat(64));
+  await assert.rejects(f.load(), /different Tools host/);
 });
 test("Refuse altered bytes before unpacking and never convert auth errors into misses", async (t) => {
   const f = fixture(t);

@@ -1,6 +1,6 @@
-import { useGT } from "gt-react";
 import styles from "./studio.module.css";
-import { ToolButton } from "./ToolButton";
+import { resourceUrl } from "@t3/sdk";
+import { ToolButton } from "@t3/sdk/ui";
 import { useRef, useEffect, useState, type PointerEvent } from "react";
 import {
   Scan,
@@ -13,7 +13,7 @@ import {
   ChevronRight,
   Volume2,
 } from "lucide-react";
-import { layout, roundTime, timecode, type Clip, type Snapshot } from "./model";
+import { layout, roundTime, timecode, type Clip, type Snapshot } from "../shared/model";
 
 type Props = {
   state: Snapshot;
@@ -25,14 +25,15 @@ type Props = {
   disabled: boolean;
 };
 export function Timeline({ state, url, time, seek, edit, disabled, preview }: Props) {
-  const gt = useGT();
   const track = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   const [trim, setTrim] = useState<{ index: number; field: "start" | "end"; value: number }>();
   const { clips, total } = layout(state.cut);
   const list = state.cut.clips;
+  const image = (asset: string, at: number | "wave") =>
+    `url(${resourceUrl(url, "timeline-image/" + asset + "/" + at)})`;
   const fraction = total ? time / total : 0;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep the playhead inside the scrolled timeline during playback and zoom.
+  // Keep the playhead inside the scrolled timeline during playback and zoom.
   useEffect(() => {
     const node = track.current;
     if (!node || zoom === 1) return;
@@ -112,7 +113,7 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
     <>
       <fieldset className={styles["st-tools"]} disabled={disabled}>
         <ToolButton
-          label={gt`Split at playhead`}
+          label="Split at playhead"
           disabled={!current || splitAt - current.start < 0.04 || current.end - splitAt < 0.04}
           onClick={() => {
             const c = list[index]!;
@@ -128,49 +129,49 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
           <Scissors />
         </ToolButton>
         <ToolButton
-          label={gt`Duplicate clip`}
+          label="Duplicate clip"
           disabled={!current}
           onClick={() => replace([list[index]!, list[index]!], current!.until)}
         >
           <Copy />
         </ToolButton>
-        <ToolButton label={gt`Remove clip`} disabled={!current} onClick={() => replace([])}>
+        <ToolButton label="Remove clip" disabled={!current} onClick={() => replace([])}>
           <Trash2 />
         </ToolButton>
         <i />
-        <ToolButton label={gt`Move earlier`} disabled={index < 1} onClick={() => move(-1)}>
+        <ToolButton label="Move earlier" disabled={index < 1} onClick={() => move(-1)}>
           <ChevronLeft />
         </ToolButton>
         <ToolButton
-          label={gt`Move later`}
+          label="Move later"
           disabled={index < 0 || index >= list.length - 1}
           onClick={() => move(1)}
         >
           <ChevronRight />
         </ToolButton>
         <span className={styles["st-grow"]} />
-        <ToolButton label={gt`Fit timeline`} disabled={zoom === 1} onClick={() => setZoom(1)}>
+        <ToolButton label="Fit timeline" disabled={zoom === 1} onClick={() => setZoom(1)}>
           <Scan />
         </ToolButton>
-        <ToolButton label={gt`Zoom out`} disabled={zoom <= 1} onClick={() => setZoom(zoom - 1)}>
+        <ToolButton label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(zoom - 1)}>
           <Minus />
         </ToolButton>
         <input
           type="range"
-          aria-label={gt`Zoom`}
+          aria-label="Zoom"
           min={1}
           max={12}
           value={zoom}
           onChange={(e) => setZoom(+e.target.value)}
         />
-        <ToolButton label={gt`Zoom in`} disabled={zoom >= 12} onClick={() => setZoom(zoom + 1)}>
+        <ToolButton label="Zoom in" disabled={zoom >= 12} onClick={() => setZoom(zoom + 1)}>
           <Plus />
         </ToolButton>
       </fieldset>
       <div ref={track} className={styles["st-track"]}>
         <div
           role="slider"
-          aria-label={gt`Timeline playhead`}
+          aria-label="Timeline playhead"
           tabIndex={0}
           aria-valuemin={0}
           aria-valuemax={total}
@@ -201,7 +202,10 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
                   style={{
                     left: (100 * (c.offset + start - c.start)) / total + "%",
                     width: (100 * (end - start)) / total + "%",
-                    backgroundImage: `url(${url}timeline-image/${a.id}/${Math.floor((c.start + c.end) * 500)}),url(${url}media/${a.id}/strip.jpg)`,
+                    backgroundImage: [
+                      image(a.id, Math.floor((c.start + c.end) * 500)),
+                      `url(${resourceUrl(url, "media/" + a.id + "/strip.jpg")})`,
+                    ].join(),
                     backgroundSize: "cover,800% 100%",
                     backgroundPosition: "center, left",
                   }}
@@ -210,7 +214,7 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
                     <div
                       className={styles.wave}
                       style={{
-                        maskImage: `url(${url}timeline-image/${a.id}/wave)`,
+                        maskImage: image(a.id, "wave"),
                         maskSize: (100 * a.duration) / (end - start) + "% 100%",
                         maskPosition:
                           (a.duration <= end - start
@@ -232,7 +236,7 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
                 </div>
               );
             })}
-            {!clips.length && gt`Add a clip from Media to start editing`}
+            {!clips.length && "Add a clip from Media to start editing"}
           </div>
           {total > 0 &&
             state.cut.soundtracks?.map((t) =>
@@ -243,7 +247,7 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
                   style={{
                     left: (t.offset / total) * 100 + "%",
                     width: (Math.min(total - t.offset, t.end - t.start) / total) * 100 + "%",
-                    backgroundImage: `url(${url}timeline-image/${t.asset}/wave)`,
+                    backgroundImage: image(t.asset, "wave"),
                     opacity: t.volume === 0 ? 0.25 : 1,
                   }}
                 />
@@ -257,13 +261,13 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
       <fieldset className={styles["st-inspector"]} disabled={!current || disabled}>
         {current && (
           <select
-            aria-label={gt`Jump to shot`}
+            aria-label="Jump to shot"
             value={index}
             onChange={(e) => seek(clips[+e.target.value]!.offset)}
           >
             {clips.map((c) => (
               <option key={c.index} value={c.index}>
-                {gt`Shot`} {c.index + 1} / {clips.length} · {timecode(c.offset)} ·{" "}
+                Shot {c.index + 1} / {clips.length} · {timecode(c.offset)} ·{" "}
                 {state.assets.find((a) => a.id === c.asset)?.name}
               </option>
             ))}
@@ -271,11 +275,11 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
         )}
         {(["start", "end"] as const).map((field) => (
           <label key={field}>
-            <span className={styles["st-wide"]}>{gt`Source`} </span>
-            {field === "start" ? gt`In` : gt`Out`}{" "}
+            <span className={styles["st-wide"]}>Source </span>
+            {field === "start" ? "In" : "Out"}{" "}
             <input
               type="number"
-              aria-label={field === "start" ? gt`Source in seconds` : gt`Source out seconds`}
+              aria-label={field === "start" ? "Source in seconds" : "Source out seconds"}
               step=".001"
               min="0"
               max={asset?.duration}
@@ -295,10 +299,10 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
         ))}
         <i />
         <Volume2 />
-        <span className={styles["st-wide"]}>{gt`Clip volume`}</span>
+        <span className={styles["st-wide"]}>Clip volume</span>
         <input
           disabled={!asset?.audio}
-          aria-label={gt`Clip volume`}
+          aria-label="Clip volume"
           type="range"
           min={0}
           max={100}
@@ -321,7 +325,7 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
               change("volume", +e.currentTarget.value / 100);
           }}
         />
-        <span>{asset?.audio ? Math.round((current?.volume ?? 1) * 100) + "%" : gt`Silent`}</span>
+        <span>{asset?.audio ? Math.round((current?.volume ?? 1) * 100) + "%" : "Silent"}</span>
       </fieldset>
     </>
   );

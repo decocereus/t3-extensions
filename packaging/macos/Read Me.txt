@@ -7,19 +7,28 @@ Private Apple Silicon build for macOS 26
    Studio runs in the background and starts at login.
 3. In T3 Code Nightly choose View > Use Custom Frontend. Browse to the
    Frontend folder here. Review the trust prompt and open a local thread.
-4. Click Tools in the thread header. Choose Studio or Clips.
+4. Click Tools in the thread header. Choose Studio or Clips, or open
+   Extensions to install, enable, reload, disable, or uninstall tools
+   without rebuilding or restarting T3.
 
 To switch back, choose View > Restore Bundled Frontend. Stop the local
-companion and turn off login startup with Stop Studio.command.
-The timeline stays on disk.
+companion and turn off login startup with Stop Studio.command. Disabling
+or uninstalling an extension leaves your project files and timelines on
+disk. Native extensions require explicit approval before running.
 
-For the eight direct agent tools, add Studio MCP.command as the stdio
-command in your T3 project settings. See Studio guide.md for details.
+For the eight direct agent tools, approve MCP for Studio in Tools >
+Extensions, then add Studio MCP.command as the stdio command in your T3
+project settings with no arguments. Review MCP approval again if Studio
+changes. Shared scene references belong to the open Studio view and end
+when you close or switch away from Studio, change projects, reload or
+disable Studio, or restart the companion. See Studio guide.md for details.
 Sume sign-in is optional. No credentials or personal settings are included.
 
 Use the usual T3 Update button. Save drafts and finish media work first.
-Enrolled Macs download a signed build. Local builds use Git and Vite+ (vp).
-If the versions still differ, use Tools > Repair Tools. If Tools won't open,
-choose View > Restore Bundled Frontend and open Update Tools.command in Finder.
-Roll Back Tools.command restores the last saved custom build. It leaves
-the installed T3 app and your project files alone.
+Frontend updates are host-only and leave installed extensions and project
+files in place. Enrolled Macs download a signed host build. Local builds
+use Git and Vite+ (vp). If the versions still differ, use Tools > Repair
+Tools. If Tools won't open, choose View > Restore Bundled Frontend and
+open Update Tools.command in Finder. Roll Back Tools.command restores the
+last saved custom host build. It leaves the installed T3 app, extensions,
+and your project files alone.

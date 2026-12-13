@@ -1,8 +1,77 @@
 import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-import { models, validRatio } from "../web/model.ts";
+import { models, validRatio } from "../shared/model.ts";
 import { run } from "./media.mjs";
+
+export const TERMINAL_JOB_STATUSES = new Set(["complete", "cancelled", "archived"]);
+export const VALID_JOB_STATUSES = new Set([
+  "submitting",
+  "waiting",
+  "preparing",
+  "complete",
+  "cancelled",
+  "interrupted",
+  "archived",
+]);
+
+const CORRUPT_JOB_ERROR =
+  "Generation paused. Repair job.json or check your Sume jobs and move the damaged receipt aside. Editing is still available.";
+
+export function validateJobRecord(record) {
+  if (record === null || record === undefined) return null;
+  if (
+    typeof record !== "object" ||
+    Array.isArray(record) ||
+    !/^[0-9a-f-]{36}$/.test(record.key) ||
+    (record.id && !/^job_[\w-]+$/.test(record.id)) ||
+    (["waiting", "preparing"].includes(record.status) && !record.id) ||
+    !VALID_JOB_STATUSES.has(record.status) ||
+    typeof record.name !== "string"
+  )
+    throw Error("Invalid receipt.");
+  return record;
+}
+
+export function readJobRecord(root) {
+  const file = NodePath.join(root, "job.json");
+  let raw;
+  try {
+    raw = NodeFS.readFileSync(file, "utf8");
+  } catch (e) {
+    if (e.code === "ENOENT") return { exists: false, corrupt: false, record: null };
+    return {
+      exists: true,
+      corrupt: true,
+      record: { key: "invalid", status: "interrupted", name: "Sume", error: CORRUPT_JOB_ERROR },
+    };
+  }
+  try {
+    const record = validateJobRecord(JSON.parse(raw));
+    if (record === null) throw Error("Invalid receipt.");
+    return { exists: true, corrupt: false, record };
+  } catch {
+    return {
+      exists: true,
+      corrupt: true,
+      record: { key: "invalid", status: "interrupted", name: "Sume", error: CORRUPT_JOB_ERROR },
+    };
+  }
+}
+
+export function generationPendingJob(projectId, record, corrupt = false) {
+  if (!record || TERMINAL_JOB_STATUSES.has(record.status)) return null;
+  const isCorrupt = corrupt || record.key === "invalid";
+  return {
+    projectId,
+    key: record.key,
+    kind: "generation",
+    status: isCorrupt ? "corrupt" : record.status,
+    resumable: !isCorrupt && Boolean(record.id && ["waiting", "preparing"].includes(record.status)),
+    blocksLifecycle: true,
+  };
+}
 
 export function request(spec, dir) {
   const m = models.find((item) => item.id === spec.model);
@@ -53,39 +122,28 @@ export function generator(
   let running = false;
   let stopping = false;
   let controller;
+  let activeWait = null;
   const folder = NodePath.join(root, "generations");
   const job = () => {
-    let record;
     try {
-      record = load("job.json", null) ?? null;
-      if (
-        record !== null &&
-        (!/^[0-9a-f-]{36}$/.test(record.key) ||
-          (record.id && !/^job_[\w-]+$/.test(record.id)) ||
-          (["waiting", "preparing"].includes(record.status) && !record.id) ||
-          ![
-            "submitting",
-            "waiting",
-            "preparing",
-            "complete",
-            "cancelled",
-            "interrupted",
-            "archived",
-          ].includes(record.status) ||
-          typeof record.name !== "string")
-      )
-        throw Error("Invalid receipt.");
+      return validateJobRecord(load("job.json", null) ?? null);
     } catch {
       return {
         key: "invalid",
         status: "interrupted",
         name: "Sume",
-        error:
-          "Generation paused. Repair job.json or check your Sume jobs and move the damaged receipt aside. Editing is still available.",
+        error: CORRUPT_JOB_ERROR,
       };
     }
-    return record;
   };
+  function startWait(record) {
+    const task = wait(record);
+    activeWait = task;
+    void task.finally(() => {
+      if (activeWait === task) activeWait = null;
+    });
+    return task;
+  }
   async function wait(record) {
     running = true;
     controller = new AbortController();
@@ -128,8 +186,9 @@ export function generator(
     }
   }
   function resume() {
+    if (running || stopping) return;
     const record = job();
-    if (record?.id && ["waiting", "preparing"].includes(record.status)) void wait(record);
+    if (record?.id && ["waiting", "preparing"].includes(record.status)) void startWait(record);
     if (record?.status === "submitting")
       save("job.json", {
         ...record,
@@ -155,7 +214,7 @@ export function generator(
         throw Error("No job ID returned. Check Sume before recovering.");
       const record = { ...meta, id, status: "waiting" };
       save("job.json", record);
-      if (!stopping) void wait(record);
+      if (!stopping) void startWait(record);
       return record;
     } catch (e) {
       save("job.json", { ...meta, status: "interrupted", error: e.message });
@@ -173,6 +232,8 @@ export function generator(
   }
   return {
     job,
+    isRunning: () => running,
+    waitIdle: () => activeWait ?? Promise.resolve(),
     stop() {
       stopping = true;
       controller?.abort();
@@ -238,7 +299,7 @@ export function generator(
         return send(clean);
       }
       save("job.json", { ...clean, status: "waiting" });
-      void wait(clean);
+      void startWait(clean);
     },
   };
 }

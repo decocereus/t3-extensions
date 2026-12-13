@@ -5,10 +5,15 @@ import * as NodePath from "node:path";
 import * as NodeOS from "node:os";
 import * as NodeFSP from "node:fs/promises";
 import { generator, request } from "./generate.mjs";
+import { open as openStudio, shouldResume, pendingJobs } from "./index.mjs";
 import { start as startHost } from "../../../host/server.mjs";
-import { loadPlugins } from "../../../host/registry.mjs";
+import { loadPlugins, readManifest, readTools } from "../../../host/registry.mjs";
 const studio = await loadPlugins(["studio"]);
-const start = (root, connection, provider) => startHost(root, connection, provider, studio);
+const start = (root, connection, provider, { mcpApproved = false } = {}) => {
+  const enabled = new Map(studio);
+  if (mcpApproved) enabled.set("studio", { ...studio.get("studio"), mcpApproved: true });
+  return startHost(root, connection, provider, enabled);
+};
 import { run, ingest, render } from "./media.mjs";
 const spec = {
   model: "seedance-2.5",
@@ -90,7 +95,7 @@ NodeTest.test(
   async (t) => {
     const root = await temp(t);
     const connection = NodePath.join(root, "connection.json");
-    const server = start(root, connection);
+    const server = start(root, connection, undefined, { mcpApproved: true });
     await NodeEvents.once(server, "listening");
     t.after(() => {
       server.close();
@@ -584,7 +589,9 @@ NodeTest.test(
     const conn = NodePath.join(root, "connection.json");
     let server;
     async function boot() {
-      server = start(root, conn, async () => NodeAssert.fail("No provider needed"));
+      server = start(root, conn, async () => NodeAssert.fail("No provider needed"), {
+        mcpApproved: true,
+      });
       await NodeEvents.once(server, "listening");
       return JSON.parse(await NodeFSP.readFile(conn, "utf8")).url;
     }
@@ -713,3 +720,468 @@ NodeTest.test(
     NodeAssert.equal((await get("state")).assets.length, 0);
   },
 );
+
+NodeTest.test("Studio v2 manifest and extracted MCP tools.json match contract", () => {
+  const dir = new URL("../", import.meta.url).pathname;
+  const manifest = readManifest(dir);
+  NodeAssert.equal(manifest.api, 2);
+  NodeAssert.equal(manifest.id, "studio");
+  NodeAssert.deepEqual(manifest.aliases, ["decocereus.studio"]);
+  NodeAssert.equal(manifest.version, "1.0.0");
+  NodeAssert.equal(manifest.trust, "native");
+  NodeAssert.equal(manifest.web.entry, "web/dist/index.html");
+  NodeAssert.equal(manifest.main, "server/index.mjs");
+  NodeAssert.ok(manifest.activationEvents.includes("onStartupFinished"));
+  NodeAssert.ok(manifest.activationEvents.includes("onHandoff"));
+  NodeAssert.ok(manifest.activationEvents.includes("onMcp"));
+  NodeAssert.ok(manifest.permissions.includes("handoff.receive"));
+  NodeAssert.ok(!manifest.permissions.includes("handoff.send:studio"));
+  NodeAssert.ok(manifest.permissions.includes("composer.brief"));
+  NodeAssert.ok(manifest.permissions.includes("storage"));
+  NodeAssert.ok(manifest.permissions.includes("clipboard.write"));
+  NodeAssert.ok(manifest.permissions.includes("mcp"));
+  NodeAssert.deepEqual(manifest.contributes.mcp, {
+    id: "studio",
+    title: "Studio",
+    tools: "server/tools.json",
+  });
+  const tools = readTools(dir, manifest);
+  NodeAssert.deepEqual(
+    tools.map((t) => t.name),
+    [
+      "studio_timeline",
+      "studio_batch",
+      "studio_undo",
+      "studio_scene",
+      "studio_frame",
+      "studio_edit",
+      "studio_transport",
+      "studio_export",
+    ],
+  );
+});
+
+NodeTest.test(
+  "Resumable, submitting, interrupted and corrupt jobs enforce lifecycle safety and drain",
+  async (t) => {
+    const root = await temp(t);
+    const key = "11111111-1111-4111-8111-111111111111";
+    const project = { id: "p-jobs", name: "Jobs", path: root };
+
+    // No job.json
+    NodeAssert.equal(shouldResume(project), false);
+    NodeAssert.deepEqual(pendingJobs(project), []);
+
+    // Terminal job statuses are not resumable and do not block lifecycle
+    for (const status of ["complete", "cancelled", "archived"]) {
+      await NodeFSP.writeFile(
+        NodePath.join(root, "job.json"),
+        JSON.stringify({ key, id: "job_12345678", name: "clip.mp4", status }),
+      );
+      NodeAssert.equal(shouldResume(project), false);
+      NodeAssert.deepEqual(pendingJobs(project), []);
+    }
+
+    // Corrupt job blocks lifecycle without resuming
+    await NodeFSP.writeFile(NodePath.join(root, "job.json"), "{broken");
+    NodeAssert.equal(shouldResume(project), false);
+    const corrupt = pendingJobs(project);
+    NodeAssert.equal(corrupt.length, 1);
+    NodeAssert.equal(corrupt[0].blocksLifecycle, true);
+    NodeAssert.equal(corrupt[0].resumable, false);
+    NodeAssert.equal(corrupt[0].key, "invalid");
+
+    // Submitting without receipt transitions to interrupted on open without resubmitting
+    await NodeFSP.writeFile(
+      NodePath.join(root, "job.json"),
+      JSON.stringify({ key, name: "clip.mp4", status: "submitting" }),
+    );
+    NodeAssert.equal(shouldResume(project), true);
+    const submittingJobs = pendingJobs(project);
+    NodeAssert.equal(submittingJobs.length, 1);
+    NodeAssert.equal(submittingJobs[0].status, "submitting");
+    NodeAssert.equal(submittingJobs[0].resumable, false);
+    NodeAssert.equal(submittingJobs[0].blocksLifecycle, true);
+
+    let cliCalls = 0;
+    const appSubmitting = openStudio({
+      project,
+      generationCli: async () => {
+        cliCalls++;
+        NodeAssert.fail("Must never resubmit an ambiguous submitting job");
+      },
+    });
+    t.after(() => appSubmitting.stop());
+    NodeAssert.equal(cliCalls, 0);
+    const afterOpen = JSON.parse(await NodeFSP.readFile(NodePath.join(root, "job.json"), "utf8"));
+    NodeAssert.equal(afterOpen.status, "interrupted");
+    NodeAssert.equal(shouldResume(project), false);
+    const interruptedJobs = appSubmitting.pendingJobs();
+    NodeAssert.equal(interruptedJobs.length, 1);
+    NodeAssert.equal(interruptedJobs[0].status, "interrupted");
+    NodeAssert.equal(interruptedJobs[0].blocksLifecycle, true);
+
+    // Draining with an interrupted job returns immediately without bricking archive
+    const drainedInterrupted = await appSubmitting.drain({ deadlineMs: 500 });
+    NodeAssert.equal(drainedInterrupted.busy, false);
+    NodeAssert.equal(drainedInterrupted.jobs.length, 1);
+    await appSubmitting.handleRpc({ method: "POST", route: "archive", data: { key } });
+    NodeAssert.deepEqual(appSubmitting.pendingJobs(), []);
+
+    // Waiting job resumes once, blocks drain without being cancelled, and rejects new work while draining
+    const gate = Promise.withResolvers();
+    const waitStarted = Promise.withResolvers();
+    const waitCalls = [];
+    await NodeFSP.writeFile(
+      NodePath.join(root, "job.json"),
+      JSON.stringify({ key, id: "job_resume001", name: "resumed.mp4", status: "waiting" }),
+    );
+    NodeAssert.equal(shouldResume(project), true);
+    const waitingJobs = pendingJobs(project);
+    NodeAssert.equal(waitingJobs.length, 1);
+    NodeAssert.equal(waitingJobs[0].resumable, true);
+    NodeAssert.equal(waitingJobs[0].blocksLifecycle, true);
+
+    const appWaiting = openStudio({
+      project,
+      generationCli: async (args, _input, signal) => {
+        waitCalls.push(args);
+        if (args[1] === "wait") {
+          waitStarted.resolve();
+          await Promise.race([
+            gate.promise,
+            new Promise((_, reject) =>
+              signal?.addEventListener("abort", () => reject(Error("aborted")), { once: true }),
+            ),
+          ]);
+          const outDir = args[args.indexOf("-o") + 1];
+          await run("ffmpeg", [
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=blue:s=160x90:d=0.3",
+            "-c:v",
+            "libx264",
+            NodePath.join(outDir, "clip.mp4"),
+          ]);
+          return "";
+        }
+        throw Error("Unexpected CLI call: " + args.join(" "));
+      },
+    });
+    t.after(() => appWaiting.stop());
+    await waitStarted.promise;
+    NodeAssert.equal(appWaiting.busy(), true);
+
+    const drainPromise = appWaiting.drain({ deadlineMs: 80 });
+    await NodeAssert.rejects(
+      () => appWaiting.handleRpc({ method: "POST", route: "quote", data: spec }),
+      { status: 409, code: "EXTENSION_BUSY" },
+    );
+    const drainedBusy = await drainPromise;
+    NodeAssert.equal(drainedBusy.busy, true);
+    NodeAssert.equal(drainedBusy.jobs.length, 1);
+    // Paid job must NOT have been cancelled by drain
+    const stillWaiting = JSON.parse(
+      await NodeFSP.readFile(NodePath.join(root, "job.json"), "utf8"),
+    );
+    NodeAssert.equal(stillWaiting.status, "waiting");
+
+    gate.resolve();
+    await t.waitFor(() => NodeAssert.deepEqual(appWaiting.pendingJobs(), []), { timeout: 10000 });
+    NodeAssert.equal(waitCalls.filter((a) => a.includes("--no-wait")).length, 0);
+    NodeAssert.equal(waitCalls.filter((a) => a[1] === "wait").length, 1);
+  },
+);
+
+NodeTest.test(
+  "Runtime viewInstanceId binding, cross-project agent invoke, cross-project disposeView and RPC agent block",
+  async (t) => {
+    const dir = await temp(t);
+    const pathA = NodePath.join(dir, "projA");
+    const pathB = NodePath.join(dir, "projB");
+    await NodeFSP.mkdir(pathA);
+    await NodeFSP.mkdir(pathB);
+
+    const sample = NodePath.join(dir, "sample.mp4");
+    await run("ffmpeg", [
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=green:s=320x180:d=1:r=30",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=d=1",
+      "-c:v",
+      "libx264",
+      "-c:a",
+      "aac",
+      sample,
+    ]);
+
+    const peerList = [];
+    const appA = openStudio({
+      project: { id: "proj-a", name: "A", path: pathA },
+      peers: () => peerList,
+    });
+    const appB = openStudio({
+      project: { id: "proj-b", name: "B", path: pathB },
+      peers: () => peerList,
+    });
+    peerList.push(appA, appB);
+    t.after(() => {
+      appA.stop();
+      appB.stop();
+    });
+
+    NodeAssert.deepEqual(appA.executeCommand({ command: "studio.open" }), { view: "studio.main" });
+    NodeAssert.throws(() => appA.executeCommand({ command: "studio.bad" }), {
+      status: 404,
+    });
+
+    const assetA = await appA.receive({ type: "video/mp4", path: sample, name: "a.mp4" });
+    const assetB = await appB.receive({ type: "video/mp4", path: sample, name: "b.mp4" });
+
+    const sidA = "11111111-1111-4111-8111-111111111111";
+    const sidB = "22222222-2222-4222-8222-222222222222";
+
+    const stA0 = await appA.handleRpc({ method: "GET", route: "state", viewInstanceId: sidA });
+    const stA1 = await appA.handleRpc({
+      method: "POST",
+      route: "save",
+      viewInstanceId: sidA,
+      data: {
+        revision: stA0.revision,
+        cut: { ratio: "16:9", clips: [{ asset: assetA.id, start: 0, end: 0.8, volume: 1 }] },
+      },
+    });
+    const stB0 = await appB.handleRpc({ method: "GET", route: "state", viewInstanceId: sidB });
+    const stB1 = await appB.handleRpc({
+      method: "POST",
+      route: "save",
+      viewInstanceId: sidB,
+      data: {
+        revision: stB0.revision,
+        cut: { ratio: "16:9", clips: [{ asset: assetB.id, start: 0, end: 0.8, volume: 1 }] },
+      },
+    });
+
+    // Spoofed view in body must be overridden by host-supplied viewInstanceId (sidA)
+    const shareA = await appA.handleRpc({
+      method: "POST",
+      route: "share",
+      viewInstanceId: sidA,
+      data: { view: sidB, time: 0.2, revision: stA1.revision },
+    });
+    const shareB = await appB.handleRpc({
+      method: "POST",
+      route: "share",
+      viewInstanceId: sidB,
+      data: { view: sidB, time: 0.2, revision: stB1.revision },
+    });
+
+    // Normal webview RPC must NEVER allow agent route
+    await NodeAssert.rejects(
+      () =>
+        appA.handleRpc({
+          method: "POST",
+          route: "agent",
+          viewInstanceId: sidA,
+          data: { tool: "studio_scene", scene: shareA.scene },
+        }),
+      { status: 403 },
+    );
+
+    // Undeclared MCP tool must fail
+    await NodeAssert.rejects(
+      () => appA.agent({ name: "studio_unknown", arguments: { scene: shareA.scene } }),
+      { status: 400 },
+    );
+
+    // Cross-project agent invocation finds shareA via peers() and queues transport for sidA (not sidB!)
+    const edited = await appB.agent({
+      name: "studio_edit",
+      arguments: { scene: shareA.scene, volume: 0.5 },
+    });
+    NodeAssert.equal(edited.clip.volume, 0.5);
+    const stateForA = await appA.handleRpc({
+      method: "GET",
+      route: "state/" + sidB,
+      viewInstanceId: sidA,
+    });
+    NodeAssert.equal(stateForA.transport?.action, "seek");
+    // Without viewInstanceId, sidB must NOT have received sidA's seek command
+    const stateForBSpoof = await appA.handleRpc({ method: "GET", route: "state/" + sidB });
+    NodeAssert.equal(stateForBSpoof.transport, undefined);
+
+    // Cross-project view disposal: disposing sidA through appB revokes shareA in appA without touching shareB in appB
+    appB.disposeView(sidA);
+    await NodeAssert.rejects(
+      () => appA.agent({ name: "studio_scene", arguments: { scene: shareA.scene } }),
+      /share this scene again/,
+    );
+    const stillValidB = await appA.agent({
+      name: "studio_scene",
+      arguments: { scene: shareB.scene },
+    });
+    NodeAssert.equal(stillValidB.asset.id, assetB.id);
+  },
+);
+
+NodeTest.test(
+  "Studio media and timeline-image support closed, open, suffix ranges, HEAD, and reject malformed ranges and oversized frames",
+  async (t) => {
+    const root = await temp(t);
+    const connection = NodePath.join(root, "connection.json");
+    const server = start(root, connection);
+    await NodeEvents.once(server, "listening");
+    t.after(() => {
+      server.close();
+      server.closeAllConnections();
+    });
+    const { url } = JSON.parse(await NodeFSP.readFile(connection, "utf8"));
+    const sample = NodePath.join(root, "av.mp4");
+    await run("ffmpeg", [
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=red:s=320x180:d=1:r=30",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=d=1",
+      "-c:v",
+      "libx264",
+      "-c:a",
+      "aac",
+      sample,
+    ]);
+    const asset = await (
+      await fetch(url + "import/av.mp4", { method: "POST", body: await NodeFSP.readFile(sample) })
+    ).json();
+    const previewFile = NodePath.join(root, "media", asset.id, "preview.mp4");
+    const bytes = await NodeFSP.readFile(previewFile);
+    const mediaUrl = url + "media/" + asset.id + "/preview.mp4";
+
+    const head = await fetch(mediaUrl, { method: "HEAD" });
+    NodeAssert.equal(head.status, 200);
+    NodeAssert.equal(head.headers.get("content-length"), String(bytes.length));
+    NodeAssert.equal(head.headers.get("accept-ranges"), "bytes");
+    NodeAssert.equal((await head.arrayBuffer()).byteLength, 0);
+
+    const headSuffix = await fetch(mediaUrl, { method: "HEAD", headers: { Range: "bytes=-24" } });
+    NodeAssert.equal(headSuffix.status, 206);
+    NodeAssert.equal(
+      headSuffix.headers.get("content-range"),
+      `bytes ${bytes.length - 24}-${bytes.length - 1}/${bytes.length}`,
+    );
+    NodeAssert.equal(headSuffix.headers.get("content-length"), "24");
+    NodeAssert.equal((await headSuffix.arrayBuffer()).byteLength, 0);
+
+    for (const [range, from, to] of [
+      ["bytes=0-15", 0, 15],
+      ["bytes=50-", 50, bytes.length - 1],
+      ["bytes=-40", bytes.length - 40, bytes.length - 1],
+      [`bytes=-${bytes.length + 100}`, 0, bytes.length - 1],
+    ]) {
+      const res = await fetch(mediaUrl, { headers: { Range: range } });
+      NodeAssert.equal(res.status, 206, range);
+      NodeAssert.equal(res.headers.get("content-range"), `bytes ${from}-${to}/${bytes.length}`);
+      NodeAssert.equal(res.headers.get("content-length"), String(to - from + 1));
+      NodeAssert.deepEqual(Buffer.from(await res.arrayBuffer()), bytes.subarray(from, to + 1));
+    }
+
+    for (const badRange of [
+      `bytes=${bytes.length}-`,
+      "bytes=40-20",
+      "bytes=-0",
+      "bytes=-",
+      "bytes=0-5, 10-15",
+      "items=0-5",
+    ]) {
+      const res = await fetch(mediaUrl, { headers: { Range: badRange } });
+      NodeAssert.equal(res.status, 416, badRange);
+      NodeAssert.equal(res.headers.get("content-range"), `bytes */${bytes.length}`);
+      await res.arrayBuffer();
+    }
+
+    // timeline-image GET and HEAD
+    const waveUrl = url + "timeline-image/" + asset.id + "/wave";
+    const waveGet = await fetch(waveUrl);
+    NodeAssert.equal(waveGet.status, 200);
+    const waveBytes = Buffer.from(await waveGet.arrayBuffer());
+    NodeAssert.ok(waveBytes.length > 0);
+    const waveHead = await fetch(waveUrl, { method: "HEAD" });
+    NodeAssert.equal(waveHead.status, 200);
+    NodeAssert.equal(waveHead.headers.get("content-type"), "image/png");
+    NodeAssert.equal(waveHead.headers.get("content-length"), String(waveBytes.length));
+    NodeAssert.equal((await waveHead.arrayBuffer()).byteLength, 0);
+
+    // Missing media file returns 404
+    const missing = await fetch(
+      url + "media/00000000-0000-4000-8000-000000000000/preview.mp4",
+    );
+    NodeAssert.equal(missing.status, 404);
+
+    // Unapproved MCP agent access returns 403
+    const denied = await fetch(url + "agent", {
+      method: "POST",
+      body: JSON.stringify({ tool: "studio_scene", scene: "invalid" }),
+    });
+    NodeAssert.equal(denied.status, 403);
+
+    // Oversized frame upload is rejected with 413
+    const oversized = await fetch(url + "frame", {
+      method: "POST",
+      headers: { "Content-Type": "image/jpeg" },
+      body: Buffer.alloc(20000001),
+    });
+    NodeAssert.equal(oversized.status, 413);
+  },
+);
+
+NodeTest.test("Studio compatibility mcp.mjs launcher delegates to host/mcp.mjs", async (t) => {
+  const { spawn } = await import("node:child_process");
+  const { createInterface } = await import("node:readline");
+  const dir = await temp(t);
+  const launcher = new URL("./mcp.mjs", import.meta.url).pathname;
+  const child = spawn(
+    process.execPath,
+    [launcher, "--connection", NodePath.join(dir, "missing-connect.json")],
+    { stdio: ["pipe", "pipe", "pipe"] },
+  );
+  t.after(() => {
+    child.kill("SIGTERM");
+  });
+  const lines = createInterface({ input: child.stdout });
+  const nextLine = () =>
+    new Promise((resolve, reject) => {
+      lines.once("line", (line) => resolve(JSON.parse(line)));
+      child.once("error", reject);
+    });
+  child.stdin.write(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25" },
+    }) + "\n",
+  );
+  const init = await nextLine();
+  NodeAssert.equal(init.id, 1);
+  NodeAssert.equal(init.result.protocolVersion, "2025-11-25");
+  NodeAssert.equal(init.result.serverInfo.name, "studio");
+  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }) + "\n");
+  const ping = await nextLine();
+  NodeAssert.deepEqual(ping.result, {});
+  child.stdin.end();
+  const [code] = await NodeEvents.once(child, "exit");
+  NodeAssert.equal(code, 0);
+});

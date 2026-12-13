@@ -1,0 +1,349 @@
+/*
+ * T3 defaults for standalone views. The host overrides these variables on <html>. Everything here
+ * sits in a layer, so an extension's own styles win.
+ */
+@layer t3 {
+  :root {
+    color-scheme: light dark;
+    --radius: 0.5rem;
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --control-radius: 0.5rem;
+    --workspace-topbar-height: 52px;
+    --font-sans:
+      -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
+    --font-mono:
+      ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    --background: light-dark(oklch(99.2% 0 0), #000);
+    --foreground: light-dark(oklch(21% 0.006 285.885), oklch(97% 0 0));
+    --contrast-foreground: var(--foreground);
+    --card: light-dark(#fff, color-mix(in srgb, oklch(14.5% 0 0) 97%, #fff));
+    --card-foreground: var(--foreground);
+    --popover: var(--card);
+    --popover-foreground: var(--foreground);
+    --primary: light-dark(oklch(0.488 0.217 264), oklch(0.571 0.21 264));
+    --primary-foreground: #fff;
+    --secondary: light-dark(oklch(98.5% 0 0), rgb(255 255 255 / 3%));
+    --secondary-foreground: light-dark(oklch(27.4% 0.006 286.033), oklch(97% 0 0));
+    --muted: light-dark(oklch(98.5% 0 0), rgb(255 255 255 / 3%));
+    --muted-foreground: light-dark(oklch(55.2% 0.016 285.938), oklch(70.8% 0 0));
+    --contrast-muted-foreground: var(--muted-foreground);
+    --accent: light-dark(oklch(96.7% 0.001 286.375), rgb(255 255 255 / 4%));
+    --accent-foreground: var(--foreground);
+    --destructive: light-dark(
+      oklch(63.7% 0.237 25.331),
+      color-mix(in srgb, oklch(63.7% 0.237 25.331) 90%, #fff)
+    );
+    --destructive-foreground: light-dark(oklch(50.5% 0.213 27.518), oklch(70.4% 0.191 22.216));
+    --border: light-dark(oklch(92% 0.004 286.32), rgb(255 255 255 / 8%));
+    --input: light-dark(oklch(87.1% 0.006 286.286), rgb(255 255 255 / 11%));
+    --ring: var(--primary);
+    --sidebar: light-dark(oklch(98.5% 0 0), color-mix(in srgb, oklch(14.5% 0 0) 97%, #fff));
+    --sidebar-foreground: var(--foreground);
+    --sidebar-border: var(--border);
+    --sidebar-control-surface: light-dark(oklch(96.7% 0.001 286.375), rgb(255 255 255 / 3%));
+  }
+
+  /* The parts of the Tailwind reset that T3 pages rely on. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  strong {
+    font-weight: bolder;
+  }
+  small {
+    font-size: 80%;
+  }
+  pre,
+  code {
+    font-family: var(--font-mono);
+    font-size: 1em;
+  }
+  ol,
+  ul {
+    list-style: none;
+  }
+  img,
+  svg,
+  video,
+  audio,
+  canvas {
+    display: block;
+    vertical-align: middle;
+  }
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+  button,
+  input,
+  select,
+  textarea,
+  ::file-selector-button {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    border-radius: 0;
+    background-color: transparent;
+    opacity: 1;
+  }
+  button {
+    appearance: button;
+  }
+  textarea {
+    resize: vertical;
+  }
+  ::placeholder {
+    opacity: 1;
+    color: color-mix(in oklab, currentcolor 50%, transparent);
+  }
+  [hidden] {
+    display: none !important;
+  }
+  :where(svg.lucide[stroke-width="2"]) {
+    stroke-width: 1.75;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: light-dark(rgb(217 217 217), rgb(255 255 255 / 36%));
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: light-dark(rgb(191 191 191), rgb(255 255 255 / 45%));
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--background);
+    color: var(--contrast-foreground);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+  #root {
+    position: relative;
+    isolation: isolate;
+    container-type: inline-size;
+  }
+
+  [data-slot="button"] {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 32px;
+    padding-inline: 11px;
+    border: 1px solid transparent;
+    border-radius: var(--control-radius);
+    outline: none;
+    cursor: pointer;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    transition:
+      box-shadow 150ms,
+      scale 150ms;
+  }
+  [data-slot="button"]:active:enabled {
+    scale: 0.97;
+  }
+  [data-slot="button"]:disabled {
+    pointer-events: none;
+    opacity: 0.64;
+  }
+  [data-slot="button"] svg {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin-inline: -2px;
+    pointer-events: none;
+  }
+  [data-slot="button"][data-size="sm"] {
+    gap: 6px;
+    height: 28px;
+    padding-inline: 9px;
+  }
+  [data-slot="button"][data-size="icon-sm"] {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+  }
+  [data-slot="button"][data-variant="default"] {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  [data-slot="button"][data-variant="default"]:enabled {
+    box-shadow:
+      inset 0 1px rgb(255 255 255 / 16%),
+      0 1px 2px color-mix(in srgb, var(--primary) 24%, transparent);
+  }
+  [data-slot="button"][data-variant="default"]:hover {
+    background: color-mix(in srgb, var(--primary) 90%, transparent);
+  }
+  [data-slot="button"][data-variant="default"]:active {
+    box-shadow: inset 0 1px rgb(0 0 0 / 8%);
+  }
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="ghost"]) {
+    color: var(--contrast-foreground);
+  }
+  [data-slot="button"]:is([data-variant="outline"], [data-variant="ghost"]) svg {
+    color: var(--contrast-muted-foreground);
+  }
+  [data-slot="button"][data-variant="outline"] {
+    border-color: var(--input);
+    background: light-dark(var(--popover), color-mix(in srgb, var(--input) 32%, transparent))
+      padding-box;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+  }
+  [data-slot="button"][data-variant="outline"]:hover {
+    background: light-dark(
+        color-mix(in srgb, var(--accent) 50%, transparent),
+        color-mix(in srgb, var(--input) 64%, transparent)
+      )
+      padding-box;
+  }
+  [data-slot="button"][data-variant="outline"]:is(:active, :disabled) {
+    box-shadow: none;
+  }
+  [data-slot="button"][data-variant="ghost"]:is(:hover, [aria-pressed="true"]) {
+    background: var(--accent);
+  }
+
+  [data-slot="switch"] {
+    --thumb: 16px;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    width: calc(var(--thumb) * 2 - 2px);
+    height: calc(var(--thumb) + 2px);
+    padding: 2px;
+    border-radius: 999px;
+    outline: none;
+    background: var(--input);
+    cursor: pointer;
+    transition:
+      background-color 200ms,
+      box-shadow 200ms;
+  }
+  [data-slot="switch"][data-size="sm"] {
+    --thumb: 14px;
+  }
+  [data-slot="switch"][aria-checked="true"] {
+    background: var(--primary);
+  }
+  [data-slot="switch"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.64;
+  }
+  [data-slot="switch"] span {
+    width: calc(var(--thumb) - 2px);
+    height: calc(var(--thumb) - 2px);
+    border-radius: 999px;
+    background: light-dark(var(--background), var(--muted-foreground));
+    box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+    transition: translate 150ms;
+  }
+  [data-slot="switch"][aria-checked="true"] span {
+    translate: calc(var(--thumb) - 4px);
+    background: var(--background);
+  }
+  :is([data-slot="button"], [data-slot="switch"]):focus-visible {
+    box-shadow:
+      inset 0 0 0 1px var(--background),
+      inset 0 0 0 3px var(--ring);
+  }
+
+  [data-slot="tooltip"] {
+    position: fixed;
+    inset: auto;
+    width: max-content;
+    max-width: min(20rem, calc(100vw - 10px));
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 5%);
+    font-size: 0.75rem;
+    line-height: 1.375;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    transition: opacity 150ms;
+  }
+  @starting-style {
+    [data-slot="tooltip"] {
+      opacity: 0;
+    }
+  }
+
+  [data-slot="resize"] {
+    position: relative;
+    z-index: 6;
+    width: 1px;
+    background: var(--border);
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+  }
+  [data-slot="resize"]::after {
+    content: "";
+    position: absolute;
+    inset: 0 -4px;
+  }
+  [data-slot="resize"]:is(:hover, :focus-visible, :active) {
+    background: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+
+  [data-slot="view-status"] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    height: 100%;
+    padding: 12px;
+    color: var(--contrast-muted-foreground);
+    text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot] {
+      transition: none !important;
+    }
+  }
+}

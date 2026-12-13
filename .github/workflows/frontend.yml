@@ -2,7 +2,17 @@ name: Signed Tools frontends
 on:
   push:
     branches: [main]
-    paths: ['host/**', 'plugins/**', 'plugins.json', 'scripts/**', 'integration/**', 'delivery/**', '.github/workflows/frontend.yml']
+    paths:
+      - 'host/web/**'
+      - 'integration/**'
+      - 'scripts/compile.mjs'
+      - 'scripts/prebuilt.mjs'
+      - 'scripts/upstream*.mjs'
+      - 'delivery/feed.mjs'
+      - 'delivery/host.mjs'
+      - 'delivery/release.mjs'
+      - 'delivery/targets.mjs'
+      - '.github/workflows/frontend.yml'
   workflow_dispatch:
     inputs:
       version:
@@ -20,7 +30,7 @@ concurrency:
 
 jobs:
   targets:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.T3_RELEASE_ORIGIN != '')
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.T3_V2_FEED_READY == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -32,6 +42,7 @@ jobs:
       - id: plan
         env:
           REQUESTED_VERSION: ${{ inputs.version }}
+          T3_V2_FEED_READY: ${{ vars.T3_V2_FEED_READY }}
           T3_RELEASE_ORIGIN: ${{ vars.T3_RELEASE_ORIGIN }}
           T3_PUBLISH_TOKEN: ${{ secrets.T3_PUBLISH_TOKEN }}
         run: |
@@ -57,16 +68,6 @@ jobs:
           version: '0.2.9'
           node-version: '26.15.0'
           run-install: false
-      - name: Install FFmpeg and FFprobe for the media tests
-        run: |
-          mkdir -p "$RUNNER_TEMP/media"
-          cd "$RUNNER_TEMP/media"
-          curl -fsSL --retry 3 https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest > release.json
-          jq -e '.assets[] | select(.name=="ffmpeg-master-latest-linux64-gpl.tar.xz")' release.json > asset.json
-          curl -fsSL --retry 3 "$(jq -r .browser_download_url asset.json)" -o ffmpeg.tar.xz
-          echo "$(jq -r '.digest|ltrimstr("sha256:")' asset.json)  ffmpeg.tar.xz" | sha256sum -c -
-          tar xf ffmpeg.tar.xz --strip-components=2 --wildcards '*/bin/ffmpeg' '*/bin/ffprobe'
-          echo "$PWD" >> "$GITHUB_PATH"
       - name: Check and build the exact release
         env:
           VERSION: ${{ matrix.version }}
@@ -106,10 +107,19 @@ jobs:
           commit=$(node --input-type=module -e 'import {resolveRelease} from "./scripts/upstream-lib.mjs";console.log(resolveRelease(process.env.VERSION).commit)')
           echo "T3_COMMIT=$commit" >> "$GITHUB_ENV"
       - name: Sign without running build output
+        id: sign
         env:
+          T3_V2_FEED_READY: ${{ vars.T3_V2_FEED_READY }}
           T3_RELEASE_SIGNING_KEY: ${{ secrets.T3_RELEASE_SIGNING_KEY }}
-        run: node delivery/release.mjs sign "$VERSION"
+        run: |
+          if [ -z "$T3_RELEASE_SIGNING_KEY" ] && [ "$T3_V2_FEED_READY" != true ]; then
+            echo "::notice::No signing key is configured. Skipped signing."
+            exit 0
+          fi
+          node delivery/release.mjs sign "$VERSION"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.sign.outputs.signed == 'true'
         with:
           name: signed-${{ matrix.version }}
           path: |
@@ -119,7 +129,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Publish to private R2
-        if: vars.T3_RELEASE_ORIGIN != ''
+        if: vars.T3_V2_FEED_READY == 'true'
         env:
           T3_RELEASE_ORIGIN: ${{ vars.T3_RELEASE_ORIGIN }}
           T3_PUBLISH_TOKEN: ${{ secrets.T3_PUBLISH_TOKEN }}

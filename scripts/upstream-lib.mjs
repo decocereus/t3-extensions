@@ -13,7 +13,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
+// Owned here so host builds never load the extension registry.
+export const root = fileURLToPath(new URL("../", import.meta.url));
 export const repo = "https://github.com/pingdotgg/t3code.git";
 const versionPattern = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*)?$/;
 export function versionOf(input) {
@@ -106,16 +109,31 @@ export function writeJSON(file, data) {
 export function readJSON(path) {
   return JSON.parse(readFileSync(path, "utf8"));
 }
-export function seal(dir, pin, plugins) {
+export function seal(dir, { repo, tag, commit }, hostDigest) {
+  if (!/^[0-9a-f]{64}$/.test(hostDigest)) throw Error("Expected a host digest.");
   if (!existsSync(join(dir, "index.html")) || existsSync(join(dir, "studio-connect.json")))
     throw Error("Incomplete or running frontend.");
   const files = inventory(dir, new Set([receipt]));
-  writeJSON(join(dir, receipt), { ...pin, plugins, files });
+  writeJSON(join(dir, receipt), {
+    repo,
+    tag,
+    commit,
+    format: 2,
+    protocol: 2,
+    hostDigest,
+    files,
+  });
 }
 export function verify(dir) {
   const { files, ...meta } = readJSON(join(dir, receipt));
   if (!files?.["index.html"] || meta.repo !== repo || !/^([0-9a-f]{40})$/.test(meta.commit))
     throw Error("Invalid frontend manifest.");
+  // Receipts without a format predate v2. They stay readable so those builds can be backed up and restored.
+  if (
+    meta.format !== undefined &&
+    (meta.format !== 2 || meta.protocol !== 2 || !/^[0-9a-f]{64}$/.test(meta.hostDigest))
+  )
+    throw Error("Unsupported frontend manifest.");
   versionOf(meta.tag);
   const actual = inventory(dir, new Set([...skip, receipt]));
   for (const key of new Set([...Object.keys(files), ...Object.keys(actual)])) {
@@ -126,6 +144,13 @@ export function verify(dir) {
           ". Keep this build and port the changes into the overlay first.",
       );
   }
+  return meta;
+}
+
+export function verifyHost(dir, hostDigest) {
+  const meta = verify(dir);
+  if (meta.format !== 2 || meta.hostDigest !== hostDigest)
+    throw Error("This frontend was built from a different Tools host.");
   return meta;
 }
 

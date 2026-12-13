@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { useGT } from "gt-react";
 import { Check, CircleAlert, LoaderCircle, X } from "lucide-react";
-import { Button } from "~/components/ui/button";
-import { isGenerating, type Snapshot } from "./model";
+import { Button } from "@t3/sdk/ui";
+import { isGenerating, type Snapshot } from "../shared/model";
 import styles from "./studio.module.css";
 
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(() => Date.now());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Show wall time during an existing provider job, including after reopening Studio.
+  // Show wall time during an existing provider job, including after reopening Studio.
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -29,25 +28,24 @@ export function GenerationStatus({
   show: () => void;
   act: (action: "retry" | "archive" | "cancel") => void;
 }) {
-  const gt = useGT();
   const [dismissed, dismiss] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const pending = isGenerating(job);
   if (job.status === "archived" || (dismissed && !pending && job.status !== "interrupted"))
     return null;
   const title = {
-    submitting: gt`Submitting to Sume…`,
-    waiting: gt`Generating video…`,
-    preparing: gt`Preparing preview…`,
-    complete: gt`Video ready`,
-    interrupted: gt`Generation interrupted`,
-    archived: gt`Receipt archived`,
-    cancelled: gt`Generation cancelled`,
+    submitting: "Submitting to Sume…",
+    waiting: "Generating video…",
+    preparing: "Preparing preview…",
+    complete: "Video ready",
+    interrupted: "Generation interrupted",
+    archived: "Receipt archived",
+    cancelled: "Generation cancelled",
   }[job.status];
   return (
     <div className={styles.job} data-failed={job.status === "interrupted"}>
       {pending ? (
-        <LoaderCircle className="motion-safe:animate-spin" />
+        <LoaderCircle className={styles.spin} />
       ) : job.status === "complete" ? (
         <Check />
       ) : (
@@ -70,21 +68,21 @@ export function GenerationStatus({
             show();
             dismiss(true);
           }}
-        >{gt`Show in Media`}</Button>
+        >
+          Show in Media
+        </Button>
       )}
       {job.status === "waiting" && job.id && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => act("cancel")}
-        >{gt`Cancel if queued`}</Button>
+        <Button variant="outline" size="sm" onClick={() => act("cancel")}>
+          Cancel if queued
+        </Button>
       )}
       {job.key === "invalid" && <small role="alert">{job.error}</small>}
       {job.status === "interrupted" && job.key !== "invalid" && (
         <>
           {(job.id || !!job.spec) && (
             <Button variant="outline" size="sm" onClick={() => act("retry")}>
-              {job.id ? gt`Resume job` : gt`Retry same request`}
+              {job.id ? "Resume job" : "Retry same request"}
             </Button>
           )}
           <Button
@@ -95,14 +93,16 @@ export function GenerationStatus({
               else setConfirm(true);
             }}
           >
-            {confirm ? gt`Confirm archive` : gt`Archive`}
+            {confirm ? "Confirm archive" : "Archive"}
           </Button>
           {confirm && (
-            <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>{gt`Back`}</Button>
+            <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
+              Back
+            </Button>
           )}
           <small role="alert">
             {confirm
-              ? gt`Archiving leaves the job with Sume. Check your account before starting another paid job.`
+              ? "Archiving leaves the job with Sume. Check your account before starting another paid job."
               : job.error}{" "}
             {job.id}
           </small>
@@ -112,7 +112,7 @@ export function GenerationStatus({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={gt`Dismiss generation status`}
+          aria-label="Dismiss generation status"
           onClick={() => dismiss(true)}
         >
           <X />

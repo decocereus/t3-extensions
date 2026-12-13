@@ -2,7 +2,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 import * as NodeFSP from "node:fs/promises";
-import { frames, validate } from "../web/model.ts";
+import { frames, validate } from "../shared/model.ts";
 
 export function run(tool, args, input = "", timeout = 3600000, signal, onOutput) {
   return new Promise((resolve, reject) => {
@@ -343,15 +343,17 @@ export async function render(root, cut, assets, options = {}) {
   }
 }
 
-export function exportManager(root) {
+export function exportManager(root, onChange) {
   let status = null,
-    controller;
+    controller,
+    activeDone = null;
   function launch(cut, assets, settings) {
     if (status?.stage === "rendering") throw Error("An export is already running.");
     const job = { id: NodeCrypto.randomUUID(), stage: "rendering", percent: 0 };
     status = job;
     controller = new AbortController();
     const { signal } = controller;
+    onChange?.();
     const done = render(root, cut, assets, {
       settings,
       signal,
@@ -361,6 +363,7 @@ export function exportManager(root) {
     }).then(
       (path) => {
         Object.assign(job, { stage: "complete", percent: 100, path });
+        onChange?.();
         return path;
       },
       (error) => {
@@ -368,13 +371,20 @@ export function exportManager(root) {
           job,
           signal.aborted ? { stage: "cancelled" } : { stage: "failed", error: error.message },
         );
+        onChange?.();
         throw error;
       },
     );
+    const settled = done.catch(() => {});
+    activeDone = settled;
+    void settled.finally(() => {
+      if (activeDone === settled) activeDone = null;
+    });
     return { job, done };
   }
   return {
     status: () => status,
+    waitIdle: () => activeDone ?? Promise.resolve(),
     async run(cut, assets) {
       return launch(cut, assets).done;
     },

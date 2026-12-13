@@ -7,8 +7,10 @@
     "check": "node scripts/check.mjs",
     "build": "node scripts/build.mjs",
     "start": "node host/server.mjs",
+    "ext": "node scripts/ext.mjs",
+    "extensions:build": "node scripts/build-extensions.mjs",
     "plugins": "node scripts/plugins.mjs",
-    "test": "node --test host/*.test.mjs plugins/studio/server/*.test.mjs plugins/clips/server/*.test.mjs"
+    "test": "node --test 'host/*.test.mjs' 'plugins/studio/server/*.test.mjs' 'plugins/clips/server/*.test.mjs' 'delivery/*.test.mjs'"
   },
   "engines": {
     "node": ">=26"

@@ -1,37 +1,13 @@
+// The old command for Git plugins. Use `npm run ext` for packages and directories.
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
-import {
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-  renameSync,
-  existsSync,
-  mkdtempSync,
-  mkdirSync,
-  rmSync,
-} from "node:fs";
-import { root, registry, config, pluginInfo } from "../host/registry.mjs";
-const [action = "list", value, commit] = process.argv.slice(2);
-const dir = join(root, "plugins");
-const ids = registry().map((p) => p.id);
-function save(next) {
-  registry(next);
-  const file = config + "." + process.pid;
-  writeFileSync(file, JSON.stringify(next, null, 2) + "\n", { flag: "wx" });
-  renameSync(file, config);
-  console.log("Rebuild the frontend and restart the companion to apply the change.");
-}
-if (action === "list") {
-  for (const name of readdirSync(dir)) {
-    if (!existsSync(join(dir, name, "plugin.json"))) continue;
-    const info = pluginInfo(name);
-    console.log(ids.includes(info.id) ? "enabled " : "disabled", info.id, info.version, info.name);
-  }
-} else if (action === "enable") {
-  if (!ids.includes(value)) save([...ids, value]);
-} else if (action === "disable") {
-  if (ids.includes(value)) save(ids.filter((id) => id !== value));
-} else if (action === "install") {
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { root, pluginInfo } from "../host/registry.mjs";
+import { run } from "./ext.mjs";
+
+const [action = "list", value, ...rest] = process.argv.slice(2);
+
+function install(value, commit) {
   if (!/^[0-9a-f]{40}$/.test(commit ?? "")) throw Error("Install requires a full pinned Git SHA.");
   if (!value) throw Error("Provide the plugin Git repository.");
   const remote = URL.parse(value);
@@ -66,7 +42,7 @@ if (action === "list") {
     git("checkout", "-q", "--detach", commit);
     const { id } = JSON.parse(readFileSync(join(temp, "plugin.json"), "utf8"));
     pluginInfo(id, temp);
-    const dest = join(dir, id);
+    const dest = join(root, "plugins", id);
     if (existsSync(dest)) throw Error("Plugin already exists. No files overwritten.");
     rmSync(join(temp, ".git"), { recursive: true });
     renameSync(temp, dest);
@@ -74,9 +50,25 @@ if (action === "list") {
       "Installed disabled:",
       id,
       commit,
-      "\nReview the code before enabling. Plugins have desktop and local process permissions.",
+      "\nReview the code before enabling. Native code runs with your account's access." +
+        "\nRestart a running companion to find it. Then run: npm run ext -- enable " +
+        id +
+        " --allow-native",
     );
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
-} else throw Error("Use list, install <git-url-or-path> <commit>, enable <id> or disable <id>.");
+}
+
+try {
+  if (action === "install") install(value, rest[0]);
+  else if (action === "list" && value === undefined) await run(["list"]);
+  else if (["enable", "disable"].includes(action) && value) await run([action, value, ...rest]);
+  else
+    throw Error(
+      "Use list, install <git-url-or-path> <commit>, enable <id> [--allow-native] or disable <id>.",
+    );
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

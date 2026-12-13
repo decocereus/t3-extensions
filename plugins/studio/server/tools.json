@@ -1,0 +1,209 @@
+[
+  {
+    "name": "studio_timeline",
+    "description": "List the shared cut with one-based shot numbers, source and timeline bounds, and media IDs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene reference included by Studio's Ask agent action."
+        }
+      },
+      "required": ["scene"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "studio_batch",
+    "description": "Apply ordered clip operations atomically. Shot and move destination are one-based in the evolving list. Omitted shot uses the selection, which follows the last operation. Split at source seconds. Replace uses the entire named asset. Keep one shot.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene reference included by Studio's Ask agent action."
+        },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 400,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["action"],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["split", "duplicate", "remove", "move", "replace", "adjust"]
+              },
+              "shot": { "type": "integer", "minimum": 1 },
+              "at": { "type": "number" },
+              "to": { "type": "integer", "minimum": 1 },
+              "asset": { "type": "string" },
+              "start": { "type": "number" },
+              "end": { "type": "number" },
+              "volume": { "type": "number", "minimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      },
+      "required": ["scene", "operations"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "studio_undo",
+    "description": "Undo the most recent edit or batch from this scene if the cut is still current.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene reference included by Studio's Ask agent action."
+        }
+      },
+      "required": ["scene"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "studio_scene",
+    "description": "Inspect the shared shot, its source asset, adjacent clips, and playhead at the moment of sharing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene reference included by Studio's Ask agent action."
+        }
+      },
+      "required": ["scene"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "studio_frame",
+    "description": "View a JPEG from the shared cut. Defaults to the exact shared timeline position.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene reference included by Studio's Ask agent action."
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Timeline seconds, measured from the start of the cut."
+        }
+      },
+      "required": ["scene"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "studio_edit",
+    "description": "Trim the shared shot or adjust its volume. Changes the timeline only, with undo in Studio.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene reference included by Studio's Ask agent action."
+        },
+        "start": { "type": "number", "minimum": 0, "description": "Source in point in seconds" },
+        "end": { "type": "number", "minimum": 0, "description": "Source out point in seconds" },
+        "volume": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "required": ["scene"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "studio_transport",
+    "description": "Queue playback in the Studio panel that shared this scene. For seek, supply timeline seconds.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene reference included by Studio's Ask agent action."
+        },
+        "action": { "type": "string", "enum": ["play", "pause", "seek"] },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Timeline seconds, measured from the start of the cut."
+        }
+      },
+      "required": ["scene", "action"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "studio_export",
+    "description": "Render a new MP4 only on explicit request. Optional from/to are timeline seconds with an exclusive end.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene reference included by Studio's Ask agent action."
+        },
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Timeline seconds, measured from the start of the cut."
+        },
+        "to": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Timeline seconds, measured from the start of the cut."
+        }
+      },
+      "required": ["scene"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "openWorldHint": false
+    }
+  }
+]

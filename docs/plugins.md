@@ -1,53 +1,56 @@
-# Plugin contract v1
+# Building a Tools extension
 
-A plugin is a trusted directory under `plugins/<id>/`. It can also live at the root of a separate Git repository. The installer checks out a pinned commit in a temporary directory, rejects symlinks and submodules, validates the manifest and moves the directory into place without overwriting an existing plugin. It does not install npm dependencies or run a plugin setup script.
+Start with a web-only view if your tool needs a panel, project identity and preferences. Add a native worker when you need local files, processes or a background job. A native extension runs with the permissions of the user who enabled it.
 
-## Required files
+## Try a notes panel
 
-**plugin.json** declares the stable lowercase ID, display name, three-part version and API level.
+Run these commands from the T3 Extensions directory. Choose a new folder for the sample so your extension stays separate from the host checkout.
 
-```json
-{"id":"notes","name":"Notes","version":"0.1.0","api":1}
-```
+1. Run `npm run ext -- init ../notes --id publisher.notes` to create a web-only notes panel.
+2. Run `npm run ext -- dev ../notes`. Open **Tools** and select **Notes**. Type a note, switch projects, then switch back to check that the first project kept its note.
+3. Edit the sample's `web/dist/` files. The development command installs a new version when the files change. Press Control-C to stop watching. For native projects, `--allow-native` authorizes each changed version to run until the watcher stops.
+4. Run `npm run ext -- pack ../notes --out ../notes.t3ext` and then `npm run ext -- install ../notes.t3ext`. Review the package and run `npm run ext -- enable publisher.notes` to switch to the release version.
+5. Run `npm run ext -- uninstall publisher.notes` to remove the sample.
 
-**web/index.tsx** exports a default React component. The build generates lazy imports for enabled plugins. Import the host types from the T3 web alias.
+When an update is ready, the current version can stay enabled while you review the new one. To roll back, install your saved copy of the earlier package and enable that version. Recheck its permissions and grant MCP access separately if needed.
 
-```tsx
-import type { ToolProps } from "~/extensions/host/Workspace";
+## Package layout
 
-export default function Notes({ current }: ToolProps) {
-  return <div>{current.name}</div>;
-}
-```
+Put `plugin.json` at the package root. Use [the manifest schema](../packages/sdk/plugin.schema.json) to check your editor's suggestions. [Clips](../plugins/clips/plugin.json) is a native example with one view and a command to open it. [Studio](../plugins/studio/plugin.json) also receives media and contributes MCP tools.
 
-The component receives the project `current`, scoped endpoint `url`, list of enabled IDs `available`, `openTool(id)`, `close()` and `brief(text, frame)` for the T3 draft. Call `call(url, "state")` from `~/extensions/host/api` for JSON. Never persist the endpoint. It contains the connection secret and changes on restart.
+Choose a stable, lowercase ID such as `publisher.notes`. Use that ID as the prefix for views and commands. Choose a new version whenever the package bytes change. The host uses the ID to find saved state and the package digest to check approvals.
 
-**server/index.mjs** exports a synchronous factory. Each project gets a separate instance on first use. The host calls the instance for requests at its own scoped URL.
+| Content | Location | When to include it |
+| --- | --- | --- |
+| Manifest | `plugin.json` | Every extension |
+| HTML entry and browser assets | `web/dist/` | A view opens in Tools |
+| Node entry and runtime files | `server/` | A native worker handles local operations |
+| Shared runtime code | `shared/` | The server needs modules also used by the browser build |
 
-```js
-export function open({ project }) {
-  return {
-    async handle({ req, route, reply }) {
-      if (req.method === "GET" && route === "state") {
-        return reply({ title: project.name });
-      }
-      return reply({ error: "Unknown operation" }, 404);
-    },
-  };
-}
-```
+Bundle dependencies before packing. The companion never runs an install script. Use relative URLs and external scripts so the browser can load the view under the host's content security policy. Keep project files, credentials and source maps out of the package.
 
-The factory receives `project` with its ID, name and absolute directory. Use a dedicated subdirectory under `project.path` for new data. Validate file names and constrain paths to the project. Use a temporary file and rename for durable writes. The host never treats a URL parameter as a folder path.
+## Opening a view
 
-- `handle` receives `req`, `res`, the remaining URL segments `route`, `id`, `file`, and helpers `read()` and `reply(value, status)`. The JSON reader is bounded. Stream large uploads with explicit size limits.
-- Optional `busy()` and `stop()` coordinate background work. An optional module export `shouldResume(project)` requests startup for a project with unfinished work.
-- Optional `receive(resource)` accepts an in-process handoff from another tool. The sender uses the factory's `deliver(targetId, resource)`. The host resolves the recipient inside the same project. Clips validates a saved output and hands its path to Studio, which imports a private copy.
-- The compatibility flag `legacyRoutes` belongs to Studio. It keeps existing unprefixed requests and MCP clients working. Every plugin can be reached at its own scoped URL. Only one plugin may own legacy routes.
+Tools creates a session for one extension version, view and project. The iframe has an opaque origin. It receives a one-time nonce in the URL fragment and returns a message port during the handshake. The host checks the sending frame and nonce before sending project metadata, storage, theme and a scoped media URL through that port.
 
-## Adding a tool
+Use the [SDK](../packages/sdk/) to make requests. Keep the session URL in memory. Opening another project or disabling the extension invalidates it. Store preferences through the SDK because browser storage is unavailable in the frame. The host keeps those preferences separate for each extension, library and project.
 
-Add the three files, run `npm run plugins -- enable notes`, then `npm run check`. Test against a fresh folder with no Git metadata. Check save, reopen, project isolation, cancellation, and behavior when optional peers are disabled. Add a test file to the explicit test list in package.json if it belongs in the bundled suite. Disabled third-party tests are not automatically executed.
+Use JSON requests for small operations. For uploads, request a single-use URL and send the file directly. Use media URLs for playback so the browser can seek with byte ranges. To share a frame, send the JPEG and brief to the composer and let the user review the draft.
 
-## Updating T3
+## Running native code
 
-Use [the desktop update flow](../README.md#follow-desktop-updates). The updater keeps the host and enabled plugin sources in place and regenerates their imports for each release. It only fetches exact release tags from the official T3 repository. If the patch stops applying, adapt `integration/t3.patch` against that release and repeat the checks. Keep changes out of the disposable checkout under `.build/`. Test the desktop UI and companion against a fresh project before distributing a new build.
+The companion starts a separate Node process for each active native extension. The worker opens project instances on demand. Keep instance state within the project and write durable changes to the project folder. A worker can crash or restart while no view is open.
+
+Use the worker's handoff callback to deliver a saved file to another tool in the same project. For example, Clips hands off a completed MP4 and Studio makes its own copy. Closing the view releases its live scene references. MCP access requires a separate approval, even for an enabled native extension.
+
+Record a provider receipt before polling a paid job. On restart, resume a known job by its ID. If submission may have succeeded without a receipt, ask the user to check the provider before retrying. Keep the extension busy while outstanding work would make an update unsafe.
+
+## Testing a release
+
+Use a temporary library and a separate store selected with `T3_EXTENSIONS_STORE`. Run the companion and CLI against the same store. Install the package, check the permissions, then enable it. Open a second project to check isolation. Disable the extension while a view is open and confirm its old media URLs stop working. Uninstall it and check that the project's saved files remain.
+
+For the built-in editors, `npm run extensions:build` creates both standalone bundles. `npm test` runs local fixtures. `npm run check` also checks the integration with the pinned T3 release. A cold build needs network access. See [private releases](releases.md) for the signed catalog.
+
+For an Electron smoke test, build the editors and run `node scripts/smoke-electron.mjs --electron /path/to/Electron.app` with stock Electron matching the desktop release. The test starts a temporary companion, generates sample videos and loads both editors through the host bridge. It checks playback, seeking, handoff, timeline edits and a frame attachment. It uses a test page in place of the surrounding T3 UI.
+
+Before distributing a desktop build, open a disposable library in T3 and check the remaining steps. Use **Tools → Extensions** to install a package and review its permissions. Open a clip, drag the playhead past the edge of the timeline and listen for audio after seeking. Use **Ask agent** and confirm the draft contains the expected frame and text without sending it. Close the view and verify that the old scene reference no longer works.

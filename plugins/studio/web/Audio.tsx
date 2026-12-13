@@ -1,9 +1,8 @@
 import { useRef, useEffect } from "react";
-import { useGT } from "gt-react";
-import { Button } from "~/components/ui/button";
-import { ToolButton } from "./ToolButton";
+import { resourceUrl } from "@t3/sdk";
+import { Button, ToolButton } from "@t3/sdk/ui";
 import { Trash2 } from "lucide-react";
-import { roundTime, type Snapshot, type Soundtrack } from "./model";
+import { roundTime, type Snapshot, type Soundtrack } from "../shared/model";
 import styles from "./studio.module.css";
 
 export function AudioPreview({
@@ -22,9 +21,8 @@ export function AudioPreview({
   fail: (s: string) => void;
 }) {
   const node = useRef<HTMLAudioElement>(null);
-  const gt = useGT();
   const position = time - track.offset + track.start;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Follow the video clock across clip changes and seeks. Correct drift without seeking on each frame.
+  // Follow the video clock across clip changes and seeks. Correct drift without seeking on each frame.
   useEffect(() => {
     const el = node.current;
     if (!el) return;
@@ -37,15 +35,15 @@ export function AudioPreview({
     if (el.paused || Math.abs(el.currentTime - position) > 0.15) el.currentTime = position;
     if (el.paused)
       void el.play().catch((e) => {
-        if (e.name !== "AbortError") fail(gt`Soundtrack playback failed.`);
+        if (e.name !== "AbortError") fail("Soundtrack playback failed.");
       });
-  }, [track, playing, position, fail, gt]);
+  }, [track, playing, position, fail]);
   return (
     <audio
       ref={node}
       muted={mute}
       preload="auto"
-      src={url + "media/" + track.asset + "/preview.mp4"}
+      src={resourceUrl(url, "media/" + track.asset + "/preview.mp4")}
     />
   );
 }
@@ -58,7 +56,6 @@ export function Mixer({
   close: () => void;
   save: (list: Soundtrack[]) => void;
 }) {
-  const gt = useGT();
   const list = state.cut.soundtracks ?? [];
   return (
     <dialog
@@ -67,10 +64,13 @@ export function Mixer({
       }}
       onCancel={close}
       className={styles["st-settings"]}
-      aria-label={gt`Soundtracks`}
+      aria-label="Soundtracks"
     >
-      <strong>{gt`Soundtracks`}</strong>
-      <small>{gt`Import audio in Media, then click the file to place it at the playhead. Tracks stay at their timeline position when shots move. Audio ends with the picture.`}</small>
+      <strong>Soundtracks</strong>
+      <small>
+        Import audio in Media, then click the file to place it at the playhead. Tracks stay at their
+        timeline position when shots move. Audio ends with the picture.
+      </small>
       {list.map((track, i) => {
         const a = state.assets.find((item) => item.id === track.asset)!;
         return (
@@ -78,7 +78,7 @@ export function Mixer({
             <div className={styles["st-row"]}>
               <span>{a.name}</span>
               <ToolButton
-                label={gt`Remove soundtrack`}
+                label="Remove soundtrack"
                 onClick={() => save(list.filter((_, j) => j !== i))}
               >
                 <Trash2 />
@@ -88,10 +88,10 @@ export function Mixer({
               {(["offset", "start", "end", "volume"] as const).map((field) => {
                 const multiplier = field === "volume" ? 100 : 1;
                 const label = {
-                  offset: gt`At (s)`,
-                  start: gt`In (s)`,
-                  end: gt`Out (s)`,
-                  volume: gt`Gain (%)`,
+                  offset: "At (s)",
+                  start: "In (s)",
+                  end: "Out (s)",
+                  volume: "Gain (%)",
                 }[field];
                 return (
                   <label key={field}>
@@ -121,7 +121,9 @@ export function Mixer({
           </div>
         );
       })}
-      <Button size="sm" onClick={close}>{gt`Done`}</Button>
+      <Button size="sm" onClick={close}>
+        Done
+      </Button>
     </dialog>
   );
 }

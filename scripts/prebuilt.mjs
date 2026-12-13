@@ -4,8 +4,7 @@ import { join, dirname } from "node:path";
 import { homedir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { pipeline } from "node:stream/promises";
-import { registry, root } from "../host/registry.mjs";
-import { hash, inventory, readJSON, repo, verify, versionOf } from "./upstream-lib.mjs";
+import { hash, inventory, readJSON, repo, root, verifyHost, versionOf } from "./upstream-lib.mjs";
 
 export const settings = join(
   homedir(),
@@ -18,8 +17,6 @@ export const publicKey = readFileSync(join(root, "integration/release-public.pem
 export const maxBytes = 95_000_000;
 export function overlayId() {
   const inputs = [hash(join(root, "integration/t3.patch")), inventory(join(root, "host/web"))];
-  for (const plugin of registry())
-    inputs.push([plugin, inventory(join(root, "plugins", plugin.id, "web"))]);
   return createHash("sha256").update(JSON.stringify(inputs)).digest("hex");
 }
 export function endpoint(url) {
@@ -29,10 +26,10 @@ export function endpoint(url) {
   return origin.origin;
 }
 export function releasePath(version) {
-  return "/v1/" + overlayId() + "/" + versionOf(version) + "/";
+  return "/v2/hosts/" + overlayId() + "/" + versionOf(version) + "/";
 }
-export function authenticate(envelope, version, key = publicKey) {
-  const { release, signature } = envelope;
+export function openEnvelope(envelope, key = publicKey) {
+  const { release, signature } = envelope ?? {};
   if (
     !release ||
     typeof signature !== "string" ||
@@ -43,9 +40,15 @@ export function authenticate(envelope, version, key = publicKey) {
       Buffer.from(signature, "base64"),
     )
   )
-    throw Error("Invalid release signature. Keeping the current frontend.");
+    throw Error("Invalid release signature. Nothing was changed.");
+  return release;
+}
+export function authenticate(envelope, version, key = publicKey) {
+  const release = openEnvelope(envelope, key);
   if (
-    release.format !== 1 ||
+    release.format !== 2 ||
+    release.kind !== "host" ||
+    release.protocol !== 2 ||
     release.tag !== "v" + versionOf(version) ||
     release.overlay !== overlayId() ||
     !/^[a-f0-9]{40}$/.test(release.commit) ||
@@ -54,8 +57,20 @@ export function authenticate(envelope, version, key = publicKey) {
     release.bytes <= 0 ||
     release.bytes > maxBytes
   )
-    throw Error("This release does not match the requested T3 version and enabled tools.");
+    throw Error("This release does not match the requested T3 version and Tools host.");
   return release;
+}
+
+// Intermediaries may compress small responses and omit the length.
+export async function readLimited(body, limit) {
+  const parts = [];
+  let size = 0;
+  for await (const part of body) {
+    size += part.length;
+    if (size > limit) throw Error("Invalid release manifest size.");
+    parts.push(part);
+  }
+  return Buffer.concat(parts).toString("utf8");
 }
 
 export async function download(version, destination, config, request = fetch, key = publicKey) {
@@ -70,13 +85,7 @@ export async function download(version, destination, config, request = fetch, ke
   const index = await get("manifest.json", 12000);
   if (index.status === 404) return null;
   if (!index.ok) throw Error("Tools update service returned " + index.status + ".");
-  // Intermediaries may compress small responses and omit the length.
-  let manifest = Buffer.alloc(0);
-  for await (const part of index.body) {
-    if (manifest.length + part.length > 8192) throw Error("Invalid release manifest size.");
-    manifest = Buffer.concat([manifest, part]);
-  }
-  const release = authenticate(JSON.parse(manifest.toString("utf8")), version, key);
+  const release = authenticate(JSON.parse(await readLimited(index.body, 8192)), version, key);
   const response = await get(release.sha256 + ".tgz", 180000);
   if (
     !response.ok ||
@@ -104,12 +113,11 @@ export async function download(version, destination, config, request = fetch, ke
     execFileSync("/usr/bin/tar", ["-xzf", archive, "-C", destination], {
       env: { ...process.env, COPYFILE_DISABLE: "1" },
     });
-    const meta = verify(destination);
+    const meta = verifyHost(destination, release.overlay);
     if (
       meta.tag !== release.tag ||
       meta.commit !== release.commit ||
-      existsSync(join(destination, "studio-connect.json")) ||
-      JSON.stringify(meta.plugins) !== JSON.stringify(registry().map((p) => p.id))
+      existsSync(join(destination, "studio-connect.json"))
     )
       throw Error("Unexpected frontend contents.");
     return { repo, tag: meta.tag, commit: meta.commit };
