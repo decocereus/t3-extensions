@@ -37,6 +37,8 @@ export interface Init {
   resourceBase: string;
   storage: Record<string, string>;
   theme: Theme;
+  /** Whether the host is currently showing this view. Older hosts omit this. */
+  visible?: boolean;
 }
 
 export type NoticeLevel = "info" | "success" | "error";
@@ -81,6 +83,7 @@ export type Reply =
 export type HostMessage =
   | Init
   | { type: "theme"; theme: Theme }
+  | { type: "visibility"; visible: boolean }
   | { type: "event"; name: string; data: unknown }
   | { type: "dispose"; reason: string }
   | Reply;

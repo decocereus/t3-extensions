@@ -11,7 +11,7 @@ Clips can send an MP4 to Studio’s media bin in the same project. The transfer 
 
 ## Start from source
 
-Use Node 26, Git, Vite+ (`vp`), FFmpeg 9 with libx264, and FFprobe. The default T3 release tag and exact commit are in [upstream.json](integration/upstream.json).
+Use Node 26, Git, Vite+ 1.9.0 (`vp`), FFmpeg 9 with libx264, and FFprobe. The default T3 release tag and exact commit are in [upstream.json](integration/upstream.json).
 
 ```sh
 git clone https://github.com/decocereus/t3-extensions.git
@@ -54,9 +54,23 @@ A missing release tag, incompatible patch, failed check or changed build stops t
 
 Choose **Tools** in the sidebar, then select a tool and name the thread. The T3 project determines where the conversation lives. The media project determines which files the tool opens. Choose a new media project for an independent cut. Two threads connected to the same media project share its files and timeline.
 
-The thread appears in the normal T3 sidebar. Creating it does not send a prompt or start an agent. Open **Chat** to work alongside the editor. In Studio, **Ask agent** puts the frame and scene reference in the draft for you to review.
+The thread appears in the normal T3 sidebar. Creating it does not send a prompt or start an agent. Choose **Chat** to work beside the editor. Drag the divider to resize the panes. In a small window, chat and the editor take turns.
 
-The tool and media project association stays on this device. Renaming the thread keeps its association. Removing a thread leaves the media project on disk. To use a tool alongside an existing conversation, open **Tools** in that thread's header.
+In a tool thread, **×** expands the chat. Reopen the editor from the chat header. While you stay in that thread, hiding the editor pauses playback and keeps your place. To turn the thread back into a regular chat, choose **Remove tool from thread** in the header menu. Your messages and media stay intact.
+
+To attach a tool to an existing conversation, open **Tools** in the thread header, choose the tool and media project, then click the pin labelled **Make this a tool thread**. Skip the pin to use the tool temporarily.
+
+### Work across machines
+
+The media stays on the Mac running the editor. The agent runs in the T3 environment that hosts the thread. Before sharing a shot across machines, check these settings.
+
+- Run this release of the companion on both machines. Tools looks for the agent's companion in the default store at `~/Library/Application Support/T3 Extensions/extensions`, including on Linux. For a Linux agent, follow **Start from source** on that machine and keep the companion running. Only the desktop client needs to select the custom frontend.
+- In T3 Settings, open **Sharing & access**, choose the agent's environment, and turn on **Preview tunnel**. If the setting is missing, that T3 version does not support it. If it shows **Managed by**, its organization controls it.
+- Check **Sharing & access → Permissions** for access to read files and operate terminals. Tools reads the companion's address file there, and T3's port forwarding needs the terminal permission.
+
+With that in place, the link between a tool thread, its tool and its media project follows the thread. The agent's machine stores the link and each device keeps a copy. Only the link syncs. Media, timelines, exports and panel sizes stay on the device that has them, and another device opens the project only if its own library has it.
+
+For agent editing, approve Studio's MCP tools on both machines and register Studio in the agent's T3 project. Opening Studio beside a chat shares nothing. Use **Ask agent** on the Mac with the media to share one shot. The chip above the composer shows the shot and whether the agent can edit it. A JPEG alone lets the agent see that frame. Editing needs a live connection to the original editor, so keep the thread open while the agent works. See the [Studio guide](packaging/macos/Studio%20guide.md) for setup and recovery.
 
 ## Projects are folders
 
@@ -76,7 +90,7 @@ My library/
       exports/              # rendered files
 ```
 
-The T3 workspace and thread remember the active project on this device. Each thread also remembers its last tool. Project contents stay in the folder. Switching tools unmounts the previous view, so Studio's in-memory undo stack and live scene references end. Saved work stays on disk. To move a project, keep the entire folder together.
+The T3 workspace and thread remember the active project on this device. A tool thread's tool and project also follow the thread to other devices, as described above. Project contents stay in the folder. Switching tools unmounts the previous view, and switching projects resets it. Either way Studio's undo history and shared shots end. Saved work stays on disk. To move a project, keep the entire folder together.
 
 For agent editing, approve MCP for Studio in **Tools → Extensions**. In T3's project MCP settings, register the absolute Node executable with the absolute path to `host/mcp.mjs` as its argument. Review the approval again when the package changes. See the [Studio guide](packaging/macos/Studio%20guide.md) for the eight tools and generation controls. Sume is optional. No credentials are bundled.
 
@@ -90,9 +104,9 @@ This first version uses timed cuts. It does not select highlights automatically 
 
 ## Manage extensions
 
-Open **Tools → Extensions**. Install a local package or choose an entry from the private catalog if your Mac is enrolled. Review the requested permissions before enabling it. You can disable every tool and still open the manager.
+Open **Tools → Extensions**. Install a local package or choose an entry from the private catalog if your Mac is enrolled. Review the requested permissions before enabling it. A native extension runs only after you approve it, and agent tools need a separate MCP approval. Both approvals apply to the exact package, so an update asks again. You can disable every tool and still open the manager.
 
-The command line uses the same store. Use `npm run ext -- list` to inspect it, `npm run ext -- disable clips` to hide Clips, and `npm run ext -- enable clips` to bring it back. Finish active jobs before changing or removing a tool. Removing an installed package leaves your projects intact.
+The companion keeps installed packages, enabled tools and approvals in its extension store, `~/Library/Application Support/T3 Extensions/extensions` by default. `--store` or `T3_EXTENSIONS_STORE` points it elsewhere. The command line uses the same store. Use `npm run ext -- list` to inspect it, `npm run ext -- disable clips` to hide Clips, and `npm run ext -- enable clips` to bring it back. Finish active jobs before changing or removing a tool. Removing an installed package leaves your projects intact.
 
 If an interrupted generation blocks an update, open the library where it started and check the provider receipt. Resolve or archive it in Studio before retrying. Archiving a receipt does not cancel the provider job.
 

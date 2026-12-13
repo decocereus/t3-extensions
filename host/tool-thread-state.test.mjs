@@ -221,6 +221,92 @@ test("Host and frame keys remain stable across chat toggles", () => {
   assert.equal(state.toolFrameKey("proj-1", "studio.main"), "proj-1:studio.main");
 });
 
+test("A split aims for 46% chat and keeps both minimums when they fit", () => {
+  const share = state.readChatShare(null);
+  assert.equal(1600 - state.splitToolWidth(1600, share), 1600 * 0.46);
+  // At 1000px the default is already wide enough, and at 920px both sides are at their minimum.
+  assert.equal(Math.round(1000 - state.splitToolWidth(1000, share)), 460);
+  assert.equal(state.splitToolWidth(920, share), 480);
+  for (const saved of [0.01, share, 0.99])
+    for (const available of [920, 1100, 1440, 2560]) {
+      const tool = state.splitToolWidth(available, saved);
+      assert.ok(tool >= 480 && available - tool >= 440, `${saved} of ${available}`);
+    }
+  // Below that neither side can overflow the pane or disappear.
+  for (const available of [320, 600, 800, 919]) {
+    const tool = state.splitToolWidth(available, share);
+    assert.ok(tool > available / 2 && tool < available * 0.53, `${available}`);
+  }
+});
+
+test("A saved split is capped in a smaller pane and returns in a larger one", () => {
+  const share = state.chatShareFor(2000, 1500);
+  assert.equal(state.splitToolWidth(2000, share), 1500);
+  assert.equal(state.splitToolWidth(1000, share), 560);
+  assert.equal(state.splitToolWidth(2000, share), 1500);
+  // A drag past a limit saves the limit.
+  assert.equal(state.splitToolWidth(1200, state.chatShareFor(1200, 5000)), 760);
+  assert.equal(state.splitToolWidth(1200, state.chatShareFor(1200, 0)), 480);
+});
+
+test("Damaged split sizes fall back to the default", () => {
+  const share = state.readChatShare(null);
+  for (const saved of ["", "wide", "NaN", "Infinity", "-0.4", "0", "1", "860"])
+    assert.equal(state.readChatShare(saved), share, saved);
+  assert.equal(state.readChatShare("0.6"), 0.6);
+});
+
+test("The browser's split limits match the divider's", () => {
+  const { min, max } = Math;
+  const clamp = (low, value, high) => max(low, min(value, high));
+  for (const available of [500, 919, 920, 1000, 1440, 2560])
+    for (const share of [0.05, 0.46, 0.7, 0.95]) {
+      const basis = state
+        .splitToolBasis(share)
+        .replace(/([\d.]+)%/g, (_, percent) => String((percent / 100) * available))
+        .replaceAll("px", "");
+      const width = Function("min", "max", "clamp", `return ${basis}`)(min, max, clamp);
+      assert.ok(
+        Math.abs(width - state.splitToolWidth(available, share)) < 0.01,
+        `${share} of ${available}`,
+      );
+    }
+});
+
+test("A tool splits only while its chat is open and the pane has room", () => {
+  assert.equal(state.toolLayout({ chatOpen: false }), "primary");
+  assert.equal(state.toolLayout({ chatOpen: true }), "split");
+  assert.equal(state.toolLayout({ chatOpen: true, narrow: false }), "split");
+  assert.equal(state.toolLayout({ chatOpen: true, narrow: true }), "primary");
+});
+
+test("The close button names the shown tool, even while its extension is off", () => {
+  const extensions = [studio(), clips({ enabled: false, status: "disabled" })];
+  assert.equal(state.toolViewTitle(extensions, "studio.main"), "Studio");
+  assert.equal(state.toolViewTitle(extensions, "clips.main"), "Clips");
+  assert.equal(state.toolViewTitle(extensions, "gone.main"), undefined);
+});
+
+test("Every tool-thread state can close to the chat", () => {
+  const workspace = readFileSync(new URL("./web/Workspace.tsx", import.meta.url), "utf8");
+  const component = (name) => {
+    const body = workspace.split(`function ${name}(`)[1];
+    assert.ok(body, name);
+    return body.split("\n}\n")[0];
+  };
+  // Disconnected, loading or failed, then loaded or recovering.
+  assert.match(component("Workspace"), /<ClosableTool\b[^>]*\bclose=\{props\.close\}/);
+  assert.match(component("ToolLibraryHost"), /<ClosableTool\b[^>]*\bclose=\{close\}/);
+  assert.match(component("ToolWorkspace"), /<CloseTool\b[^>]*\bclose=\{close\}/);
+  // The divider closes the tool. Only the Chat button hides the chat.
+  assert.match(component("Workspace"), /<SplitResize\b[^>]*\bcollapse=\{props\.close\}/);
+  assert.equal(workspace.match(/toolThread\.toggleChat/g).length, 1);
+  assert.equal(
+    workspace.match(/\bvisible=\{props\.visible \?\? true\}/g).length,
+    workspace.match(/<ExtensionFrame\b/g).length,
+  );
+});
+
 test("Workspace tool-thread implementation preserves lint and CSS guardrails", () => {
   const workspace = readFileSync(new URL("./web/Workspace.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("./web/host.module.css", import.meta.url), "utf8");
@@ -231,4 +317,67 @@ test("Workspace tool-thread implementation preserves lint and CSS guardrails", (
   assert.match(workspace, /<ToolGlyph viewId=\{[^}]+\} size=\{16\} \/>/);
   assert.match(css, /\.dialogTitle:has\(~ \.dialogClose\)/);
   assert.match(css, /\.studio\[data-layout="primary"\]/);
+});
+
+test("A divider drag keeps the pointer from its pane's iframes until the drag ends", () => {
+  const resize = readFileSync(new URL("./web/Resize.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("./web/host.module.css", import.meta.url), "utf8");
+
+  assert.match(css, /\.studio\[data-resizing\] iframe \{\s*pointer-events: none;\s*\}/);
+  const down = resize.split("onPointerDown={")[1];
+  assert.ok(down);
+  // The shield goes up in the press itself, before any move can reach an iframe.
+  const shield = down.indexOf("shield(box)");
+  assert.ok(shield !== -1 && shield < down.indexOf("const move"));
+  for (const end of ['"pointerup"', '"pointercancel"', '"blur"', '"lostpointercapture"'])
+    assert.match(down, new RegExp(`addEventListener\\(${end}`), end);
+  assert.match(down, /event\.buttons & 1/);
+  assert.match(resize, /useEffect\(\s*\(\) => \(\) => \{\s*stopDrag\.current\?\.\(\);/);
+});
+
+test("Only enabled, approved native Studio identifies itself on a brief", () => {
+  const frame = new File(["frame"], "frame.png");
+  const sent = (extension) => {
+    const calls = [];
+    state.forwardBrief((...args) => calls.push(args), extension)("Edit studio.main", frame);
+    return calls;
+  };
+  assert.deepEqual(sent(studio()), [["Edit studio.main", frame, "studio"]]);
+  for (const other of [
+    clips(),
+    studio({ id: "other", aliases: ["studio"] }),
+    studio({ enabled: false }),
+    studio({ trust: "sandboxed" }),
+    studio({ nativeApproved: false }),
+  ])
+    assert.deepEqual(sent(other), [["Edit studio.main", frame]]);
+
+  // Both frames must go through the check rather than pass the raw callback.
+  const workspace = readFileSync(new URL("./web/Workspace.tsx", import.meta.url), "utf8");
+  assert.equal(
+    workspace.match(/\bbrief=\{forwardBrief\(/g).length,
+    workspace.match(/<ExtensionFrame\b/g).length,
+  );
+});
+
+test("A thread attaches to the tool it shows, once every part of the binding is known", () => {
+  const binding = state.attachableBinding("lib-1", "proj-1", "clips.main");
+  assert.deepEqual(binding, { libraryId: "lib-1", projectId: "proj-1", viewId: "clips.main" });
+  const resolved = state.resolveToolThreadState({
+    libraryId: "lib-1",
+    projects: [project("proj-0"), project("proj-1")],
+    extensions: [studio(), clips()],
+    binding,
+    handoff: null,
+  });
+  assert.equal(resolved.status, "ready");
+  assert.equal(resolved.project.id, "proj-1");
+  assert.equal(resolved.active.view.id, "clips.main");
+
+  for (const parts of [
+    ["", "proj-1", "clips.main"],
+    ["lib-1", "", "clips.main"],
+    ["lib-1", "proj-1", ""],
+  ])
+    assert.equal(state.attachableBinding(...parts), null);
 });

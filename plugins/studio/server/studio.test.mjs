@@ -4,6 +4,7 @@ import * as NodeEvents from "node:events";
 import * as NodePath from "node:path";
 import * as NodeOS from "node:os";
 import * as NodeFSP from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { generator, request } from "./generate.mjs";
 import { open as openStudio, shouldResume, pendingJobs } from "./index.mjs";
 import { start as startHost } from "../../../host/server.mjs";
@@ -722,12 +723,12 @@ NodeTest.test(
 );
 
 NodeTest.test("Studio v2 manifest and extracted MCP tools.json match contract", () => {
-  const dir = new URL("../", import.meta.url).pathname;
+  const dir = fileURLToPath(new URL("../", import.meta.url));
   const manifest = readManifest(dir);
   NodeAssert.equal(manifest.api, 2);
   NodeAssert.equal(manifest.id, "studio");
   NodeAssert.deepEqual(manifest.aliases, ["decocereus.studio"]);
-  NodeAssert.equal(manifest.version, "1.0.0");
+  NodeAssert.equal(manifest.version, "1.1.0");
   NodeAssert.equal(manifest.trust, "native");
   NodeAssert.equal(manifest.web.entry, "web/dist/index.html");
   NodeAssert.equal(manifest.main, "server/index.mjs");
@@ -1151,21 +1152,60 @@ NodeTest.test("Studio compatibility mcp.mjs launcher delegates to host/mcp.mjs",
   const { spawn } = await import("node:child_process");
   const { createInterface } = await import("node:readline");
   const dir = await temp(t);
-  const launcher = new URL("./mcp.mjs", import.meta.url).pathname;
+  const launcher = fileURLToPath(new URL("./mcp.mjs", import.meta.url));
   const child = spawn(
     process.execPath,
     [launcher, "--connection", NodePath.join(dir, "missing-connect.json")],
     { stdio: ["pipe", "pipe", "pipe"] },
   );
-  t.after(() => {
-    child.kill("SIGTERM");
+  let stderr = "";
+  child.stderr.setEncoding("utf8").on("data", (chunk) => (stderr += chunk));
+  const exited = new Promise((resolve) => {
+    child.once("error", (error) => resolve({ error }));
+    child.once("exit", (code, signal) => resolve({ code, signal }));
   });
-  const lines = createInterface({ input: child.stdout });
-  const nextLine = () =>
-    new Promise((resolve, reject) => {
-      lines.once("line", (line) => resolve(JSON.parse(line)));
-      child.once("error", reject);
+  const closed = new Promise((resolve) => child.once("close", resolve));
+  const within = (promise, ms, what) => {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`Timed out after ${ms}ms waiting for ${what}. stderr: ${stderr}`)),
+        ms,
+      );
     });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  };
+  const lines = createInterface({ input: child.stdout });
+  const reader = lines[Symbol.asyncIterator]();
+  t.after(async () => {
+    lines.close();
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGTERM");
+      await within(exited, 2000, "SIGTERM exit").catch(() => {
+        child.kill("SIGKILL");
+        return within(exited, 2000, "SIGKILL exit").catch(() => {});
+      });
+    }
+    child.stdin.destroy();
+    child.stdout.destroy();
+    child.stderr.destroy();
+  });
+  const nextLine = async (what) => {
+    const ended = exited.then(async (result) => {
+      // Let output written just before exit reach the reader first.
+      await within(closed, 1000, "stdout to close").catch(() => {});
+      throw new Error(`Launcher ended before ${what}: ${JSON.stringify(result)}. stderr: ${stderr}`);
+    });
+    ended.catch(() => {});
+    const { value, done } = await within(Promise.race([reader.next(), ended]), 5000, what);
+    if (done) {
+      const result = await within(exited, 1000, "launcher exit").catch(() => "still running");
+      throw new Error(
+        `Launcher closed stdout before ${what}: ${JSON.stringify(result)}. stderr: ${stderr}`,
+      );
+    }
+    return JSON.parse(value);
+  };
   child.stdin.write(
     JSON.stringify({
       jsonrpc: "2.0",
@@ -1174,14 +1214,13 @@ NodeTest.test("Studio compatibility mcp.mjs launcher delegates to host/mcp.mjs",
       params: { protocolVersion: "2025-11-25" },
     }) + "\n",
   );
-  const init = await nextLine();
+  const init = await nextLine("the initialize reply");
   NodeAssert.equal(init.id, 1);
   NodeAssert.equal(init.result.protocolVersion, "2025-11-25");
   NodeAssert.equal(init.result.serverInfo.name, "studio");
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }) + "\n");
-  const ping = await nextLine();
+  const ping = await nextLine("the ping reply");
   NodeAssert.deepEqual(ping.result, {});
   child.stdin.end();
-  const [code] = await NodeEvents.once(child, "exit");
-  NodeAssert.equal(code, 0);
+  NodeAssert.deepEqual(await within(exited, 5000, "launcher exit"), { code: 0, signal: null });
 });

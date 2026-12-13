@@ -33,6 +33,10 @@
   position: absolute;
   inset: 0 -4px;
 }
+/* While the divider is hovered or dragged, the pane's iframes leave the pointer to it. */
+.studio[data-resizing] iframe {
+  pointer-events: none;
+}
 .resize:is(:hover, :focus-visible, :active) {
   background: var(--primary);
   box-shadow: 0 0 0 1px var(--primary);
@@ -618,11 +622,17 @@ button.extIdentity {
   flex: 1 1 0%;
   border-left: 0;
 }
+.studio[data-layout="split"] {
+  flex-basis: var(--studio-width);
+}
 @media (max-width: 950px) {
-  .studio[data-layout="primary"] {
+  .studio[data-layout] {
     position: relative;
     inset: auto;
     z-index: auto;
+  }
+  .studio[data-layout="split"] .resize {
+    display: block;
   }
 }
 .toolToolbar {
@@ -683,7 +693,7 @@ button.extIdentity {
   color: var(--ink);
 }
 .handoffReturn {
-  flex-shrink: 0;
+  min-width: 32px;
   max-width: 180px;
   border: 1px solid var(--edge);
   background: var(--muted);
@@ -696,6 +706,9 @@ button.extIdentity {
 }
 .chatToggle {
   flex-shrink: 0;
+}
+.closeOnly {
+  justify-content: flex-end;
 }
 .st-empty .st-row {
   flex-wrap: wrap;

@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -6,12 +13,14 @@ import {
   ChevronDown,
   FolderOpen,
   MessageSquare,
+  Pin,
   RefreshCw,
   Terminal,
   X,
 } from "lucide-react";
 import { useGT } from "gt-react";
 import { Button } from "~/components/ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { fetchCapabilities, fetchExtensions, fetchLibrary, isApiError, message } from "./api";
 import { CommandPicker } from "./CommandPicker";
@@ -19,16 +28,21 @@ import { ExtensionFrame } from "./ExtensionFrame";
 import { ExtensionManager } from "./ExtensionManager";
 import { ProjectPicker } from "./ProjectPicker";
 import { hostProtocol } from "./registry.generated";
-import { Resize, usePanelWidth } from "./Resize";
+import { Resize, SplitResize, useChatShare, usePanelWidth } from "./Resize";
 import { advance, collectCommands, collectViews, resolveView, sessionStamp } from "./state";
 import { ToolGlyph } from "./ToolArt";
 import type { ToolBinding } from "./toolThreads";
 import {
+  attachableBinding,
+  forwardBrief,
   rebindProject,
   resolveHandoffTarget,
   resolveToolThreadState,
+  splitToolBasis,
   toolFrameKey,
   toolHostKey,
+  toolLayout,
+  toolViewTitle,
   upsertProject,
   type ToolHandoff,
 } from "./toolThreadState";
@@ -42,6 +56,8 @@ type ToolThreadProps = {
   binding: ToolBinding;
   title: string;
   chatOpen: boolean;
+  /** The pane has no room for a split, so the chat and the tool take turns. */
+  narrow?: boolean | undefined;
   toggleChat: () => void;
   openHome: () => void;
   openExtensions: () => void;
@@ -53,16 +69,21 @@ interface Props {
   workspace?: string | undefined;
   close: () => void;
   thread: string;
-  brief: (text: string, frame: File) => void;
+  brief: (text: string, frame: File, extensionId?: string) => void;
+  /** Attaches the active tool in the normal panel to this thread, making it a tool thread. */
+  attach?: ((binding: ToolBinding) => void) | undefined;
   toolThread?: ToolThreadProps | undefined;
+  /** False while T3 keeps a hidden tool mounted. */
+  visible?: boolean | undefined;
 }
 
 export default function Workspace(props: Props) {
   const gt = useGT();
   const { toolThread } = props;
-  const primary = Boolean(toolThread && !toolThread.chatOpen);
+  const layout = toolThread && toolLayout(toolThread);
   const [url, setUrl] = useState("");
   const [width, changeWidth] = usePanelWidth("studio:width", 860);
+  const [chatShare, changeChatShare] = useChatShare();
   const [offline, setOffline] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -102,16 +123,31 @@ export default function Workspace(props: Props) {
   return (
     <section
       className={styles["studio"]}
-      data-layout={primary ? "primary" : undefined}
+      data-layout={layout}
       aria-label={gt`Project tools`}
-      style={{ "--studio-width": width + "px" } as CSSProperties}
+      style={
+        {
+          "--studio-width": layout === "split" ? splitToolBasis(chatShare) : width + "px",
+        } as CSSProperties
+      }
     >
-      {!primary && (
+      {layout === "split" && (
+        <SplitResize
+          label={gt`Resize chat and tool`}
+          description={gt`Press the Left or Right Arrow key to resize. Press Enter to close the tool.`}
+          hint={gt`Drag to resize. Double-click to close the tool.`}
+          share={chatShare}
+          change={changeChatShare}
+          collapse={props.close}
+        />
+      )}
+      {!layout && (
         <Resize
           label={gt`Resize tools`}
+          description={gt`Press the Left or Right Arrow key to resize. Press Enter to close tools.`}
           width={width}
           change={changeWidth}
-          collapse={toolThread ? toolThread.toggleChat : props.close}
+          collapse={props.close}
         />
       )}
       {props.controls && <div className={styles.native}>{props.controls}</div>}
@@ -132,35 +168,99 @@ export default function Workspace(props: Props) {
             {...props}
           />
         )
+      ) : toolThread ? (
+        <ClosableTool split={layout === "split"} close={props.close}>
+          <div className={styles["st-empty"]}>
+            <Blocks />
+            {offline ? gt`Start the local companion to use tools.` : gt`Connecting to tools…`}
+            <Button size="sm" onClick={toolThread.openHome}>
+              <ArrowLeft />
+              {gt`Back to Tools`}
+            </Button>
+          </div>
+        </ClosableTool>
       ) : (
         <div className={styles["st-empty"]}>
           <Blocks />
           {offline ? gt`Start the local companion to use tools.` : gt`Connecting to tools…`}
-          {toolThread ? (
-            <div className={styles["st-row"]}>
-              <Button size="sm" onClick={toolThread.openHome}>
-                <ArrowLeft />
-                {gt`Back to Tools`}
-              </Button>
-              <Button size="sm" variant="outline" onClick={props.close}>
-                <MessageSquare />
-                {gt`Open chat`}
-              </Button>
-            </div>
-          ) : (
-            <Button size="sm" variant="outline" onClick={props.close}>
-              {gt`Back to thread`}
-            </Button>
-          )}
+          <Button size="sm" variant="outline" onClick={props.close}>
+            {gt`Back to thread`}
+          </Button>
         </div>
       )}
     </section>
   );
 }
 
+/** Leaves only the chat. The thread stays, and its Tools button brings the tool back. */
+function CloseTool({
+  name,
+  split,
+  close,
+}: {
+  name?: string | undefined;
+  split: boolean;
+  close: () => void;
+}) {
+  const gt = useGT();
+  const label = name ? gt`Close ${{ name }}` : gt`Close tool`;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<Button size="icon-sm" variant="ghost" aria-label={label} onClick={close} />}
+      >
+        <X />
+      </TooltipTrigger>
+      <TooltipPopup side="bottom">{split ? gt`${{ label }} and expand chat` : label}</TooltipPopup>
+    </Tooltip>
+  );
+}
+
+function CommandsButton({ disabled = false, open }: { disabled?: boolean; open: () => void }) {
+  const gt = useGT();
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={gt`Commands`}
+            disabled={disabled}
+            onClick={open}
+          />
+        }
+      >
+        <Terminal />
+      </TooltipTrigger>
+      <TooltipPopup side="bottom">{gt`Commands (${{ shortcut: "⇧⌘P" }})`}</TooltipPopup>
+    </Tooltip>
+  );
+}
+
+/** Gives a tool thread its close button before the tool's own toolbar can load. */
+function ClosableTool({
+  children,
+  ...button
+}: {
+  children: ReactNode;
+  split: boolean;
+  close: () => void;
+}) {
+  return (
+    <div className={styles.layout}>
+      <div className={cn(styles.toolbar, styles.toolToolbar, styles.closeOnly)}>
+        <CloseTool {...button} />
+      </div>
+      <div className={styles.surface}>{children}</div>
+    </div>
+  );
+}
+
 type HostProps = Props & { base: string; retry: () => void };
 type ToolHostProps = HostProps & { toolThread: ToolThreadProps };
 type Library = {
+  libraryId: string;
   prefix: string;
   project: Project;
   remembered: boolean;
@@ -183,7 +283,7 @@ function ConnectionStatus({
   base: string;
   failure?: ConnectionFailure | undefined;
   retry: () => void;
-  close: () => void;
+  close?: (() => void) | undefined;
   openHome?: (() => void) | undefined;
 }) {
   const gt = useGT();
@@ -218,9 +318,11 @@ function ConnectionStatus({
             {gt`Back to Tools`}
           </Button>
         )}
-        <Button size="sm" variant="outline" onClick={close}>
-          {gt`Close tools`}
-        </Button>
+        {close && (
+          <Button size="sm" variant="outline" onClick={close}>
+            {gt`Close tools`}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -253,7 +355,7 @@ function LibraryHost(props: HostProps) {
       if (!project) throw new Error("The companion has no projects.");
       const remembered = Boolean(found) || (!saved && projects.length === 1);
       if (remembered) localStorage.setItem(prefix + thread, project.id);
-      return { prefix, project, remembered, snapshot: { revision, extensions } };
+      return { libraryId, prefix, project, remembered, snapshot: { revision, extensions } };
     }
     connect().then(
       (next) => {
@@ -309,13 +411,14 @@ function ToolLibraryHost(props: ToolHostProps) {
 
   if (library) return <ToolWorkspace {...props} library={library} />;
   return (
-    <ConnectionStatus
-      base={base}
-      failure={failure}
-      retry={retry}
-      close={close}
-      openHome={toolThread.openHome}
-    />
+    <ClosableTool split={toolLayout(toolThread) === "split"} close={close}>
+      <ConnectionStatus
+        base={base}
+        failure={failure}
+        retry={retry}
+        openHome={toolThread.openHome}
+      />
+    </ClosableTool>
   );
 }
 
@@ -364,13 +467,10 @@ function ToolWorkspace({ library, ...props }: ToolHostProps & { library: ToolLib
     resolution.status === "extension-missing"
       ? resolution.project
       : undefined;
-  const displayTitle =
-    toolThread.title.trim() ||
-    (resolution.status === "ready"
-      ? resolution.active.view.title
-      : resolution.status === "extension-disabled"
-        ? resolution.view.title
-        : resolution.viewId);
+  const split = toolLayout(toolThread) === "split";
+  const viewTitle = toolViewTitle(extensions, resolution.viewId);
+  // The chat's own header already names the thread in a split.
+  const displayTitle = (!split && toolThread.title.trim()) || viewTitle || resolution.viewId;
   const activeStatus = resolution.status === "ready" ? resolution.active.extension.status : undefined;
 
   function openView(target: string, list: ExtensionSummary[] = extensions) {
@@ -447,26 +547,26 @@ function ToolWorkspace({ library, ...props }: ToolHostProps & { library: ToolLib
             <span>{gt`Back to ${{ tool: resolution.returnTarget.title }}`}</span>
           </button>
         )}
-        <button
-          type="button"
-          className={styles.chatToggle}
-          aria-label={gt`Chat`}
-          aria-pressed={toolThread.chatOpen}
-          onClick={toolThread.toggleChat}
-        >
-          <MessageSquare />
-          <span className={styles.chatBtnLabel}>{gt`Chat`}</span>
-        </button>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={gt`Commands`}
-          title={gt`Commands (${{ shortcut: "⇧⌘P" }})`}
-          disabled={!project}
-          onClick={() => setCommandsOpen(true)}
-        >
-          <Terminal />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            // The toolbar styles only buttons without a slot, and this one is not a T3 Button.
+            data-slot={undefined}
+            render={
+              <button
+                type="button"
+                className={styles.chatToggle}
+                aria-label={gt`Chat`}
+                aria-pressed={split}
+                onClick={toolThread.toggleChat}
+              />
+            }
+          >
+            <MessageSquare />
+            <span className={styles.chatBtnLabel}>{gt`Chat`}</span>
+          </TooltipTrigger>
+          <TooltipPopup side="bottom">{split ? gt`Hide chat` : gt`Show chat`}</TooltipPopup>
+        </Tooltip>
+        <CommandsButton disabled={!project} open={() => setCommandsOpen(true)} />
         <button
           type="button"
           className={styles.extensionsBtn}
@@ -477,6 +577,7 @@ function ToolWorkspace({ library, ...props }: ToolHostProps & { library: ToolLib
           <span className={styles.extBtnLabel}>{gt`Extensions`}</span>
         </button>
         <Upstream base={base} />
+        <CloseTool name={viewTitle} split={split} close={close} />
       </div>
 
       <div className={styles.surface}>
@@ -491,7 +592,8 @@ function ToolWorkspace({ library, ...props }: ToolHostProps & { library: ToolLib
             available={extensions.filter((item) => item.enabled).map((item) => item.id)}
             stamp={sessionStamp(revision, resolution.active.extension)}
             refresh={refreshQuietly}
-            brief={props.brief}
+            visible={props.visible ?? true}
+            brief={forwardBrief(props.brief, resolution.active.extension)}
             openView={openView}
             commandView={(id) => commands.find(({ command }) => command.id === id)?.command.view}
             close={close}
@@ -613,8 +715,8 @@ function ToolWorkspace({ library, ...props }: ToolHostProps & { library: ToolLib
 
 function Tools({ library, ...props }: HostProps & { library: Library }) {
   const gt = useGT();
-  const { base, thread, close } = props;
-  const { prefix } = library;
+  const { base, thread, close, attach } = props;
+  const { libraryId, prefix } = library;
   const [project, setProject] = useState(library.project);
   const [{ revision, extensions }, setSnapshot] = useState(library.snapshot);
   const [selected, setSelected] = useState(
@@ -623,6 +725,8 @@ function Tools({ library, ...props }: HostProps & { library: Library }) {
   const [managing, setManaging] = useState(false);
   const [choosing, setChoosing] = useState(!library.remembered);
   const [commandsOpen, setCommandsOpen] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  const attached = useRef(false);
 
   async function refresh() {
     const next = await fetchExtensions(base);
@@ -642,6 +746,21 @@ function Tools({ library, ...props }: HostProps & { library: Library }) {
   // The saved choice survives while its extension is off, and returns when it comes back.
   const active = resolveView(views, selected) ?? views[0];
   const showingManager = managing || !active;
+  const binding =
+    attach && !showingManager ? attachableBinding(libraryId, project.id, active.view.id) : null;
+
+  function attachThread() {
+    if (!attach || !binding || attached.current) return;
+    attached.current = true;
+    setAttaching(true);
+    try {
+      attach(binding);
+    } catch (error) {
+      attached.current = false;
+      setAttaching(false);
+      throw error;
+    }
+  }
 
   function openView(target: string, list: ExtensionSummary[] = extensions) {
     const found = resolveView(collectViews(list), target);
@@ -689,15 +808,25 @@ function Tools({ library, ...props }: HostProps & { library: Library }) {
             </button>
           ))}
         </nav>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={gt`Commands`}
-          title={gt`Commands (${{ shortcut: "⇧⌘P" }})`}
-          onClick={() => setCommandsOpen(true)}
-        >
-          <Terminal />
-        </Button>
+        {binding && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={gt`Make this a tool thread`}
+                  disabled={attaching}
+                  onClick={attachThread}
+                />
+              }
+            >
+              <Pin />
+            </TooltipTrigger>
+            <TooltipPopup side="bottom">{gt`Make this a tool thread`}</TooltipPopup>
+          </Tooltip>
+        )}
+        <CommandsButton open={() => setCommandsOpen(true)} />
         <button
           type="button"
           className={styles.extensionsBtn}
@@ -733,7 +862,8 @@ function Tools({ library, ...props }: HostProps & { library: Library }) {
             available={extensions.filter((item) => item.enabled).map((item) => item.id)}
             stamp={sessionStamp(revision, active.extension)}
             refresh={refreshQuietly}
-            brief={props.brief}
+            visible={props.visible ?? true}
+            brief={forwardBrief(props.brief, active.extension)}
             openView={openView}
             commandView={(id) => commands.find(({ command }) => command.id === id)?.command.view}
             close={close}

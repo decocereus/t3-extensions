@@ -44,6 +44,9 @@ export function AudioPreview({
       muted={mute}
       preload="auto"
       src={resourceUrl(url, "media/" + track.asset + "/preview.mp4")}
+      onPlay={(e) => {
+        if (!playing) e.currentTarget.pause();
+      }}
     />
   );
 }

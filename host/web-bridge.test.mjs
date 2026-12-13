@@ -19,7 +19,7 @@ const studio = (changes = {}) => ({
   id: "studio",
   aliases: ["decocereus.studio"],
   name: "Studio",
-  version: "1.0.0",
+  version: "1.1.0",
   digest: "b".repeat(64),
   provenance: "builtin",
   source: "builtin",
@@ -317,16 +317,60 @@ test("The handshake accepts one matching message from the mounted frame", async 
     resourceBase: SCOPED + "resource/",
     storage: { mediaWidth: "240" },
     theme: { mode: "dark", variables: { "--background": "#000" } },
+    visible: true,
   });
   assert.equal(offer({}), false);
 
   controller.sendTheme({ mode: "light", variables: {} });
+  controller.sendVisibility(true);
+  controller.sendVisibility(false);
+  controller.sendVisibility(false);
+  controller.sendVisibility(true);
   controller.sendEvent("leak", { url: BASE_URL });
   controller.sendEvent("extensions.changed", { available: ["studio"] });
   assert.equal((await next(() => true)).type, "theme");
+  assert.deepEqual(await next(() => true), { type: "visibility", visible: false });
+  assert.deepEqual(await next(() => true), { type: "visibility", visible: true });
   assert.equal((await next(() => true)).name, "extensions.changed");
   controller.dispose("unmount");
   assert.deepEqual(await next(() => true), { type: "dispose", reason: "unmount" });
+});
+
+test("Visibility handles initial hidden state, late handshakes, and stale ports", async (t) => {
+  // Initial hidden state from getVisible.
+  let hiddenVisible = false;
+  const hidden = mount(t, { getVisible: () => hiddenVisible });
+  const hiddenView = await hidden.open();
+  assert.equal(hiddenView.init.visible, false);
+  hidden.controller.sendVisibility(false);
+  hidden.controller.sendVisibility(true);
+  assert.deepEqual(await hiddenView.next(() => true), { type: "visibility", visible: true });
+
+  // Visibility changes arriving before a late handshake are folded into init without losing updates.
+  const late = mount(t, { getVisible: () => true });
+  late.controller.sendVisibility(false);
+  late.controller.sendVisibility(true);
+  late.controller.sendVisibility(false);
+  // A stale handshake with the wrong nonce is refused and does not consume pending visibility.
+  const stray = new MessageChannel();
+  assert.equal(
+    late.controller.handleWindowMessage(
+      ready(stray.port2, { data: { type: "ready", protocol: 2, nonce: "stale" } }),
+    ),
+    false,
+  );
+  stray.port1.close();
+
+  const lateView = await late.open();
+  assert.equal(lateView.init.visible, false);
+  // Duplicate false is suppressed; transitioning to true posts once.
+  late.controller.sendVisibility(false);
+  late.controller.sendVisibility(true);
+  assert.deepEqual(await lateView.next(() => true), { type: "visibility", visible: true });
+  late.controller.dispose("unmount");
+  assert.deepEqual(await lateView.next(() => true), { type: "dispose", reason: "unmount" });
+  // Post-dispose visibility updates are ignored.
+  late.controller.sendVisibility(false);
 });
 
 test("A view that starts too late is refused", async (t) => {

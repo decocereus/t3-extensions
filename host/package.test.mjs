@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import {
   authenticateExtension,
@@ -79,7 +80,7 @@ test("The manifest validator and the published schema agree on field names and p
   assert.equal(parsed.contributes.views[0].order, 100);
   assert.deepEqual(parseManifest({ ...native(), $schema: "x" }), parsed);
   for (const name of ["clips", "studio"]) {
-    const dir = new URL("../plugins/" + name, import.meta.url).pathname;
+    const dir = fileURLToPath(new URL("../plugins/" + name, import.meta.url));
     assert.equal(readManifest(dir).id, name);
   }
   const { aliases, ...rest } = native();
