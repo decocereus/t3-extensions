@@ -2,12 +2,12 @@
 set -eu
 cd "${0:A:h}"
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-version=0.1.16-nightly.20261212.6106
+version="$(./runtime/node -p 'require("./integration/upstream.json").tag.slice(1)')"
 plist="/Applications/T3 Code (Nightly).app/Contents/Info.plist"
 if [[ -r "$plist" ]]; then
   installed="$(/usr/bin/plutil -extract CFBundleShortVersionString raw "$plist")"
   if [[ "$installed" != "$version" ]]; then
-    echo "Studio was built for Nightly $version. Installed: $installed. Starting the local media service only. Your frontend selection will not change."
+    echo "Studio was built for Nightly $version. Installed: $installed. Choose Tools > Update or open Update Tools.command to build the matching release."
   fi
 fi
 if [[ "$(uname -m)" != arm64 ]]; then

@@ -50,4 +50,4 @@ Add the three files, run `npm run plugins -- enable notes`, then `npm run check`
 
 ## Updating T3
 
-Keep product code in this repository. The generated checkout in `.build/upstream` is disposable. To change versions, update the tag and SHA together, use a fresh build directory, adapt the integration patch, and verify the desktop UI and companion against that release. Keep existing installations and project files separate. A hosted catalog and binary updater are outside this API.
+Use [the desktop update flow](../README.md#follow-desktop-updates). The updater keeps the host and enabled plugin sources in place and regenerates their imports for each release. It only fetches exact release tags from the official T3 repository. If the patch stops applying, adapt `integration/t3.patch` against that release and repeat the checks. Keep changes out of the disposable checkout under `.build/`. Test the desktop UI and companion against a fresh project before distributing a new build.

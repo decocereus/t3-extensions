@@ -1,3 +1,4 @@
+import { Upstream } from "./Upstream";
 import { useState, useEffect, Suspense, type CSSProperties, type ReactNode } from "react";
 import { Blocks, FolderOpen, ChevronDown, X } from "lucide-react";
 import { useGT } from "gt-react";
@@ -161,6 +162,7 @@ function LibraryHost({ base, ...props }: Props & { base: string }) {
             </button>
           ))}
         </nav>
+        <Upstream base={base} />
         <Button size="icon-sm" variant="ghost" aria-label={gt`Close tools`} onClick={props.close}>
           <X />
         </Button>

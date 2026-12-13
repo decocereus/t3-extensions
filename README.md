@@ -11,7 +11,7 @@ Clips can send an MP4 to Studio’s media bin in the same project. The transfer 
 
 ## Start from source
 
-Use Node 26, Git, Vite+ (`vp`), FFmpeg 9 with libx264, and FFprobe. The supported T3 desktop release is **0.1.16-nightly.20261212.6106**. The upstream tag and exact commit are in [upstream.json](integration/upstream.json).
+Use Node 26, Git, Vite+ (`vp`), FFmpeg 9 with libx264, and FFprobe. The default T3 release tag and exact commit are in [upstream.json](integration/upstream.json).
 
 ```sh
 git clone https://github.com/decocereus/t3-extensions.git
@@ -20,11 +20,31 @@ npm run check
 npm start -- "$HOME/T3 Projects"
 ```
 
-The first check downloads the pinned T3 source and dependencies. It runs the offline tests, builds the frontend, typechecks the integrated web app and lints the changed T3 files. For later builds use `npm run build`. To run just the offline tests use `npm test`.
+The first check downloads the pinned T3 source and dependencies. It runs the offline tests, typechecks the integrated web app, lints the changed T3 files and builds the frontend. For later builds use `npm run build`. To run just the offline tests use `npm test`.
 
 In T3 Code choose **View → Use Custom Frontend**, select the generated `Frontend` directory, and review the trust prompt. The companion runs on loopback until you press Control-C. For background operation on macOS, stop the foreground process, then use `node host/background.mjs start "$HOME/T3 Projects"`. Use `node host/background.mjs stop` to stop it and disable login startup. **View → Restore Bundled Frontend** returns T3 to its original UI.
 
 Only run one companion per build and one writer per library. Avoid sharing the same writable project with a separate installation. Use a copy of an existing Studio library to try a development build. Never publish the running Frontend folder, which contains a private connection file.
+
+## Follow desktop updates
+
+Keep using T3’s normal desktop updater. [T3 loads custom frontends from a separate folder](https://t3.codes/docs/custom-frontends). When the running version differs, open **Tools → Update** and choose **Prepare update**. This downloads the matching public release, reapplies the integration patch and your enabled plugins, then runs the full checks in a fresh checkout. Allow several GB of temporary disk space. Save your drafts and finish active media jobs before **Apply and reload**. The desktop may reload every window and clear panel undo stacks.
+
+On macOS the updater checks the running version against the app in `/Applications`. A portable install includes Node and media tools. Install Git and Vite+ first. If a desktop change prevents Tools from opening, use **View → Restore Bundled Frontend**, then **Update Tools.command**. Select the same Frontend folder after a successful build.
+
+From a source checkout you can also run these commands.
+
+```sh
+npm run upstream -- status
+npm run upstream -- prepare
+npm run upstream -- apply
+# If needed, restore the last custom build and pin
+npm run upstream -- rollback
+```
+
+`npm run upstream -- sync` prepares and applies in one step. To target another machine or choose between desktop channels, pass `--version <exact-version>` to sync, or to both prepare and apply. Only use a release you trust. Building runs upstream and enabled plugin code locally. Inspect the resulting `integration/upstream.json` diff before committing it.
+
+A missing release tag, incompatible patch, failed check or changed build stops the update. Keep customizations in the host, integration patch or plugin sources. Direct edits inside Frontend are detected and left alone. For an older build without a manifest, stop the companion, keep the whole old installation as a backup and build in a new directory. Reopen the same project folder. Backups under `.updates/` exclude the private connection. Rollback restores only the custom frontend and its pin. The desktop app, settings, projects and enabled plugin sources stay in place.
 
 ## Projects are folders
 

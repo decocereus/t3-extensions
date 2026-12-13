@@ -1,4 +1,4 @@
-Studio for T3 Code Nightly 0.1.16-nightly.20261212.6106
+Studio for T3 Code Nightly
 Private Apple Silicon build for macOS 26
 
 1. Keep this folder somewhere writable. If you downloaded the sample, put
@@ -16,3 +16,10 @@ The timeline stays on disk.
 For the eight direct agent tools, add Studio MCP.command as the stdio
 command in your T3 project settings. See Studio guide.md for details.
 Sume sign-in is optional. No credentials or personal settings are included.
+
+Keep updating T3 Code as usual. When the versions differ, open Tools >
+Update > Prepare update. This uses Git and Vite+ (vp) to build locally.
+Save your work before Apply and reload. If the custom UI won't open, use
+View > Restore Bundled Frontend and open Update Tools.command in Finder.
+Roll Back Tools.command restores the last saved custom build. It leaves
+the installed T3 app and your project files alone.

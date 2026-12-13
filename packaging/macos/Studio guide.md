@@ -1,6 +1,6 @@
 # Studio for T3 Code Nightly
 
-This prototype targets `0.1.16-nightly.20261212.6106`. It adds a video editor with one picture track and independent soundtracks beside the desktop thread. It does not modify the installed app or Dex Editor.
+Studio adds a video editor with one picture track and independent soundtracks beside the desktop thread. It does not modify the installed app or Dex Editor.
 
 ## Start
 
@@ -11,7 +11,9 @@ This prototype targets `0.1.16-nightly.20261212.6106`. It adds a video editor wi
 5. **Ask agent** pauses the preview and adds the selected shot, playhead time and a JPEG to the current draft. Check the attachment before sending. Append your request and send it from a local thread that can access the project folder. For example, ask it to shorten each clip to two seconds, reverse their order and mute the first. Studio reads changes from disk. Use Undo while the panel is open to revert a valid edit.
 6. **Export** writes a new MP4 in the project's exports folder. Watch progress or cancel the render in the panel. You can keep editing while Studio exports a snapshot of the cut. Only one export runs at a time. Keep the service running until it finishes.
 
-Close the editor with its X. Open **Stop Studio.command** to stop the service and turn off login startup. Do this before moving the library folder. Start Studio.command turns it back on. The T3 frontend still works with the service stopped. Choose **View → Restore Bundled Frontend** to switch back. If Nightly updates, check the version before loading this build again.
+Close the editor with its X. Open **Stop Studio.command** to stop the service and turn off login startup. Do this before moving the library folder. Start Studio.command turns it back on. The T3 frontend still works with the service stopped. Choose **View → Restore Bundled Frontend** to switch back. After a T3 update, **Tools → Update** shows the installed version and the custom build version. Choose **Prepare update** to fetch that release and test it with the enabled plugins. This requires Git, Vite+ (`vp`), network access and several GB of free space. Save drafts and finish media jobs before **Apply and reload**. The new UI can reset unsaved state in every T3 window.
+
+If Tools can't open, switch to the bundled frontend and use **Update Tools.command**. Choose the same Frontend folder again after it finishes. **Roll Back Tools.command** restores the previous custom build when available. It leaves T3 at its installed version, so the bundled UI may be safer after a breaking change.
 
 ## Keyboard controls
 
@@ -66,4 +68,4 @@ This is a private test build for your own Macs. The FFmpeg executables and their
 
 The Node runtime is 26.15.0. Media tools are FFmpeg 9.0.2. License files are under licenses and Frontend/third-party-licenses.json. Studio uses the local Sume CLI only for optional generation. No sign-ins or keys are supplied.
 
-Studio lives under plugins/studio. The shared companion and project UI live under host. The integration patch in integration/t3.patch targets pingdotgg/t3code commit 64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff. To run the offline checks from Terminal in this folder on macOS 26, run `PATH="$PWD/runtime:$PATH" ./runtime/node --test plugins/studio/server/studio.test.mjs`.
+Studio lives under plugins/studio. The shared companion and project UI live under host. The integration patch in integration/t3.patch targets the pingdotgg/t3code release and commit in integration/upstream.json. To run the offline checks from Terminal in this folder on macOS 26, run `PATH="$PWD/runtime:$PATH" ./runtime/node --test plugins/studio/server/studio.test.mjs`.

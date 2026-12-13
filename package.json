@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "upstream": "node scripts/upstream.mjs",
     "check": "node scripts/check.mjs",
     "build": "node scripts/build.mjs",
     "start": "node host/server.mjs",

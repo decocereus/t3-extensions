@@ -1,3 +1,4 @@
+import { updates } from "./updates.mjs";
 import { loadPlugins } from "./registry.mjs";
 import { libraryAt } from "./projects.mjs";
 import { activatePending } from "./frontend.mjs";
@@ -20,7 +21,7 @@ export async function readBody(req) {
   return JSON.parse(body || "{}");
 }
 
-export function start(root, connection, generationCli, enabled = plugins) {
+export function start(root, connection, generationCli, enabled = plugins, updater = null) {
   process.umask(0o077);
   const library = libraryAt(root);
   const legacy = [...enabled.values()].find((p) => p.legacyRoutes)?.id;
@@ -93,6 +94,21 @@ export function start(root, connection, generationCli, enabled = plugins) {
         return res.writeHead(405).end();
       }
       if (!pluginId && route === "health") return reply({ path: root, processing: busy() });
+      if (
+        !pluginId &&
+        route === "upstream" &&
+        updater &&
+        parts.length <= 2 &&
+        projectId === "default"
+      ) {
+        if (req.method === "GET" && !id) return reply(updater.snapshot());
+        if (req.method !== "POST" || !id) return res.writeHead(405).end();
+        const { version } = await readBody(req);
+        if (id === "apply" && busy()) throw Error("Wait for media jobs to finish.");
+        return reply(updater.begin(id, version), 202);
+      }
+      if (req.method === "POST" && updater?.applying())
+        return reply({ error: "Update in progress. Try again after reload." }, 409);
       const selected = pluginId ?? legacy;
       if (!enabled.has(selected)) return res.writeHead(404).end();
       const app = instance(projectId, selected);
@@ -154,6 +170,9 @@ if (
   const server = start(
     NodePath.resolve(process.argv[2] || NodePath.join(NodeOS.homedir(), "T3 Projects")),
     connection,
+    undefined,
+    plugins,
+    updates(),
   );
   for (const event of ["SIGINT", "SIGTERM", "SIGHUP"])
     process.on(event, () => {

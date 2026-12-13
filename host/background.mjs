@@ -105,6 +105,7 @@ async function start(project) {
   const paths = [
     NodePath.dirname(process.execPath),
     NodePath.join(home, ".local/bin"),
+    NodePath.join(home, ".vite-plus/bin"),
     "/opt/homebrew/bin",
     "/usr/local/bin",
     "/usr/bin",
