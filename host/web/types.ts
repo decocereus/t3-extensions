@@ -70,6 +70,37 @@ export type CatalogEntry = {
   name: string;
   version: string;
   trust: Trust;
+  /** False when this version needs a newer companion. Older companions leave it out. */
+  supported?: boolean;
+};
+
+/** A signed Tools release for one T3 version. `manual` ones need a new package. */
+export type ToolsRelease = {
+  kind: "release" | "frontend" | "manual";
+  revision: string;
+  /** Seconds since 1970. */
+  builtAt: number;
+};
+
+/** What the companion's last check of the release feed found. Older companions have none. */
+export type UpdateCheck = {
+  checking: boolean;
+  checkedAt: number | null;
+  error: string;
+  releases: Record<string, ToolsRelease>;
+  extensions: { id: string; name: string; version: string }[];
+};
+
+export type UpdateStatus = {
+  phase: "idle" | "building" | "applying";
+  pin: string;
+  ready: string | null;
+  build: string | null;
+  kind?: "release" | "frontend" | null;
+  error: string;
+  processing: boolean;
+  restarting?: boolean;
+  updates?: UpdateCheck;
 };
 
 export type SessionDescriptor = {

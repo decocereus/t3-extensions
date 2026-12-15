@@ -7,13 +7,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { authenticateCatalog, downloadExtension } from "../host/catalog.mjs";
 import { authenticateExtension } from "../host/package.mjs";
+import { compareVersions } from "../host/registry.mjs";
 import { download, overlayId, releasePath } from "../scripts/prebuilt.mjs";
 import { hash, readJSON, repo, seal, writeJSON } from "../scripts/upstream-lib.mjs";
 import { createFeed } from "./feed.mjs";
 import { hostPublished, publishHost, signHost } from "./host.mjs";
 import {
   catalogPath,
-  compareVersions,
   extensionPath,
   extensionPublished,
   packExtensions,

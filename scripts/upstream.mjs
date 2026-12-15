@@ -1,3 +1,17 @@
+import {
+  assess,
+  discardRelease,
+  pendingFile as pending,
+  previousFile as previous,
+  readFailure,
+  restoreRelease,
+  stageRelease,
+  switchRelease,
+  switching,
+  withLock,
+  work,
+} from "./companion.mjs";
+import { readCurrent, releaseFor } from "./current.mjs";
 import { configuredFeed, download, overlayId } from "./prebuilt.mjs";
 import {
   existsSync,
@@ -5,13 +19,12 @@ import {
   readdirSync,
   rmdirSync,
   lstatSync,
-  mkdirSync,
   mkdtempSync,
   renameSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { compile } from "./compile.mjs";
 import {
@@ -31,10 +44,6 @@ import {
 const output = join(root, "Frontend");
 const connection = join(output, "studio-connect.json");
 const pinFile = join(root, "integration/upstream.json");
-const work = join(root, ".updates");
-const pending = join(work, "pending.json");
-const previous = join(work, "previous.json");
-const lock = join(work, "lock");
 const pinOf = ({ repo, tag, commit }) => ({ repo, tag, commit });
 const samePin = (a, b) => JSON.stringify(a && pinOf(a)) === JSON.stringify(b && pinOf(b));
 // Extensions are installed at runtime, so only the host patch and host UI invalidate a build.
@@ -55,19 +64,32 @@ function current() {
   return signature(output);
 }
 export function status() {
-  const staged = existsSync(pending) ? readJSON(pending) : null;
+  const pinned = readJSON(pinFile);
+  const saved = existsSync(pending) ? readJSON(pending) : null;
+  // A build for another host or pin can no longer be applied, so it is not ready.
+  const staged = saved?.inputs === inputs() && samePin(saved.base, pinned) ? saved : null;
+  const last = existsSync(previous) ? readJSON(previous) : null;
   return {
-    pin: readJSON(pinFile).tag,
+    pin: pinned.tag,
     ready: staged?.pin.tag ?? null,
     build: staged?.build ?? null,
-    rollback: existsSync(previous) ? readJSON(previous).pin.tag : null,
+    // "release" replaces the companion too, so the companion restarts.
+    kind: staged ? (staged.kind ?? "frontend") : null,
+    hostVersion: staged?.hostVersion ?? null,
+    rollback: last?.pin.tag ?? null,
+    rollbackKind: last ? (last.kind ?? "frontend") : null,
+    failure: readFailure(),
   };
 }
-async function idle() {
-  if (!existsSync(connection)) return;
+function companionUrl() {
   const { url } = readJSON(connection);
   if (!/^http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]{64}\/$/.test(url))
     throw Error("Invalid companion connection.");
+  return url;
+}
+async function idle() {
+  if (!existsSync(connection)) return;
+  const url = companionUrl();
   const response = await fetch(url + "health", {
     signal: AbortSignal.timeout(4000),
     redirect: "error",
@@ -82,6 +104,7 @@ function candidateFor(id) {
 // Retain the previous build. Discard an older one only if it is still exactly as saved.
 function discard(saved, kind) {
   if (!saved?.name?.startsWith(kind + "-")) return;
+  if (saved.kind === "release") return discardRelease(saved);
   try {
     const path = candidateFor(saved.name);
     const directory = join(work, saved.name);
@@ -99,19 +122,36 @@ function discard(saved, kind) {
     console.warn("Kept an older build in .updates for inspection.");
   }
 }
+// The entry that replaces this companion and its frontend together, if the feed has a newer one.
+async function newerRelease(version, config) {
+  const entry = releaseFor(await readCurrent(config), version);
+  const found = assess(entry);
+  if (found?.kind === "release") return entry;
+  if (found?.kind === "manual")
+    console.warn("A newer Tools package is available. Install it by hand to get later updates.");
+  return null;
+}
 async function prepare(version, local, check, source) {
   const expected = current();
+  const feed = local || source ? null : configuredFeed();
+  const entry = feed && (await newerRelease(version, feed));
+  if (entry) {
+    console.log("Downloading the signed Tools release for", version);
+    const old = existsSync(pending) ? readJSON(pending) : null;
+    writeJSON(pending, await stageRelease(entry, feed));
+    discard(old, "stage");
+    return console.log("Ready", entry.tag);
+  }
   const before = inputs();
   const pinned = readJSON(pinFile);
   const dir = mkdtempSync(join(work, "stage-"));
   const name = dir.slice(work.length + 1);
   const candidate = candidateFor(name);
   try {
-    const config = local || source ? null : configuredFeed();
     let pin;
-    if (config) {
+    if (feed) {
       console.log("Downloading a signed build for", version);
-      pin = await download(version, candidate, config);
+      pin = await download(version, candidate, feed);
       if (!pin)
         throw Error(
           "No prebuilt release matches this T3 version and Tools host yet. Retry later or build with --source.",
@@ -121,7 +161,7 @@ async function prepare(version, local, check, source) {
     }
     if (pin.tag === pinned.tag && pin.commit !== pinned.commit)
       throw Error("The pinned upstream tag moved. Inspect it first.");
-    if (!config) compile(pin, candidate, { check, fresh: !local });
+    if (!feed) compile(pin, candidate, { check, fresh: !local });
     verifyHost(candidate, before);
     if (inputs() !== before || !samePin(readJSON(pinFile), pinned))
       throw Error("The Tools host or pin changed while building. Try again.");
@@ -141,11 +181,43 @@ async function prepare(version, local, check, source) {
   }
   console.log("Ready", readJSON(pending).pin.tag);
 }
+// Checks a staged or previous release and moves it into place. The companion must be stopped.
+export function applyRelease(rollback, version) {
+  const saved = readJSON(rollback ? previous : pending);
+  if (saved.kind !== "release") throw Error("Prepare a Tools release first.");
+  if (version && saved.pin.tag !== "v" + versionOf(version))
+    throw Error("Prepare the matching desktop release first.");
+  if (saved.inputs !== inputs()) throw Error("The Tools host changed. Prepare the update again.");
+  switchRelease(saved);
+}
+// A running companion stops its own workers, switches and starts again.
+async function askCompanion(rollback, { pin, build }) {
+  const url = companionUrl();
+  const response = await fetch(url + "upstream/" + (rollback ? "rollback" : "apply"), {
+    method: "POST",
+    body: JSON.stringify({ version: versionOf(pin.tag), build }),
+    redirect: "error",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw Error((await response.json()).error);
+  console.log("Restarting the companion…");
+  for (let attempt = 0; attempt < 180; attempt++) {
+    await delay(500);
+    if (!existsSync(connection) || companionUrl() === url || switching()) continue;
+    if (readFailure()) throw Error(readFailure());
+    return console.log(rollback ? "Restored" : "Installed", pin.tag);
+  }
+  throw Error("The companion did not come back. Start it again to finish or undo the update.");
+}
 async function apply(rollback, desktop, explicit) {
   const marker = rollback ? previous : pending;
   if (!existsSync(marker))
     throw Error(rollback ? "No previous frontend saved." : "Prepare a frontend first.");
   const saved = readJSON(marker);
+  if (saved.kind === "release") {
+    applyRelease(rollback, desktop ?? explicit);
+    return console.log("Switched to", saved.pin.tag + ". Start the companion to finish.");
+  }
   const candidate = candidateFor(saved.name);
   const pin = pinOf(verify(candidate));
   function check() {
@@ -222,36 +294,46 @@ export async function run(action = "status", args = []) {
     }
     return;
   }
-  if (!["prepare", "apply", "rollback", "sync", "build", "check", "overlay"].includes(action))
+  if (
+    !["prepare", "apply", "rollback", "sync", "build", "check", "overlay", "recover"].includes(
+      action,
+    )
+  )
     throw Error("Use status, prepare, apply, sync or rollback.");
-  mkdirSync(work, { recursive: true, mode: 0o700 });
-  try {
-    writeFileSync(lock, String(process.pid), { flag: "wx" });
-  } catch {
-    throw Error("Another build may be running. Check .updates/lock.");
+  if (action === "recover") {
+    if (!switching()) return console.log("No interrupted Tools update.");
+    requireStopped();
+    restoreRelease("The update was undone by hand.");
+    return console.log("Restored the previous release. Start the companion.");
   }
-  try {
+  const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
+  const rollback = action === "rollback";
+  let remote = null;
+  await withLock(async () => {
     const local = ["check", "build", "overlay"].includes(action);
     if (local) requireStopped();
-    const requested = args.includes("--installed")
-      ? versionOf(args[args.indexOf("--installed") + 1])
-      : null;
-    const explicit = args.includes("--version")
-      ? versionOf(args[args.indexOf("--version") + 1])
-      : null;
+    const requested = args.includes("--installed") ? versionOf(option("--installed")) : null;
+    const explicit = args.includes("--version") ? versionOf(option("--version")) : null;
     if (explicit && requested) throw Error("Choose one desktop version.");
     if (action === "overlay") return compile(readJSON(pinFile), null, { prepareOnly: true });
-    const desktop = local || action === "rollback" || explicit ? null : installedVersion(requested);
-    if (action !== "apply" && action !== "rollback") {
+    const desktop = local || rollback || explicit ? null : installedVersion(requested);
+    if (action !== "apply" && !rollback) {
       await prepare(desktop ?? explicit, local, action !== "build", args.includes("--source"));
       if (action === "prepare") return;
     }
-    if (args.includes("--build") && readJSON(pending).build !== args[args.indexOf("--build") + 1])
+    if (args.includes("--build") && readJSON(pending).build !== option("--build"))
       throw Error("The prepared frontend changed.");
-    await apply(action === "rollback", desktop, explicit);
-  } finally {
-    rmSync(lock, { force: true });
-  }
+    const marker = rollback ? previous : pending;
+    const saved = existsSync(marker) ? readJSON(marker) : null;
+    if (saved?.kind === "release" && existsSync(connection)) {
+      const version = desktop ?? explicit;
+      if (version && saved.pin.tag !== "v" + version)
+        throw Error("Prepare the matching desktop release first.");
+      remote = saved;
+    } else await apply(rollback, desktop, explicit);
+  });
+  // The companion takes the lock itself.
+  if (remote) await askCompanion(rollback, remote);
 }
 if (
   process.argv[1] &&

@@ -23,12 +23,11 @@ index bb68a57a..6d259a63 100644
      if (!chunkLoadState.reloadScheduled) showBootError(error);
    });
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 470f4cd7..45ac4bc5 100644
+index 3e2b0190..0be67e03 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -1,3 +1,16 @@
+@@ -1,3 +1,15 @@
 +import { lazy, Suspense } from "react";
-+import { Blocks } from "lucide-react";
 +import {
 +  attachToolThread,
 +  detachToolThread,
@@ -40,10 +39,10 @@ index 470f4cd7..45ac4bc5 100644
 +import { studioShot } from "../extensions/host/contextNote";
 +import { ToolThreadControls, useNarrowToolPane, useStartedTool } from "./chat/ToolThreadControls";
 +import { Button } from "./ui/button";
- import { m } from "../i18n/messages";
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
- import { useGT, useMessages, plural, part as gtPart } from "gt-react";
-@@ -859,6 +872,7 @@ export default function ChatView(props: ChatViewProps) {
+ import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
+ import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+@@ -868,6 +880,7 @@ export default function ChatView(props: ChatViewProps) {
      }
      return accepted;
    });
@@ -51,8 +50,8 @@ index 470f4cd7..45ac4bc5 100644
    const [isWorkspaceFileDragActive, setIsWorkspaceFileDragActive] = useState(false);
    const [optimisticBlobPreviews] = useState(createOptimisticBlobPreviews);
    const [heldOptimisticUserMessages, setHeldOptimisticUserMessages] = useState(() =>
-@@ -2032,6 +2046,32 @@ export default function ChatView(props: ChatViewProps) {
-   };
+@@ -2049,6 +2062,32 @@ export default function ChatView(props: ChatViewProps) {
+     filesHead === null ? workspaceMutationId : `${workspaceMutationId ?? ""}:${filesHead}`;
    const keybindings = useAtomValue(primaryServerKeybindingsAtom);
    const backgroundThread = use(BackgroundThreadContext);
 +  const openToolsPage = useOpenTools();
@@ -84,7 +83,7 @@ index 470f4cd7..45ac4bc5 100644
    const ownerDocument = view.document;
    const scriptKeybindings =
      useAtomValue(serverEnvironment.configValueAtom(environmentId))?.keybindings ??
-@@ -3245,7 +3285,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3275,7 +3314,7 @@ export default function ChatView(props: ChatViewProps) {
    });
  
    useChatShortcuts({
@@ -93,7 +92,7 @@ index 470f4cd7..45ac4bc5 100644
      embedded,
      composerElement: composerOverlayElement,
      keybindings,
-@@ -3347,7 +3387,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3377,7 +3416,7 @@ export default function ChatView(props: ChatViewProps) {
      copyActiveThreadReferenceStable,
    ]);
  
@@ -102,7 +101,7 @@ index 470f4cd7..45ac4bc5 100644
    // A delegated task is a remote thread's subagent.
    const isSubagentThread =
      activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
-@@ -3492,6 +3532,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3522,6 +3561,7 @@ export default function ChatView(props: ChatViewProps) {
      activeProjectDefaultModelSelection,
      activeMessageCount,
      isServerThread,
@@ -110,7 +109,7 @@ index 470f4cd7..45ac4bc5 100644
      isLocalDraftThread,
      isGitRepo,
      knownIsGitRepo,
-@@ -3940,8 +3981,18 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3972,8 +4012,18 @@ export default function ChatView(props: ChatViewProps) {
      rightPanelAvailable: activeProject !== null,
      rightPanelOpen,
      rightPanelShortcutLabel: shortcutLabelForCommand(keybindings, "rightPanel.toggle"),
@@ -131,7 +130,7 @@ index 470f4cd7..45ac4bc5 100644
      onToggleRightPanel: toggleRightPanelStable,
    } satisfies PanelLayoutControlsProps;
    const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
-@@ -3990,11 +4041,13 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4022,11 +4072,13 @@ export default function ChatView(props: ChatViewProps) {
        {embedded ? null : (
          <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
        )}
@@ -146,7 +145,7 @@ index 470f4cd7..45ac4bc5 100644
          )}
          data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
          data-chat-column
-@@ -4003,7 +4056,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4035,7 +4087,7 @@ export default function ChatView(props: ChatViewProps) {
              "--chat-header-height": embedded ? "0px" : "var(--workspace-topbar-height)",
            } as CSSProperties
          }
@@ -155,7 +154,7 @@ index 470f4cd7..45ac4bc5 100644
          onMouseUp={preventMiddleClickPasteOutsideEditable}
        >
          {embedded ? null : (
-@@ -4029,9 +4082,44 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4061,9 +4113,35 @@ export default function ChatView(props: ChatViewProps) {
                  className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
                />
              ) : null}
@@ -179,29 +178,20 @@ index 470f4cd7..45ac4bc5 100644
 +                }}
 +              />
 +            ) : null}
-+            {isElectron && !poppedOut && !toolThread && !backgroundThread && !showingTools && (
-+              <span className="mr-1 shrink-0 [-webkit-app-region:no-drag]">
-+                <Button
-+                  size="sm"
-+                  variant="ghost"
-+                  aria-label={gt`Tools`}
-+                  aria-pressed={showingTools}
-+                  onClick={() => {
-+                    if (rightPanelOpen) closePreviewPanelStable();
-+                    openTools(true);
-+                  }}
-+                >
-+                  <Blocks />
-+                  {gt`Tools`}
-+                </Button>
-+              </span>
-+            )}
              <ChatHeader
 +              compact={showingTools}
++              onOpenWithTool={
++                isElectron && !poppedOut && !toolThread && !backgroundThread && !showingTools
++                  ? () => {
++                      if (rightPanelOpen) closePreviewPanelStable();
++                      openTools(true);
++                    }
++                  : undefined
++              }
                activeThreadEnvironmentId={activeThread.environmentId}
                activeThreadId={activeThread.id}
                isServerThread={isServerThread}
-@@ -4283,6 +4371,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4315,6 +4393,7 @@ export default function ChatView(props: ChatViewProps) {
                      }
                    >
                      <ChildThreadApprovals threadRef={activeThreadRef} />
@@ -209,7 +199,7 @@ index 470f4cd7..45ac4bc5 100644
                      <div className="relative">
                        <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                          <ComposerSurface.Host
-@@ -4704,6 +4793,97 @@ export default function ChatView(props: ChatViewProps) {
+@@ -4736,6 +4815,97 @@ export default function ChatView(props: ChatViewProps) {
          ) : null}
        </div>
  
@@ -307,17 +297,17 @@ index 470f4cd7..45ac4bc5 100644
        {rightPanelPresent && activeThreadRef && !embedded ? (
          <ChatRightPanel
            ref={rightPanelTabsRef}
-@@ -4819,3 +4999,5 @@ function PreviewSessionSync(props: { readonly threadRef: ScopedThreadRef }) {
+@@ -4858,3 +5028,5 @@ function PreviewSessionSync(props: { readonly threadRef: ScopedThreadRef }) {
    usePreviewSession(props.threadRef);
    return null;
  }
 +
 +const WorkspaceTools = lazy(() => import("../extensions/host/Workspace"));
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 2ed4e087..dd8c1526 100644
+index bf447d25..6c3995f3 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -271,6 +271,7 @@ import {
+@@ -273,6 +273,7 @@ import {
  import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
  import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
  import { onNavigationBlocked } from "../lib/navigationBlockers";
@@ -325,7 +315,7 @@ index 2ed4e087..dd8c1526 100644
  import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
  import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
  import {
-@@ -1063,7 +1064,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+@@ -1081,7 +1082,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
    const rangeSelectTo = useThreadSelectionStore((s) => s.rangeSelectTo);
    const acknowledgeWoke = useAcknowledgeThreadWoke();
    // A Settings or Usage modal keeps the thread behind it current.
@@ -336,35 +326,151 @@ index 2ed4e087..dd8c1526 100644
    // Read matches, not location, so this agrees with the params routeTarget reads.
    const routeUtilityPathname = useMatches({
      select: (matches) =>
-@@ -3509,6 +3512,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
-         className="min-h-full"
+@@ -3621,6 +3624,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+         )}
          fixedHeader={
            <SidebarGroup className="z-[1]">
 +            <ToolsNavigation />
              <SidebarThreadHeader
                hasProjects={projectGroups.length > 0}
                projectScope={
+diff --git a/apps/web/src/components/chat/ChatHeader.browser.test.tsx b/apps/web/src/components/chat/ChatHeader.browser.test.tsx
+index 5d45d882..fdf3e07b 100644
+--- a/apps/web/src/components/chat/ChatHeader.browser.test.tsx
++++ b/apps/web/src/components/chat/ChatHeader.browser.test.tsx
+@@ -1,6 +1,6 @@
+ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+ import { expect, it, vi } from "vite-plus/test";
+-import { userEvent } from "vite-plus/test/browser";
++import { page, userEvent } from "vite-plus/test/browser";
+ 
+ const persisted = vi.hoisted(() => ({ title: "" }));
+ const openMenu = vi.hoisted(() => vi.fn());
+@@ -24,14 +24,16 @@ vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
+ import { render } from "../../../test/render";
+ import { ChatHeader } from "./ChatHeader";
+ 
+-function header(title: string) {
++function header(title: string, draft?: { open: () => void; settings: () => void }) {
+   return (
+     <>
+       <ChatHeader
+         activeThreadEnvironmentId={EnvironmentId.make("environment")}
+         activeThreadId={ThreadId.make("thread")}
+         activeThreadTitle={title}
+-        isServerThread
++        isServerThread={!draft}
++        onOpenWithTool={draft?.open}
++        onOpenProjectSettings={draft?.settings}
+         activeProject={null}
+         parentThreadLink={null}
+         onOpenThread={() => {}}
+@@ -85,3 +87,14 @@ it.each(["blur", "Enter"] as const)(
+     expect(persisted.title).toBe("My edited title");
+   },
+ );
++
++it("opens the temporary tool panel from the draft menu without losing project settings", async () => {
++  const draft = { open: vi.fn(), settings: vi.fn() };
++  await using screen = await render(header("New thread", draft));
++  const title = screen.getByRole("button", { name: "Thread actions for New thread" });
++  await title.click();
++  await expect.element(page.getByRole("menuitem", { name: "Project settings" })).toBeVisible();
++  await page.getByRole("menuitem", { name: "Open with tool" }).click();
++  expect(draft.open).toHaveBeenCalledOnce();
++  expect(draft.settings).not.toHaveBeenCalled();
++});
 diff --git a/apps/web/src/components/chat/ChatHeader.tsx b/apps/web/src/components/chat/ChatHeader.tsx
-index 6c0a6546..db04dc77 100644
+index 6c0a6546..e946cf4c 100644
 --- a/apps/web/src/components/chat/ChatHeader.tsx
 +++ b/apps/web/src/components/chat/ChatHeader.tsx
-@@ -55,6 +55,7 @@ import { GuestShareIndicator } from "./GuestShareControls";
+@@ -16,7 +16,7 @@ import {
+   squashAtomCommandFailure,
+ } from "@t3tools/client-runtime/state/runtime";
+ import { T, useGT, Var } from "gt-react";
+-import { ChevronDownIcon } from "lucide-react";
++import { ChevronDownIcon, EllipsisIcon } from "lucide-react";
+ import {
+   memo,
+   useEffect,
+@@ -55,6 +55,8 @@ import { GuestShareIndicator } from "./GuestShareControls";
  import { SharedTooltipTrigger } from "../ui/shared-tooltip";
  
  interface ChatHeaderProps {
 +  compact?: boolean;
++  onOpenWithTool?: (() => void) | undefined;
    activeThreadEnvironmentId: EnvironmentId;
    activeThreadId: ThreadId;
    activeThreadTitle: string;
-@@ -81,6 +82,7 @@ function resolveRenameCommit(input: {
+@@ -81,6 +83,8 @@ function resolveRenameCommit(input: {
  }
  
  export const ChatHeader = memo(function ChatHeader({
 +  compact = false,
++  onOpenWithTool,
    activeThreadEnvironmentId,
    activeThreadId,
    activeThreadTitle,
-@@ -290,7 +292,7 @@ export const ChatHeader = memo(function ChatHeader({
+@@ -226,13 +230,31 @@ export const ChatHeader = memo(function ChatHeader({
+     projectCwd: activeProjectCwd,
+     onStartRename: startRename,
+     onFind: onFindInThread,
++    onOpenWithTool,
+     canShareWithGuest,
+     shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command),
+   });
++  const openHeaderMenu = (position: { x: number; y: number }, event: ReactMouseEvent) => {
++    const source = contextMenuSourceOf(event);
++    if (isServerThread) {
++      openMenu(position, source);
++      return;
++    }
++    const items = [];
++    if (onOpenWithTool) items.push({ id: "open-with-tool", label: gt`Open with tool` });
++    if (onOpenProjectSettings)
++      items.push({ id: "project-settings", label: gt`Project settings`, icon: "settings" });
++    void readLocalApi()
++      ?.contextMenu.show(items, position, source)
++      .then((action) => {
++        if (action === "open-with-tool") onOpenWithTool?.();
++        if (action === "project-settings") onOpenProjectSettings?.();
++      });
++  };
+   const openMenuFromTitle = (event: ReactMouseEvent<HTMLButtonElement>) => {
+     if (isTrailingDoubleClick(event.detail)) return;
+     const rect = event.currentTarget.getBoundingClientRect();
+-    openMenu({ x: rect.left, y: rect.bottom + 4 }, contextMenuSourceOf(event));
++    openHeaderMenu({ x: rect.left, y: rect.bottom + 4 }, event);
+   };
+   // A native menu takes the second click, so only the in-page menu lets a double-click reach here.
+   const handleTitleDoubleClick = (event: ReactMouseEvent) => {
+@@ -243,23 +265,9 @@ export const ChatHeader = memo(function ChatHeader({
+   };
+   const handleHeaderContextMenu = (event: ReactMouseEvent) => {
+     if (renamingTitle !== null) return;
+-    if (!isServerThread && onOpenProjectSettings === undefined) return;
++    if (!isServerThread && !onOpenProjectSettings && !onOpenWithTool) return;
+     event.preventDefault();
+-    if (!isServerThread) {
+-      const api = readLocalApi();
+-      if (!api) return;
+-      void api.contextMenu
+-        .show(
+-          [{ id: "project-settings", label: gt`Project settings`, icon: "settings" }],
+-          { x: event.clientX, y: event.clientY },
+-          contextMenuSourceOf(event),
+-        )
+-        .then((action) => {
+-          if (action === "project-settings") onOpenProjectSettings?.();
+-        });
+-      return;
+-    }
+-    openMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
++    openHeaderMenu({ x: event.clientX, y: event.clientY }, event);
+   };
+   const handleRenameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+@@ -290,7 +298,7 @@ export const ChatHeader = memo(function ChatHeader({
        ref={breadcrumbContainerRef}
        className={cn(
          "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
@@ -373,7 +479,7 @@ index 6c0a6546..db04dc77 100644
        )}
        onContextMenu={handleHeaderContextMenu}
      >
-@@ -298,7 +300,7 @@ export const ChatHeader = memo(function ChatHeader({
+@@ -298,7 +306,7 @@ export const ChatHeader = memo(function ChatHeader({
          ariaLabel={gt`Thread breadcrumb`}
          className="flex-1 overflow-clip [overflow-clip-margin:2px]"
        >
@@ -382,7 +488,7 @@ index 6c0a6546..db04dc77 100644
            <>
              <WorkspaceBreadcrumbItem className="shrink">
                {onNewThreadInProject === undefined ? (
-@@ -337,7 +339,7 @@ export const ChatHeader = memo(function ChatHeader({
+@@ -337,7 +345,7 @@ export const ChatHeader = memo(function ChatHeader({
              </WorkspaceBreadcrumbSeparator>
            </>
          ) : null}
@@ -391,8 +497,53 @@ index 6c0a6546..db04dc77 100644
            <>
              <WorkspaceBreadcrumbItem>
                <SharedTooltipTrigger
+@@ -391,7 +399,7 @@ export const ChatHeader = memo(function ChatHeader({
+               onFocus={(event) => event.currentTarget.select()}
+               onKeyDown={handleRenameKeyDown}
+             />
+-          ) : isServerThread ? (
++          ) : isServerThread || onOpenWithTool ? (
+             <SharedTooltipTrigger
+               render={
+                 <button
+@@ -400,7 +408,9 @@ export const ChatHeader = memo(function ChatHeader({
+                   aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
+                   aria-haspopup="menu"
+                   onClick={openMenuFromTitle}
+-                  onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}
++                  onDoubleClick={
++                    isServerThread && canOperateThread ? handleTitleDoubleClick : undefined
++                  }
+                   className="group/thread-title inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                 />
+               }
+@@ -409,11 +419,19 @@ export const ChatHeader = memo(function ChatHeader({
+               <h2 className="min-w-0" dir={textDirection(activeThreadTitle)}>
+                 <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
+               </h2>
+-              <ChevronDownIcon
+-                aria-hidden
+-                data-thread-title-chevron
+-                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100"
+-              />
++              {onOpenWithTool ? (
++                <EllipsisIcon
++                  aria-hidden
++                  data-thread-title-chevron
++                  className="size-3.5 shrink-0 text-muted-foreground"
++                />
++              ) : (
++                <ChevronDownIcon
++                  aria-hidden
++                  data-thread-title-chevron
++                  className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100"
++                />
++              )}
+             </SharedTooltipTrigger>
+           ) : (
+             <SharedTooltipTrigger
 diff --git a/apps/web/src/components/chat/QueuedRunsControl.tsx b/apps/web/src/components/chat/QueuedRunsControl.tsx
-index 0ccaaa3e..3250afe8 100644
+index 4b5a6c6e..fed5d59f 100644
 --- a/apps/web/src/components/chat/QueuedRunsControl.tsx
 +++ b/apps/web/src/components/chat/QueuedRunsControl.tsx
 @@ -44,6 +44,7 @@ import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime
@@ -627,13 +778,13 @@ index 00000000..facaef0c
 +  );
 +}
 diff --git a/apps/web/src/components/chat/useComposerSend.ts b/apps/web/src/components/chat/useComposerSend.ts
-index 6fde79ab..4a345e74 100644
+index 9d0dcacc..26c75cd4 100644
 --- a/apps/web/src/components/chat/useComposerSend.ts
 +++ b/apps/web/src/components/chat/useComposerSend.ts
 @@ -2,7 +2,11 @@ import * as Equal from "effect/Equal";
- import { msg } from "gt-react";
+ import { type M, useMessages, msg } from "gt-react";
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
- import { m } from "~/i18n/messages";
+ 
 -import { isClearComposerCommand, parseSideChatCommand } from "@t3tools/shared/composerTrigger";
 +import {
 +  isClearComposerCommand,
@@ -651,7 +802,7 @@ index 6fde79ab..4a345e74 100644
  import type { SideChatMessage } from "./useSideChat";
  import { type ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
  import {
-@@ -239,6 +244,8 @@ interface ComposerSendInput {
+@@ -243,6 +248,8 @@ interface ComposerSendInput {
    readonly activeProjectDefaultModelSelection: ModelSelection | null;
    readonly activeMessageCount: number;
    readonly isServerThread: boolean;
@@ -660,7 +811,7 @@ index 6fde79ab..4a345e74 100644
    readonly isLocalDraftThread: boolean;
    readonly isGitRepo: boolean;
    /** Undefined until the project folder's Git status has loaded. */
-@@ -344,6 +351,7 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -349,6 +356,7 @@ export function useComposerSend(input: ComposerSendInput) {
      activeProjectDefaultModelSelection,
      activeMessageCount,
      isServerThread,
@@ -668,7 +819,7 @@ index 6fde79ab..4a345e74 100644
      isLocalDraftThread,
      isGitRepo,
      knownIsGitRepo,
-@@ -1174,9 +1182,18 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -1189,9 +1197,18 @@ export function useComposerSend(input: ComposerSendInput) {
        effort: ctxSelectedPromptEffort,
        text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
      });
@@ -688,18 +839,18 @@ index 6fde79ab..4a345e74 100644
      ) {
        return;
      }
-@@ -1656,6 +1673,10 @@ export function useComposerSend(input: ComposerSendInput) {
+@@ -1679,6 +1696,10 @@ export function useComposerSend(input: ComposerSendInput) {
+             draftId === null ? null : useComposerDraftStore.getState().getDraftSession(draftId),
            )
          : null;
-       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
 +      // Uploads can outlast a shared shot, so its note goes out only if the shot is still shared.
 +      const sentMessageText =
 +        outgoingMessageText +
 +        keepToolContext(routeThreadKey, providerMessageText.slice(outgoingMessageText.length));
-       const startPromise = startThreadTurn({
-         environmentId,
-         input: {
-@@ -1665,7 +1686,7 @@ export function useComposerSend(input: ComposerSendInput) {
+       if (backgroundThreadRef) beginBackgroundDraftSubmissionByRef(backgroundThreadRef);
+       const finishProjectCheck =
+         baseBranchForWorktree === undefined && !sendQueuesBehindSetup && isCurrentRouteThread()
+@@ -1693,7 +1714,7 @@ export function useComposerSend(input: ComposerSendInput) {
              role: "user",
              attachments: turnAttachmentsResult.value,
              ...withMessageContext({
@@ -709,7 +860,7 @@ index 6fde79ab..4a345e74 100644
                  boundAttachmentIds(turnAttachmentsResult.value, composerAttachmentsSnapshot),
                ),
 diff --git a/apps/web/src/components/chat/useQueuedRunEdit.ts b/apps/web/src/components/chat/useQueuedRunEdit.ts
-index 5a2dba34..54b1bc3f 100644
+index 128539b5..a742c7de 100644
 --- a/apps/web/src/components/chat/useQueuedRunEdit.ts
 +++ b/apps/web/src/components/chat/useQueuedRunEdit.ts
 @@ -32,9 +32,12 @@ import {
@@ -742,7 +893,7 @@ index 5a2dba34..54b1bc3f 100644
    readonly draftTarget: ComposerThreadTarget;
    readonly editing: EditingQueuedRun;
    readonly content: QueuedRunEditContent;
-@@ -188,12 +194,16 @@ async function submitQueuedRunEdit(input: {
+@@ -194,12 +200,16 @@ async function submitQueuedRunEdit(input: {
            attachmentId: uploads[editing.existingAttachments.length + index]?.id ?? attachment.id,
          })),
        })?.records ?? [];
@@ -760,7 +911,7 @@ index 5a2dba34..54b1bc3f 100644
          ...(input.modelSelection ? { modelSelection: input.modelSelection } : {}),
          edit: {
            messageId: editing.messageId,
-@@ -318,8 +328,9 @@ export function useQueuedRunEdit(input: {
+@@ -325,8 +335,9 @@ export function useQueuedRunEdit(input: {
      if (activeThreadId === null) return;
      if (editing !== null && editing.runId !== request.runId) clearEditDraft(editing.runId);
      const target = queuedRunEditDraftId(routeThreadRef, request.runId);
@@ -771,7 +922,7 @@ index 5a2dba34..54b1bc3f 100644
      const context = message?.context;
      const referenced = new Set(collectInlineContextIds(sentText));
      const records = (context?.records ?? []).filter((record) => referenced.has(record.contextId));
-@@ -358,6 +369,7 @@ export function useQueuedRunEdit(input: {
+@@ -365,6 +376,7 @@ export function useQueuedRunEdit(input: {
          runId: request.runId,
          messageId: request.messageId,
          originalText: text,
@@ -779,7 +930,7 @@ index 5a2dba34..54b1bc3f 100644
          followsThreadSelection,
          ...(originalModelSelection ? { originalModelSelection } : {}),
          originalAttachments: request.attachments,
-@@ -575,6 +587,7 @@ export function useQueuedRunEdit(input: {
+@@ -582,6 +594,7 @@ export function useQueuedRunEdit(input: {
        );
      const error = await submitQueuedRunEdit({
        environmentId,
@@ -788,7 +939,7 @@ index 5a2dba34..54b1bc3f 100644
        editing,
        content,
 diff --git a/apps/web/src/components/desktopUpdate.logic.ts b/apps/web/src/components/desktopUpdate.logic.ts
-index ad7a5432..d82c628c 100644
+index 6ac14033..325e4ade 100644
 --- a/apps/web/src/components/desktopUpdate.logic.ts
 +++ b/apps/web/src/components/desktopUpdate.logic.ts
 @@ -1,3 +1,4 @@
@@ -796,7 +947,7 @@ index ad7a5432..d82c628c 100644
  import { desktopTrackMismatchText } from "@t3tools/client-runtime/state/server";
  import type {
    DesktopBridge,
-@@ -237,6 +238,12 @@ export async function installDesktopUpdate(
+@@ -242,6 +243,12 @@ export async function installDesktopUpdate(
    bridge: Pick<DesktopBridge, "installUpdate" | "onUpdateState">,
    expectedVersion?: string,
  ): Promise<DesktopUpdateActionResult> {
@@ -809,7 +960,7 @@ index ad7a5432..d82c628c 100644
    let awaitingFailure = false;
    let reportFailure: (state: DesktopUpdateState) => void = () => {};
    const failure = new Promise<DesktopUpdateState>((resolve) => {
-@@ -246,12 +253,18 @@ export async function installDesktopUpdate(
+@@ -251,12 +258,18 @@ export async function installDesktopUpdate(
      if (awaitingFailure && state.errorContext === "install") reportFailure(state);
    });
    try {
@@ -831,7 +982,7 @@ index ad7a5432..d82c628c 100644
      unsubscribe();
    }
 diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
-index 2c4809ac..81de37da 100644
+index 9ba1c423..ba41759c 100644
 --- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 +++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
 @@ -1,3 +1,4 @@
@@ -839,7 +990,7 @@ index 2c4809ac..81de37da 100644
  import { formatModelSlugName } from "@t3tools/shared/model";
  import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
  import { useAtomMount, useAtomValue } from "@effect/atom-react";
-@@ -1420,7 +1421,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+@@ -1532,7 +1533,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
    ) : null;
  
    const hostPressureIcon = (
@@ -876,6 +1027,53 @@ index f5309e68..60390a30 100644
        const key = router.state.location.state.__TSR_key;
        if (key) appModalEntryKeys.push(key);
        return;
+diff --git a/apps/web/src/components/threadActionMenu.logic.ts b/apps/web/src/components/threadActionMenu.logic.ts
+index 8c813794..fc8a61da 100644
+--- a/apps/web/src/components/threadActionMenu.logic.ts
++++ b/apps/web/src/components/threadActionMenu.logic.ts
+@@ -6,6 +6,7 @@ import type { MessageResolver } from "../i18n/messages";
+ 
+ export type ThreadActionMenuId =
+   | "find"
++  | "open-with-tool"
+   | "popout"
+   | "new-thread-on-branch"
+   | "turn-into-project"
+@@ -106,6 +107,7 @@ export interface ThreadActionMenuState {
+   /** Settle, snooze and their undo stay available until the host denies the operate scope. */
+   readonly canTriage?: boolean;
+   readonly canFind?: boolean;
++  readonly canOpenWithTool?: boolean;
+   /** Labs pop-out windows are on, or the thread has a window to return from. */
+   readonly canPopout?: boolean;
+   readonly isPoppedOut?: boolean;
+@@ -150,7 +152,7 @@ export interface ThreadActionMenuState {
+  */
+ export type SidebarThreadMenuState = Omit<
+   ThreadActionMenuState,
+-  "canFind" | "autoSettleEnabled" | "groups" | "supports"
++  "canFind" | "canOpenWithTool" | "autoSettleEnabled" | "groups" | "supports"
+ > & {
+   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
+   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
+@@ -164,6 +166,7 @@ export type SidebarThreadMenuState = Omit<
+ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
+   return ![
+     "find",
++    "open-with-tool",
+     "organize",
+     "hand-off",
+     "popout",
+@@ -545,6 +548,9 @@ export function buildThreadActionMenuItems(
+     ...(state.canFind
+       ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
+       : []),
++    ...(state.canOpenWithTool
++      ? [{ id: "open-with-tool" as const, label: resolve(msg("Open with tool")) }]
++      : []),
+     ...(state.canPopout && !state.isPoppedOut
+       ? [
+           {
 diff --git a/apps/web/src/hooks/useShownThreadRouteTarget.ts b/apps/web/src/hooks/useShownThreadRouteTarget.ts
 index 754b53f5..5dec8894 100644
 --- a/apps/web/src/hooks/useShownThreadRouteTarget.ts
@@ -915,6 +1113,83 @@ index 754b53f5..5dec8894 100644
 -  return { shownTarget: modalOpen ? backgroundTarget : routeTarget, modalOpen };
 +  return { shownTarget: covered ? backgroundTarget : routeTarget, modalOpen, toolsOpen };
  }
+diff --git a/apps/web/src/hooks/useThreadActionMenu.test.ts b/apps/web/src/hooks/useThreadActionMenu.test.ts
+index bba72fa9..e2f752a5 100644
+--- a/apps/web/src/hooks/useThreadActionMenu.test.ts
++++ b/apps/web/src/hooks/useThreadActionMenu.test.ts
+@@ -176,12 +176,18 @@ const target = {
+   threadId: ThreadId.make("thread"),
+ };
+ const position = { x: 10, y: 20 };
+-const createMenu = (options: { readonly onFind?: (threadRef: typeof target) => void } = {}) =>
++const createMenu = (
++  options: {
++    readonly onFind?: (threadRef: typeof target) => void;
++    readonly onOpenWithTool?: () => void;
++  } = {},
++) =>
+   useThreadActionMenu({
+     threadRef: target,
+     projectCwd: "/project",
+     onStartRename: () => recordEffect("rename"),
+     onFind: options.onFind,
++    onOpenWithTool: options.onOpenWithTool,
+     canShareWithGuest: false,
+   });
+ 
+@@ -193,6 +199,22 @@ beforeEach(() => {
+   state.show.mockReset().mockResolvedValue(null);
+ });
+ 
++it("offers Open with tool only for a header that can open a tool", async () => {
++  expect(
++    createMenu()
++      .readMenu()
++      ?.items.some((item) => item.id === "open-with-tool"),
++  ).toBe(false);
++  const onOpenWithTool = vi.fn();
++  const menu = createMenu({ onOpenWithTool });
++  const item = menu.readMenu()?.items.find((entry) => entry.id === "open-with-tool");
++  expect(item?.label).toBe("Open with tool");
++  expect(item?.disabled).toBeFalsy();
++  state.show.mockResolvedValue("open-with-tool");
++  menu.openMenu(position);
++  await vi.waitFor(() => expect(onOpenWithTool).toHaveBeenCalledOnce());
++});
++
+ describe("thread menu permissions", () => {
+   it.each(["delete"] as const)("%s rechecks after the native menu closes", async (action) => {
+     state.granted.add("secondary");
+diff --git a/apps/web/src/hooks/useThreadActionMenu.ts b/apps/web/src/hooks/useThreadActionMenu.ts
+index eb915c7e..7201e78c 100644
+--- a/apps/web/src/hooks/useThreadActionMenu.ts
++++ b/apps/web/src/hooks/useThreadActionMenu.ts
+@@ -83,6 +83,7 @@ export function useThreadActionMenu(input: {
+   readonly projectCwd: string | null;
+   /** Omitted where no inline title editor is rendered; the rename item is then disabled. */
+   readonly onStartRename?: (() => void) | undefined;
++  readonly onOpenWithTool?: (() => void) | undefined;
+   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
+   readonly canShareWithGuest: boolean;
+   /** Only where the menu belongs to the open thread, which is what the shortcuts act on. */
+@@ -160,6 +161,7 @@ export function useThreadActionMenu(input: {
+         canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
+         canTriage: threadTriagePermitted(threadRef.environmentId),
+         canFind: onFind !== undefined,
++        canOpenWithTool: input.onOpenWithTool !== undefined,
+         // With Labs off, an open window still offers its way back.
+         canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
+         isPoppedOut: wasPoppedOut,
+@@ -244,6 +246,9 @@ export function useThreadActionMenu(input: {
+         case "ungroup":
+           void setThreadGroups(ungrouped([thread]));
+           return;
++        case "open-with-tool":
++          input.onOpenWithTool?.();
++          return;
+         case "find":
+           onFind?.(threadRef);
+           return;
 diff --git a/apps/web/src/routeTree.gen.ts b/apps/web/src/routeTree.gen.ts
 index adae0ab0..a9972255 100644
 --- a/apps/web/src/routeTree.gen.ts
@@ -1098,15 +1373,15 @@ index c65ed390..ee923f5d 100644
    component: ChatRouteLayout,
    // Every match carries the whole location's params, so this layout sees the thread route's too.
 diff --git a/apps/web/src/session-logic.ts b/apps/web/src/session-logic.ts
-index fc744833..edff7a19 100644
+index ccd7ef83..268f50de 100644
 --- a/apps/web/src/session-logic.ts
 +++ b/apps/web/src/session-logic.ts
 @@ -1,3 +1,4 @@
 +import { stripToolContext } from "./extensions/host/contextNote";
  import type { ThreadStructure, ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
- import { msg, plural, part } from "gt-react";
+ import { mSource, msg, plural, part } from "gt-react";
  import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
-@@ -666,7 +667,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
+@@ -692,7 +693,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
        const message: ChatMessage = {
          id: item.messageId,
          role: item.type === "user_message" ? "user" : "assistant",

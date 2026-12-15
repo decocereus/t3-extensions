@@ -59,11 +59,11 @@ export function signHost({ dir, version, commit, revision, privateKey, key = pub
   return release;
 }
 
-export async function hostPublished({ feed, version, key = publicKey }) {
+export async function publishedHost({ feed, version, key = publicKey }) {
   const saved = await feed.read(releasePath(version) + "manifest.json");
-  if (saved) authenticate(saved.value, version, key);
-  return saved !== null;
+  return saved && authenticate(saved.value, version, key);
 }
+export const hostPublished = async (options) => (await publishedHost(options)) !== null;
 
 // Upstream builds are not reproducible, so the first published host for a digest and version stays.
 export async function publishHost({ dir, feed, version, key = publicKey }) {

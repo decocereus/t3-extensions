@@ -8,10 +8,9 @@ import {
   EnvironmentId,
   WS_METHODS,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 import { connectionAtomRuntime } from "~/connection/runtime";
 import { isElectron } from "~/env";
-import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readEnvironment } from "~/state/environments";
 import { canForwardPorts } from "~/state/portForwards";
@@ -60,24 +59,24 @@ function findMachine(id: string): Machine | null {
 }
 
 function explain(problem: RelayProblem, label: string): string {
-  const machine = label || m(msg("This machine"));
+  const machine = label || mSource(msg("This machine"));
   switch (problem) {
     case "UNSUPPORTED":
       if (!isElectron)
-        return m(msg("Tools reach the agent's machine only from the T3 desktop app."));
-      return m(
+        return mSource(msg("Tools reach the agent's machine only from the T3 desktop app."));
+      return mSource(
         msg`Tools reach ${{ machine }} through its preview tunnel. In Settings, open Sharing & access, choose ${{ machine }}, and turn on Preview tunnel. If that setting is missing, the T3 on ${{ machine }} does not support it. If it says Managed by, that organization has turned it off for ${{ machine }}.`,
       );
     case "FORBIDDEN":
-      return m(
+      return mSource(
         msg`Tools need to read files and operate terminals on ${{ machine }}, and this device's access to it does not allow that. Settings, Sharing & access, Permissions lists what it allows.`,
       );
     case "NOT_RUNNING":
-      return m(msg`Start or update the Tools companion on ${{ machine }}.`);
+      return mSource(msg`Start or update the Tools companion on ${{ machine }}.`);
     case "OFFLINE":
-      return m(msg`${{ machine }} is not reachable. Try again once it reconnects.`);
+      return mSource(msg`${{ machine }} is not reachable. Try again once it reconnects.`);
     case "INVALID_THREAD":
-      return m(msg("This thread is not available."));
+      return mSource(msg("This thread is not available."));
   }
 }
 

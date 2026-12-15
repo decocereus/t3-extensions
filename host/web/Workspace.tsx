@@ -192,7 +192,7 @@ export default function Workspace(props: Props) {
   );
 }
 
-/** Leaves only the chat. The thread stays, and its Tools button brings the tool back. */
+/** Leaves only the chat. The thread header can reopen the tool. */
 function CloseTool({
   name,
   split,
@@ -576,7 +576,7 @@ function ToolWorkspace({ library, ...props }: ToolHostProps & { library: ToolLib
           <Blocks />
           <span className={styles.extBtnLabel}>{gt`Extensions`}</span>
         </button>
-        <Upstream base={base} />
+        <Upstream base={base} openExtensions={toolThread.openExtensions} />
         <CloseTool name={viewTitle} split={split} close={close} />
       </div>
 
@@ -837,7 +837,10 @@ function Tools({ library, ...props }: HostProps & { library: Library }) {
           <Blocks />
           <span className={styles.extBtnLabel}>{gt`Extensions`}</span>
         </button>
-        <Upstream base={base} />
+        <Upstream
+          base={base}
+          openExtensions={showingManager ? undefined : () => setManaging(true)}
+        />
         <Button size="icon-sm" variant="ghost" aria-label={gt`Close tools`} onClick={close}>
           <X />
         </Button>

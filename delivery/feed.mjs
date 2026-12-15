@@ -53,5 +53,13 @@ export function createFeed({ origin, token, request = fetch }) {
     if (!saved || validate(saved.value).sha256 !== sha256)
       throw Error("Published release could not be verified.");
   }
-  return { read, put, publish };
+  // An index upload without a condition changes nothing. A Worker that knows the path answers 428.
+  async function serves(path) {
+    const init = { method: "PUT", headers: { "Content-Length": "1" }, body: "x" };
+    const res = await send(path, init, 12000);
+    if (res.status === 428) return true;
+    if (res.status === 404) return false;
+    throw Error("Release lookup failed (" + res.status + ").");
+  }
+  return { read, put, publish, serves };
 }

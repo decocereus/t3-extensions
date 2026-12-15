@@ -1,6 +1,5 @@
 import type { DesktopBridge } from "@t3tools/contracts";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { getMessages, msg } from "gt-react";
 import { toastManager } from "~/components/ui/toast";
 import { ensureLocalApi } from "~/localApi";
 import { stageDesktopUpdate, forgetDesktopUpdate } from "./desktopSync";
@@ -15,6 +14,7 @@ export async function prepareDesktop(bridge: DesktopBridge, expected?: string) {
   )
     return expected;
   forgetDesktopUpdate();
+  const m = await getMessages();
   const toast = toastManager.add({
     type: "loading",
     title: m(msg("Preparing Tools for the T3 update…")),

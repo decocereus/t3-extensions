@@ -225,7 +225,12 @@ export default function ToolsHome({
             <Blocks />
             <span className={styles.label}>{gt`Extensions`}</span>
           </Button>
-          {base && <Upstream base={base} />}
+          {base && (
+            <Upstream
+              base={base}
+              openExtensions={page === "extensions" ? undefined : () => onPage("extensions")}
+            />
+          )}
         </div>
       </WorkspacePageHeader>
 

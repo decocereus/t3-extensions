@@ -10,7 +10,7 @@ import {
 import { join } from "node:path";
 import { authenticateCatalog } from "../host/catalog.mjs";
 import { authenticateExtension, packExtension, signExtension } from "../host/package.mjs";
-import { isId, isVersion, readManifest } from "../host/registry.mjs";
+import { compareVersions, isId, readManifest } from "../host/registry.mjs";
 import { publicKey } from "../scripts/prebuilt.mjs";
 import { hash, readJSON, root, writeJSON } from "../scripts/upstream-lib.mjs";
 import { seal } from "./feed.mjs";
@@ -18,26 +18,6 @@ import { seal } from "./feed.mjs";
 export const catalogPath = "/v2/catalog/index.json";
 export const catalogLimit = 1024 * 1024;
 export const extensionPath = (id, version) => "/v2/extensions/" + id + "/" + version + "/";
-
-// Semantic Versioning precedence. Build metadata does not affect it.
-export function compareVersions(a, b) {
-  const [x, y] = [a, b].map((version) => {
-    if (!isVersion(version)) throw Error("Invalid extension version.");
-    const [, core, pre] = /^([\d.]+)(?:-([^+]+))?/.exec(version);
-    return { core: core.split("."), pre: pre?.split(".") ?? [] };
-  });
-  const order = (p, q) => {
-    const [n, m] = [p, q].map((part) => /^\d+$/.test(part));
-    if (n && m) return Number(p) - Number(q);
-    if (n !== m) return n ? -1 : 1;
-    return p < q ? -1 : p > q ? 1 : 0;
-  };
-  for (let i = 0; i < 3; i++) if (order(x.core[i], y.core[i])) return order(x.core[i], y.core[i]);
-  if (!x.pre.length || !y.pre.length) return y.pre.length - x.pre.length;
-  for (let i = 0; i < Math.min(x.pre.length, y.pre.length); i++)
-    if (order(x.pre[i], y.pre[i])) return order(x.pre[i], y.pre[i]);
-  return x.pre.length - y.pre.length;
-}
 
 export function checkRelease(envelope, { id, version }, key = publicKey) {
   const release = authenticateExtension(envelope, key);

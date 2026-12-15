@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { readJSON, root, versionOf } from "../scripts/upstream-lib.mjs";
 import { createFeed } from "./feed.mjs";
 
@@ -85,7 +85,16 @@ async function index(action) {
   else throw Error("Use catalog prepare, sign or publish.");
 }
 
+async function companion(action, file) {
+  if (action !== "pack" || !file) throw Error("Use companion pack, then a new .tgz path.");
+  const { packCheckout } = await import("./current.mjs");
+  const { companion, overlay } = packCheckout(resolve(file));
+  console.log("Packed companion", companion.revision.slice(0, 12), "for host", overlay);
+}
+
 if (["build", "sign", "needed", "publish"].includes(action)) await host(action);
 else if (action === "extension") await extension(...args);
 else if (action === "catalog") await index(...args);
-else throw Error("Use build, sign, needed or publish, or start with extension or catalog.");
+else if (action === "companion") await companion(...args);
+else
+  throw Error("Use build, sign, needed or publish, or start with extension, catalog or companion.");

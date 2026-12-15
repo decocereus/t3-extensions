@@ -36,6 +36,8 @@ const readCatalog = (base: string): Promise<Catalog> =>
     ({ extensions }) => ({ entries: extensions, error: "" }),
     (cause: unknown) => ({ entries: [], error: message(cause) }),
   );
+/** The companion checks the feed itself. This only refreshes a manager that stays open. */
+const CATALOG_MS = 30 * 60_000;
 const without = <T,>(record: Record<string, T>, id: string) =>
   Object.fromEntries(Object.entries(record).filter(([key]) => key !== id));
 
@@ -83,11 +85,16 @@ export function ExtensionManager({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reads the companion's catalog, so installed extensions can offer updates.
   useEffect(() => {
     let live = true;
-    void readCatalog(base).then((next) => {
-      if (live) setCatalog(next);
-    });
+    const load = () =>
+      void readCatalog(base).then((next) => {
+        // Keep the last list when a later refresh fails.
+        if (live) setCatalog((current) => (current && next.error ? current : next));
+      });
+    load();
+    const timer = window.setInterval(load, CATALOG_MS);
     return () => {
       live = false;
+      window.clearInterval(timer);
     };
   }, [base]);
 
@@ -248,6 +255,8 @@ export function ExtensionManager({
                       <Busy />
                     ) : installed?.version === entry.version ? (
                       <span className={styles.badge}>{gt`Installed`}</span>
+                    ) : entry.supported === false ? (
+                      <span className={styles.badge}>{gt`Needs a Tools update`}</span>
                     ) : (
                       <Button
                         size="sm"

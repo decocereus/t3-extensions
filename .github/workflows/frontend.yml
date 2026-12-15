@@ -1,26 +1,12 @@
 name: Signed Tools frontends
+# Publication runs on the publisher Mac. Never start a hosted runner automatically.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'host/web/**'
-      - 'integration/**'
-      - 'scripts/compile.mjs'
-      - 'scripts/prebuilt.mjs'
-      - 'scripts/upstream*.mjs'
-      - 'delivery/feed.mjs'
-      - 'delivery/host.mjs'
-      - 'delivery/release.mjs'
-      - 'delivery/targets.mjs'
-      - '.github/workflows/frontend.yml'
   workflow_dispatch:
     inputs:
       version:
         description: Exact T3 release version (blank uses the repo pin)
         type: string
         required: false
-  schedule:
-    - cron: '23 */6 * * *'
 
 permissions:
   contents: read
@@ -30,7 +16,7 @@ concurrency:
 
 jobs:
   targets:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.T3_V2_FEED_READY == 'true')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:

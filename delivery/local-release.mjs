@@ -2,13 +2,14 @@
 // Builds run in a temporary copy of the committed source. Signing and publishing run from this checkout.
 import { execFileSync, spawn } from "node:child_process";
 import { createPrivateKey, createPublicKey } from "node:crypto";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { overlayId, publicKey, settings } from "../scripts/prebuilt.mjs";
 import { hash, readJSON, resolveRelease, root, versionOf } from "../scripts/upstream-lib.mjs";
+import { packCompanion, publishCurrent, requireCurrentSupport } from "./current.mjs";
 import {
   extensionPublished,
   prepareCatalog,
@@ -131,6 +132,7 @@ async function publishRelease({
   extensions,
   pin,
   revision,
+  packed,
   feed,
   readKey,
   key,
@@ -138,6 +140,7 @@ async function publishRelease({
   log,
 }) {
   const version = versionOf(pin.tag);
+  await requireCurrentSupport(feed);
   const artifacts = join(dist, "extensions");
   const catalog = join(dist, "catalog");
   // Check every version first, so a missing version bump stops the release before any upload.
@@ -170,10 +173,17 @@ async function publishRelease({
     signCatalog({ dir: catalog, privateKey, key });
     log("Published catalog", (await publishCatalog({ dir: catalog, feed, key })).revision);
   } else log("The catalog is current.");
+  // Last, so Macs only hear about a release once everything it names can be downloaded.
+  signal?.throwIfAborted();
+  const archive = join(dist, "companion.tgz");
+  const dir = join(dist, "current");
+  const current = await publishCurrent({ dir, feed, pin, packed, archive, privateKey, key });
+  log(current ? "Published current release " + current.revision : "The release record is current.");
 }
 
 export async function localRelease({
   publish = false,
+  target,
   cwd = root,
   key = publicKey,
   build = buildRelease,
@@ -184,9 +194,14 @@ export async function localRelease({
   log = console.log,
 } = {}) {
   const revision = releaseRevision(cwd, publish);
-  const pin = readJSON(join(cwd, "integration/upstream.json"));
+  const baseline = readJSON(join(cwd, "integration/upstream.json"));
+  const pin = target ?? baseline;
   const version = versionOf(pin.tag);
-  if (resolve(version).commit !== pin.commit)
+  if (
+    pin.repo !== baseline.repo ||
+    (pin.tag === baseline.tag && pin.commit !== baseline.commit) ||
+    resolve(version).commit !== pin.commit
+  )
     throw Error("The pinned upstream tag moved. Inspect it first.");
   // Build scripts compare their own path with import.meta.url, so resolve the /var symlink.
   const temp = mkdtempSync(join(realpathSync(tmpdir()), "t3-local-release-"));
@@ -201,6 +216,8 @@ export async function localRelease({
     await build({ cwd: source, version, signal });
     signal?.throwIfAborted();
 
+    if (target && resolve(version).commit !== pin.commit)
+      throw Error("The upstream tag changed during the build.");
     if (releaseRevision(cwd, publish) !== revision)
       throw Error("The checkout changed during the build.");
     const dist = join(source, "dist");
@@ -208,6 +225,25 @@ export async function localRelease({
     if (built.tag !== pin.tag || built.commit !== pin.commit || built.hostDigest !== overlayId())
       throw Error("The built host does not match this checkout.");
     log("Checked host", version, hash(join(dist, "frontend.tgz")));
+    // The companion comes from the committed archive again, plus only the built tool pages.
+    const clean = join(temp, "companion");
+    mkdirSync(clean);
+    execFileSync("tar", ["-xf", archive, "-C", clean]);
+    for (const { id } of extensions)
+      cpSync(join(source, "plugins", id, "web/dist"), join(clean, "plugins", id, "web/dist"), {
+        recursive: true,
+      });
+    const packed = packCompanion({
+      source: clean,
+      archive: join(dist, "companion.tgz"),
+      revision,
+      builtAt: Number(
+        execFileSync("git", ["show", "-s", "--format=%ct", revision], { cwd, encoding: "utf8" }),
+      ),
+    });
+    if (packed.overlay !== built.hostDigest)
+      throw Error("The companion does not match the built host.");
+    log("Checked companion", revision.slice(0, 12), packed.companion.sha256);
     for (const { id, version } of extensions)
       log("Checked", id, version, hash(join(dist, "extensions", `${id}-${version}.t3ext`)));
     if (!publish) {
@@ -215,7 +251,18 @@ export async function localRelease({
       return;
     }
     const feed = openFeed();
-    await publishRelease({ dist, extensions, pin, revision, feed, readKey, key, signal, log });
+    await publishRelease({
+      dist,
+      extensions,
+      pin,
+      revision,
+      packed,
+      feed,
+      readKey,
+      key,
+      signal,
+      log,
+    });
   } finally {
     rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }

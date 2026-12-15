@@ -7,6 +7,8 @@ type Status = {
   build: string | null;
   pin: string;
   processing: boolean;
+  /** The companion is about to stop, replace itself and come back at a new address. */
+  restarting?: boolean;
 };
 type Request = (action?: string, body?: object) => Promise<Status>;
 const key = "t3-extensions:desktop-update";
@@ -50,11 +52,33 @@ export async function prepareRelease(
   return { version, build: state.build };
 }
 
+/**
+ * Waits for the companion to come back after it replaced itself. It returns with a new build, or
+ * with an error when it kept or restored the previous release.
+ */
+export async function waitForRestart(
+  build: string,
+  open = connect,
+  pause = delay,
+): Promise<Status> {
+  for (let attempts = 0; attempts < 90; attempts++) {
+    await pause(1000);
+    try {
+      const state = await (await open())();
+      if (state.phase === "idle" && (state.build !== build || state.error)) return state;
+    } catch {
+      // Offline until the new companion publishes its address.
+    }
+  }
+  throw Error("The companion did not come back. Start it again to finish or undo the update.");
+}
+
 export async function activateRelease(
   release: Release,
   current: string,
   request: Request,
   pause = delay,
+  restarted = waitForRestart,
 ) {
   if (release.version !== current) return false;
   const tag = "v" + current;
@@ -62,6 +86,7 @@ export async function activateRelease(
   if (state.phase === "idle" && state.pin !== tag) {
     if (state.processing || state.ready !== tag || state.build !== release.build) return false;
     state = await request("apply", { version: release.version, build: release.build });
+    if (state.restarting) state = await restarted(release.build);
   }
   for (let attempts = 0; state.phase === "applying" && attempts < 100; attempts++) {
     await pause(300);

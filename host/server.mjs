@@ -1,17 +1,28 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import { parseArgs } from "node:util";
+import {
+  confirmSwitch,
+  recordFailure,
+  restoreRelease,
+  resumeSwitch,
+  switching,
+  withLock,
+} from "../scripts/companion.mjs";
+import { applyRelease } from "../scripts/upstream.mjs";
 import { listCatalog } from "./catalog.mjs";
+import { createDiscovery } from "./discovery.mjs";
 import { HostError, describe } from "./errors.mjs";
 import { activatePending } from "./frontend.mjs";
 import { createLifecycle } from "./lifecycle.mjs";
 import { claimStore, readJSON, writePrivate } from "./owner.mjs";
 import { libraryAt } from "./projects.mjs";
-import { HOST_VERSION, readTools, root as repository } from "./registry.mjs";
+import { HOST_VERSION, readTools, root as repository, supportsHost } from "./registry.mjs";
 import { ORIGINS, createRelay } from "./relay.mjs";
 import { MAX_UPLOAD, isResource, mediaType, uploadLimit } from "./resources.mjs";
 import { createSessions, jsonRoute } from "./sessions.mjs";
@@ -237,17 +248,58 @@ export function start(root, connection, generationCli, enabled, updater = null, 
     : services.runtime;
   const list = async () => (injected ? runtime.list() : services.lifecycle.list());
   const revision = () => (injected ? runtime.revision() : services.store.revision());
+  const discovery =
+    services && options.discovery
+      ? createDiscovery({ ...options.discovery, extensions: () => services.store.list() })
+      : null;
   let closing;
 
-  async function updateRoute({ method, parts, read, reply }) {
+  const busyUpdate = (text = "Wait for media jobs to finish.") =>
+    new HostError(409, text, "EXTENSION_BUSY");
+  // A new companion replaces the built-in tools, so the rules for changing an extension apply.
+  async function checkRestart({ hostVersion }) {
+    if (await runtime.anyBusy()) throw busyUpdate();
+    for (const { id, name, enabled, source } of services?.store.list() ?? []) {
+      if (!enabled) continue;
+      if ((await runtime.pendingJobs(id)).some((job) => job.blocksLifecycle))
+        throw busyUpdate(`${name} has unfinished work. Finish or resolve it, then try again.`);
+      const { t3Host } = services.store.resolve(id).engines;
+      if (source === "installed" && hostVersion && !supportsHost(t3Host, hostVersion))
+        throw new HostError(
+          409,
+          `${name} does not support the new Tools release. Update or disable it first.`,
+          "INCOMPATIBLE_HOST",
+        );
+    }
+  }
+  async function updateRoute({ method, parts, read, reply, res }) {
     const processing = await runtime.anyBusy();
     const [action] = parts;
-    if (method === "GET" && !action) return reply({ ...updater.snapshot(), processing });
+    const state = () => ({
+      ...updater.snapshot(),
+      processing,
+      ...(discovery && { updates: discovery.snapshot() }),
+    });
+    if (method === "GET" && !action) return reply(state());
     if (method !== "POST" || parts.length !== 1) throw wrongMethod();
     const { version, current, build } = await read();
-    if (["apply", "stage"].includes(action) && processing)
-      throw new HostError(409, "Wait for media jobs to finish.", "EXTENSION_BUSY");
-    return reply(updater.begin(action, version, current, build), 202);
+    if (action === "check") {
+      await discovery?.check();
+      return reply(state());
+    }
+    if (["apply", "stage", "rollback"].includes(action) && processing) throw busyUpdate();
+    updater.begin(action, version, current, build);
+    if (updater.restarting()) {
+      // Changes are refused from here on, so look once more for work that had already started.
+      try {
+        await checkRestart(updater.snapshot());
+      } catch (error) {
+        updater.cancel();
+        throw error;
+      }
+      res.once("close", updater.commit);
+    }
+    return reply(state(), 202);
   }
 
   async function legacyId() {
@@ -298,7 +350,11 @@ export function start(root, connection, generationCli, enabled, updater = null, 
         return extensionRoute(services, context).finally(() => services.relay.recheck());
       if (area === "sessions") return sessionRoute(services, context);
       if (area === "mcp") return mcpRoute(services, context);
-      if (area === "catalog" && method === "GET") return reply({ extensions: await listCatalog() });
+      if (area === "catalog" && method === "GET") {
+        const entries = await listCatalog();
+        const supported = ({ engines }) => supportsHost(engines.t3Host);
+        return reply({ extensions: entries.map((e) => ({ ...e, supported: supported(e) })) });
+      }
       if (area === "commands" && rest.join("/") === "execute" && method === "POST") {
         const { command, projectId = "default", args = {} } = await read();
         if (!library.entries().some((item) => item.id === projectId))
@@ -360,11 +416,14 @@ export function start(root, connection, generationCli, enabled, updater = null, 
         "\nCustom frontend: " +
         NodePath.resolve(connection, ".."),
     );
+    options.onReady?.();
+    discovery?.start();
   }
   async function shutdown() {
     const url = server.listening ? address().url : null;
     for (const file of files)
       if (url && readJSON(file)?.url === url) NodeFS.rmSync(file, { force: true });
+    discovery?.stop();
     services?.sessions.close();
     await services?.relay.close();
     await runtime.close();
@@ -402,11 +461,76 @@ export function start(root, connection, generationCli, enabled, updater = null, 
   return server;
 }
 
+// Starts on an empty library and store, then stops. An update runs this before it installs anything.
+async function preflight() {
+  const temp = NodeFS.realpathSync(
+    NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-preflight-")),
+  );
+  const connection = NodePath.join(temp, "connection.json");
+  let server;
+  try {
+    await new Promise((resolve, reject) => {
+      const options = { storeDir: NodePath.join(temp, "store"), onReady: resolve };
+      const library = NodePath.join(temp, "library");
+      server = start(library, connection, undefined, undefined, null, options);
+      server.once("error", reject);
+      setTimeout(reject, 45000, Error("The companion did not become ready.")).unref();
+    });
+    const response = await fetch(readJSON(connection).url + "projects", { redirect: "error" });
+    const { extensions } = await response.json();
+    const failed = extensions?.find((item) => item.error);
+    if (!response.ok || !extensions || failed)
+      throw Error(failed?.error ?? "The companion could not open a project.");
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    NodeFS.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+// launchd starts the companion again after this exit code. So does supervise() in a terminal.
+const RESTART = 75;
+const supervised =
+  process.env.T3_COMPANION_SUPERVISED === "1" ||
+  process.env.XPC_SERVICE_NAME?.startsWith("local.t3-studio.companion.");
+
+// Keeps a foreground companion in the same terminal across an update.
+async function supervise(stopped = () => false) {
+  let child;
+  let failures = 0;
+  for (const event of ["SIGINT", "SIGTERM", "SIGHUP"])
+    process.on(event, () => child?.exitCode === null && child.kill(event));
+  while (!stopped()) {
+    child = NodeChildProcess.spawn(
+      process.execPath,
+      [...process.execArgv, NodeURL.fileURLToPath(import.meta.url), ...process.argv.slice(2)],
+      { stdio: "inherit", env: { ...process.env, T3_COMPANION_SUPERVISED: "1" } },
+    );
+    const code = await new Promise((resolve) => {
+      child.once("error", () => resolve(1));
+      child.once("close", (code) => resolve(code ?? 0));
+    });
+    if (code === RESTART) continue;
+    if (code === 0 || !switching()) {
+      process.exitCode = code;
+      return;
+    }
+    // This process still has the previous release in memory, so it can undo a switch that
+    // left the new companion unable to run at all.
+    if (++failures > 3) restoreRelease("The new release could not start.");
+  }
+}
+const restart = (stopped) => {
+  if (supervised) process.exit(RESTART);
+  return supervise(stopped);
+};
+
 async function main() {
   const { values, positionals } = parseArgs({
-    options: { store: { type: "string" } },
+    options: { store: { type: "string" }, preflight: { type: "boolean", default: false } },
     allowPositionals: true,
   });
+  if (values.preflight) return preflight();
+  if (resumeSwitch()) return restart();
   const connection = NodeURL.fileURLToPath(
     new URL("../Frontend/studio-connect.json", import.meta.url),
   );
@@ -429,16 +553,32 @@ async function main() {
     }
   }
   activatePending(NodePath.dirname(connection));
+  let stopping = false;
+  async function handoff(action) {
+    await new Promise((resolve) => server.close(resolve));
+    try {
+      withLock(() => applyRelease(action === "rollback"));
+    } catch (error) {
+      console.error(error.message);
+      recordFailure(error.message);
+    }
+    if (stopping) return;
+    process.removeAllListeners("SIGINT");
+    process.removeAllListeners("SIGTERM");
+    process.removeAllListeners("SIGHUP");
+    await restart(() => stopping);
+  }
   const server = start(
     NodePath.resolve(positionals[0] || NodePath.join(NodeOS.homedir(), "T3 Projects")),
     connection,
     undefined,
     undefined,
-    updates(),
-    { storeDir: values.store },
+    updates({ handoff }),
+    { storeDir: values.store, onReady: confirmSwitch, discovery: {} },
   );
   for (const event of ["SIGINT", "SIGTERM", "SIGHUP"])
     process.on(event, () => {
+      stopping = true;
       server.close();
       server.closeAllConnections();
     });

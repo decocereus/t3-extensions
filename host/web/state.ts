@@ -5,6 +5,7 @@ import type {
   Release,
   ResolvedCommand,
   ResolvedView,
+  UpdateStatus,
 } from "./types";
 
 const enabledOnly = (extensions: ExtensionSummary[]) => extensions.filter((item) => item.enabled);
@@ -99,10 +100,39 @@ export function findCatalogUpdate(
     .filter(
       (entry) =>
         entry.id === id &&
+        entry.supported !== false &&
         isNewer(entry.version, version) &&
         (!candidate || isNewer(entry.version, candidate.version)),
     )
     .sort((a, b) => compareSemver(b.version, a.version))[0];
+}
+
+export type UpdateStep =
+  | "none"
+  | "building"
+  | "installing"
+  | "reload"
+  | "install"
+  | "prepare"
+  | "manual";
+
+/**
+ * The next step for Tools on this desktop version. `mismatch` means the open frontend was built
+ * for another T3 version, so there is always something to repair.
+ */
+export function updateStep(
+  status: UpdateStatus | undefined,
+  version: string | undefined,
+  mismatch: boolean,
+): UpdateStep {
+  if (!version) return "none";
+  if (status?.phase === "building") return "building";
+  if (status?.phase === "applying") return "installing";
+  if (status?.ready === "v" + version) return "install";
+  if (mismatch && status?.pin === "v" + version) return "reload";
+  const release = status?.updates?.releases[version];
+  if (release?.kind === "manual") return "manual";
+  return release || mismatch ? "prepare" : "none";
 }
 
 /** Finds the version the user chose to review, or nothing once that digest is gone or in use. */

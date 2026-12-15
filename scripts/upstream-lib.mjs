@@ -167,7 +167,7 @@ function copyAsset(src, dst) {
 
 // Keep Electron's watched directory, any external directory link, and the live connection.
 // All chunks must be readable before the desktop watcher sees a new index.
-function replaceFiles(source, live, obsolete) {
+export function replaceFiles(source, live, obsolete) {
   const incoming = readJSON(join(source, receipt)).files;
   for (const key of Object.keys(incoming)) {
     if (key !== "index.html") copyAsset(join(source, key), join(live, key));

@@ -25,7 +25,9 @@ const routes = [
     matches: (release, { id, version }) =>
       release.kind === "extension" && release.id === id && release.version === version,
   },
-  { pattern: route(String.raw`/v2/catalog/(?<file>index\.json)`), catalog: true },
+  // Named only by the signed current record, which is uploaded after the archive.
+  { pattern: route(String.raw`/v2/companions/(?<file>${digest}\.tgz)`) },
+  { pattern: route(String.raw`/v2/(?:catalog|current)/(?<file>index\.json)`), index: true },
 ];
 const empty = (status) => new Response(null, { status });
 
@@ -37,8 +39,8 @@ function authorized(header, secret) {
   return a.length === b.length && crypto.subtle.timingSafeEqual(a, b);
 }
 
-// Returns an R2 condition, or null when the publisher did not say which catalog it read.
-function catalogCondition(headers) {
+// Returns an R2 condition, or null when the publisher did not say which index it read.
+function indexCondition(headers) {
   const match = headers.get("if-match");
   if (match !== null) {
     const etag = /^(?:W\/)?"([^"*]{1,128})"$/.exec(match)?.[1];
@@ -67,10 +69,10 @@ async function manifestStatus(bytes, size, { matches, extension }, params, key, 
 async function put(request, bucket, key, target, params) {
   const json = params.file.endsWith(".json");
   const size = Number(request.headers.get("content-length"));
-  const limit = target.catalog ? 1024 * 1024 : json ? 8192 : 95_000_000;
+  const limit = target.index ? 1024 * 1024 : json ? 8192 : 95_000_000;
   if (!Number.isSafeInteger(size) || size < 1 || size > limit) return empty(413);
-  if (target.catalog) {
-    const onlyIf = catalogCondition(request.headers);
+  if (target.index) {
+    const onlyIf = indexCondition(request.headers);
     if (!onlyIf) return empty(428);
     const saved = await bucket.put(key, request.body, { onlyIf });
     return empty(saved ? 200 : 412);
@@ -108,7 +110,7 @@ export default {
       headers: {
         "Content-Length": String(object.size),
         "Content-Type": params.file.endsWith(".json") ? "application/json" : "application/gzip",
-        // Compression in transit would weaken the ETag used to update the catalog.
+        // Compression in transit would weaken the ETag used to update an index.
         "Cache-Control": "private, no-store, no-transform",
         ETag: object.httpEtag,
         "X-Content-Type-Options": "nosniff",

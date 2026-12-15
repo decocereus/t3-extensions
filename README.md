@@ -9,6 +9,29 @@ Open **Tools** in the T3 Code desktop sidebar to start a tool thread or return t
 
 Clips can send an MP4 to Studio’s media bin in the same project. The transfer stays on disk. The user decides whether to add it to the timeline.
 
+[Explore the architecture](docs/architecture.html) in a browser. The diagrams work offline.
+
+## Connect on macOS
+
+Open **T3 Extensions** from Applications or Spotlight. On a new Mac, choose **Install and start**. The app installs its bundled tools under your home directory and starts two login items. You can close the window after setup. An existing managed installation keeps its projects and approvals.
+
+1. Choose **Copy frontend URL**. The address is `http://t3extensions.localhost:5733`.
+2. Save drafts in T3 Code Nightly. Choose **View → Use Custom Frontend…**, paste the address and choose **Trust and Use**.
+3. If T3 asks about the server identity, compare the fingerprint with the one in T3 Extensions. Cancel if they differ. A trusted frontend can run commands with your permissions.
+4. Open **Tools** in the sidebar to start a thread. Use **Extensions** to review individual updates.
+
+**Check for updates** checks the configured private feed. The app can prepare a compatible release and restart the companion after you confirm. The installer contains no feed credentials. A new Mac needs separate [feed enrollment](docs/releases.md).
+
+If the frontend stops responding, choose **View → Restore Bundled Frontend** in T3. Open **T3 Extensions → Recovery** and restart the frontend. If another program needs port 5733, use **Copy folder path** and paste it into the same T3 dialog.
+
+The URL works on this Mac only. The frontend service listens on IPv4 and IPv6 loopback. It signs T3's watch handshake and asset responses with a per-user key. It serves files from the managed frontend manifest and checks the local socket owner before returning the companion address. Keep the private key and connection files on this device.
+
+### Build the setup app
+
+On Apple Silicon with macOS 26 and the Swift toolchain, run `./script/build_and_run.sh`. Its input is an existing verified package under `~/Applications/T3 Studio/Studio`. Set `T3_SETUP_PACKAGE` to use a different clean release package with its own frontend, companion receipt, runtime and licenses. The build includes only the two manifests' file lists, the pin, runtime and licenses. Use `--build-only` for a bundle under `dist/`, or `--install --verify` to install in `~/Applications` and check that it launches.
+
+The default signature is ad hoc for local testing. Public distribution requires a signed and notarized build. The setup app and frontend login item update when you install a new setup app and open it. The companion updater manages the editor package separately.
+
 ## Start from source
 
 Use Node 26, Git, Vite+ 1.9.0 (`vp`), FFmpeg 9 with libx264, and FFprobe. The default T3 release tag and exact commit are in [upstream.json](integration/upstream.json).
@@ -26,9 +49,22 @@ In T3 Code choose **View → Use Custom Frontend**, select the generated `Fronte
 
 Only run one companion per build and one writer per library. Avoid sharing the same writable project with a separate installation. Use a copy of an existing Studio library to try a development build. Never publish the running Frontend folder, which contains a private connection file.
 
+## Get Tools updates
+
+Tools checks the private release feed when the companion starts and every six hours. It reads only signed metadata and downloads nothing by itself. When a newer release exists for your exact T3 version, **Update Tools** appears beside **Extensions**, even if T3 itself has not changed.
+
+1. Choose **Prepare update**. Tools downloads the companion and its matching frontend, checks their signatures and hashes, and starts the new companion once on an empty library. You can keep working.
+2. Save your work and choose **Install and restart**. The companion stops, switches both halves and starts again. T3 then reloads the window.
+
+The update waits for imports, exports and unfinished paid jobs. Your projects, installed extensions, settings and approvals stay in place. If the release changed Studio, its agent tools need a new approval, because an approval covers one exact version. If the new companion cannot start three times, the previous release comes back by itself. To go back later, use **Roll Back Tools.command** or `npm run upstream -- rollback`.
+
+Studio, Clips and other catalog extensions also update on their own. The same button shows **1 update** when one is available. Open **Extensions**, choose **Update**, and review the version before it runs.
+
+A source checkout never replaces its own files. Pull the latest commit and build instead. A package from before this feature has no `companion-release.json`, so install a newer package by hand once.
+
 ## Follow desktop updates
 
-Use T3’s usual **Update** button, including **Update Everything**, or install from Settings. Save drafts and finish media jobs before confirming the restart. On a Mac enrolled in the private release feed, Tools downloads and verifies a signed frontend for that exact T3 release and host code. Customers using the feed do not need Git or Vite+. Without an enrolled feed, Tools builds locally, which can take several minutes and several GB of temporary space. At startup the companion checks the running and installed versions and the prepared build before switching.
+Use T3’s usual **Update** button, including **Update Everything**, or install from Settings. Save drafts and finish media jobs before confirming the restart. On a Mac enrolled in the private release feed, Tools downloads and verifies a signed frontend for that exact T3 release. If the release also needs newer companion code, Tools updates both together after T3 restarts. Customers using the feed do not need Git or Vite+. Without an enrolled feed, Tools builds locally, which can take several minutes and several GB of temporary space. At startup the companion checks the running and installed versions and the prepared build before switching.
 
 [T3 loads custom frontends separately](https://t3.codes/docs/custom-frontends). If preparation fails, you can cancel or continue with the desktop update alone. If T3 installs a different release, or updates outside this flow, **Tools → Repair Tools** appears when versions differ. Choose **Prepare update**, then **Apply and reload**. Reloading can clear undo history in all windows.
 
@@ -48,7 +84,7 @@ npm run upstream -- rollback
 
 `npm run upstream -- sync` prepares and applies in one step. To target another machine or choose between desktop channels, pass `--version <exact-version>` to sync, or to both prepare and apply. Only use a release you trust. A source build runs upstream code locally. Inspect the resulting `integration/upstream.json` diff before committing it.
 
-A missing release tag, incompatible patch, failed check or changed build stops the update. Keep customizations in the host, integration patch or plugin sources. Direct edits inside Frontend are detected and left alone. For an older build without a manifest, stop the companion, keep the whole old installation as a backup and build in a new directory. Reopen the same project folder. Backups under `.updates/` exclude the private connection. Rollback restores only the custom frontend and its pin. The desktop app, settings, projects and enabled plugin sources stay in place.
+A missing release tag, incompatible patch, failed check or changed build stops the update. Keep customizations in the host, integration patch or plugin sources. Direct edits inside Frontend are detected and left alone. For an older build without a manifest, stop the companion, keep the whole old installation as a backup and build in a new directory. Reopen the same project folder. Backups under `.updates/` exclude the private connection. Rollback restores the last custom frontend and its pin. After a Tools release it also restores the companion and the built-in tools that came with it. The desktop app, settings and projects stay in place.
 
 ## Start a tool thread
 
@@ -58,7 +94,7 @@ The thread appears in the normal T3 sidebar. Creating it does not send a prompt 
 
 In a tool thread, **×** expands the chat. Reopen the editor from the chat header. While you stay in that thread, hiding the editor pauses playback and keeps your place. To turn the thread back into a regular chat, choose **Remove tool from thread** in the header menu. Your messages and media stay intact.
 
-To attach a tool to an existing conversation, open **Tools** in the thread header, choose the tool and media project, then click the pin labelled **Make this a tool thread**. Skip the pin to use the tool temporarily.
+To attach a tool to an existing conversation, choose **⋯ → Open with tool** in the thread header, choose the tool and media project, then click the pin labelled **Make this a tool thread**. Skip the pin to use the tool temporarily.
 
 ### Work across machines
 

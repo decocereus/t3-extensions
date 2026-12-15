@@ -8,10 +8,13 @@
     "build": "node scripts/build.mjs",
     "start": "node host/server.mjs",
     "ext": "node scripts/ext.mjs",
+    "release:watch": "node delivery/release-agent.mjs install",
+    "release:stop": "node delivery/release-agent.mjs stop",
+    "release:status": "node delivery/release-agent.mjs status",
     "release:local": "node delivery/local-release.mjs",
     "extensions:build": "node scripts/build-extensions.mjs",
     "plugins": "node scripts/plugins.mjs",
-    "test": "node --test 'host/*.test.mjs' 'plugins/studio/server/*.test.mjs' 'plugins/clips/server/*.test.mjs' 'delivery/*.test.mjs'"
+    "test": "node --test 'apps/setup/*.test.mjs' 'host/*.test.mjs' 'plugins/studio/server/*.test.mjs' 'plugins/clips/server/*.test.mjs' 'delivery/*.test.mjs'"
   },
   "engines": {
     "node": ">=26"

@@ -1,18 +1,6 @@
 name: Signed extensions
+# Publication runs on the publisher Mac. Never start a hosted runner automatically.
 on:
-  pull_request:
-  push:
-    branches: [main]
-    paths:
-      - 'plugins/**'
-      - 'packages/**'
-      - 'host/package.mjs'
-      - 'host/registry.mjs'
-      - 'scripts/build-extensions.mjs'
-      - 'delivery/extensions.mjs'
-      - 'delivery/feed.mjs'
-      - 'delivery/release.mjs'
-      - '.github/workflows/extensions.yml'
   workflow_dispatch:
 
 permissions:

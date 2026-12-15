@@ -5,6 +5,7 @@ import type {
   InstallRequest,
   Library,
   SessionDescriptor,
+  UpdateStatus,
 } from "./types";
 
 export type ApiError = Error & { status: number; code: string };
@@ -45,6 +46,11 @@ export const fetchLibrary = (base: string) => call<Library>(base, "projects");
 export const fetchExtensions = (base: string) => call<ExtensionsResponse>(base, "extensions");
 
 export const fetchCatalog = (base: string) => call<{ extensions: CatalogEntry[] }>(base, "catalog");
+
+export const fetchUpdates = (base: string) => call<UpdateStatus>(base, "upstream");
+
+export const runUpdate = (base: string, action: "check" | "prepare" | "apply", request: object) =>
+  call<UpdateStatus>(base, "upstream/" + action, request);
 
 export const installExtension = (base: string, request: InstallRequest) =>
   call<ExtensionSummary>(base, "extensions/install", request);

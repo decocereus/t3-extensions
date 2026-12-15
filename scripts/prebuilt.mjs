@@ -15,8 +15,8 @@ export const settings = join(
 );
 export const publicKey = readFileSync(join(root, "integration/release-public.pem"), "utf8");
 export const maxBytes = 95_000_000;
-export function overlayId() {
-  const inputs = [hash(join(root, "integration/t3.patch")), inventory(join(root, "host/web"))];
+export function overlayId(base = root) {
+  const inputs = [hash(join(base, "integration/t3.patch")), inventory(join(base, "host/web"))];
   return createHash("sha256").update(JSON.stringify(inputs)).digest("hex");
 }
 export function endpoint(url) {
@@ -25,8 +25,8 @@ export function endpoint(url) {
     throw Error("Expected a secure release origin.");
   return origin.origin;
 }
-export function releasePath(version) {
-  return "/v2/hosts/" + overlayId() + "/" + versionOf(version) + "/";
+export function releasePath(version, overlay = overlayId()) {
+  return "/v2/hosts/" + overlay + "/" + versionOf(version) + "/";
 }
 export function openEnvelope(envelope, key = publicKey) {
   const { release, signature } = envelope ?? {};
@@ -43,14 +43,14 @@ export function openEnvelope(envelope, key = publicKey) {
     throw Error("Invalid release signature. Nothing was changed.");
   return release;
 }
-export function authenticate(envelope, version, key = publicKey) {
+export function authenticate(envelope, version, key = publicKey, overlay = overlayId()) {
   const release = openEnvelope(envelope, key);
   if (
     release.format !== 2 ||
     release.kind !== "host" ||
     release.protocol !== 2 ||
     release.tag !== "v" + versionOf(version) ||
-    release.overlay !== overlayId() ||
+    release.overlay !== overlay ||
     !/^[a-f0-9]{40}$/.test(release.commit) ||
     !/^[a-f0-9]{64}$/.test(release.sha256) ||
     !Number.isSafeInteger(release.bytes) ||
@@ -73,24 +73,23 @@ export async function readLimited(body, limit) {
   return Buffer.concat(parts).toString("utf8");
 }
 
-export async function download(version, destination, config, request = fetch, key = publicKey) {
-  const base = endpoint(config.origin) + releasePath(version);
+export function client(config, request = fetch) {
+  const origin = endpoint(config.origin);
   if (!/^[a-f0-9]{64}$/.test(config.token)) throw Error("Invalid Tools download credential.");
-  const get = (path, ms) =>
-    request(base + path, {
+  return (path, ms) =>
+    request(origin + path, {
       headers: { Authorization: "Bearer " + config.token, "Accept-Encoding": "identity" },
       redirect: "error",
       signal: AbortSignal.timeout(ms),
     });
-  const index = await get("manifest.json", 12000);
-  if (index.status === 404) return null;
-  if (!index.ok) throw Error("Tools update service returned " + index.status + ".");
-  const release = authenticate(JSON.parse(await readLimited(index.body, 8192)), version, key);
-  const response = await get(release.sha256 + ".tgz", 180000);
+}
+
+// Unpacks an archive only after its size and hash match the signed release.
+export async function unpack(response, { sha256, bytes: expected }, destination) {
   if (
     !response.ok ||
     (response.headers.has("content-length") &&
-      Number(response.headers.get("content-length")) !== release.bytes)
+      Number(response.headers.get("content-length")) !== expected)
   )
     throw Error("The release download is unavailable or incomplete.");
   const archive = join(dirname(destination), "download.tgz");
@@ -101,29 +100,50 @@ export async function download(version, destination, config, request = fetch, ke
       async function* (source) {
         for await (const chunk of source) {
           bytes += chunk.length;
-          if (bytes > release.bytes) throw Error("Release exceeded its signed size.");
+          if (bytes > expected) throw Error("Release exceeded its signed size.");
           yield chunk;
         }
       },
       createWriteStream(archive, { flags: "wx", mode: 0o600 }),
     );
-    if (bytes !== release.bytes || hash(archive) !== release.sha256)
-      throw Error("Release checksum mismatch.");
+    if (bytes !== expected || hash(archive) !== sha256) throw Error("Release checksum mismatch.");
     mkdirSync(destination);
     execFileSync("/usr/bin/tar", ["-xzf", archive, "-C", destination], {
       env: { ...process.env, COPYFILE_DISABLE: "1" },
     });
-    const meta = verifyHost(destination, release.overlay);
-    if (
-      meta.tag !== release.tag ||
-      meta.commit !== release.commit ||
-      existsSync(join(destination, "studio-connect.json"))
-    )
-      throw Error("Unexpected frontend contents.");
-    return { repo, tag: meta.tag, commit: meta.commit };
   } finally {
     rmSync(archive, { force: true });
   }
+}
+
+// `expected` names the overlay and archive a current release record already vouched for.
+export async function download(
+  version,
+  destination,
+  config,
+  request = fetch,
+  key = publicKey,
+  expected = {},
+) {
+  const overlay = expected.overlay ?? overlayId();
+  const get = client(config, request);
+  const base = releasePath(version, overlay);
+  const index = await get(base + "manifest.json", 12000);
+  if (index.status === 404) return null;
+  if (!index.ok) throw Error("Tools update service returned " + index.status + ".");
+  const envelope = JSON.parse(await readLimited(index.body, 8192));
+  const release = authenticate(envelope, version, key, overlay);
+  if (expected.sha256 && expected.sha256 !== release.sha256)
+    throw Error("The frontend does not match the current release record.");
+  await unpack(await get(base + release.sha256 + ".tgz", 180000), release, destination);
+  const meta = verifyHost(destination, release.overlay);
+  if (
+    meta.tag !== release.tag ||
+    meta.commit !== release.commit ||
+    existsSync(join(destination, "studio-connect.json"))
+  )
+    throw Error("Unexpected frontend contents.");
+  return { repo, tag: meta.tag, commit: meta.commit };
 }
 
 export function configuredFeed() {

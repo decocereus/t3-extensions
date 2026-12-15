@@ -9,6 +9,7 @@ node("scripts/build-extensions.mjs", "--check");
 // plugins/ can also hold disabled, unreviewed installs whose tests must never run.
 node(
   "--test",
+  "apps/setup/*.test.mjs",
   "host/*-e2e.test.mjs",
   "plugins/studio/server/*.test.mjs",
   "plugins/clips/server/*.test.mjs",

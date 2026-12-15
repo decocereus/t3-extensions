@@ -8,11 +8,11 @@ Private Apple Silicon build for macOS 26
 3. In T3 Code Nightly choose View > Use Custom Frontend. Browse to the
    Frontend folder here and review the trust prompt.
 4. Choose Tools in the sidebar, select Studio or Clips and create a
-   thread. Reopen it from the sidebar. You can also open Tools in an
-   existing thread's header to keep your conversation beside the editor.
+   thread. Reopen it from the sidebar. In an existing chat, choose the three dots beside the thread
+   title, then Open with tool.
 5. In a tool thread, click Chat to see the conversation. Click X to
    expand chat and use the tool button in the header to reopen the editor.
-   To keep a tool in an existing chat, open Tools and click the pin.
+   To keep the tool in an existing chat, click the pin in its panel.
 6. Choose Extensions in the sidebar to manage tools without restarting T3.
 
 To switch back, choose View > Restore Bundled Frontend. Stop the local

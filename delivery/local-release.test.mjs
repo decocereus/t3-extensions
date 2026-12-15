@@ -2,11 +2,20 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { overlayId, releasePath } from "../scripts/prebuilt.mjs";
-import { repo, writeJSON } from "../scripts/upstream-lib.mjs";
+import { authenticateCurrent, companionPath, currentPath } from "../scripts/current.mjs";
+import { repo, root, writeJSON } from "../scripts/upstream-lib.mjs";
 import { catalogPath, extensionPath, packExtensions, sources } from "./extensions.mjs";
 import { createFeed } from "./feed.mjs";
 import { fakeRelease, origin, tokens } from "./fake-r2.mjs";
@@ -56,6 +65,15 @@ function setup(t) {
   writeFileSync(join(cwd, "dist/keep"), "existing");
   writeJSON(join(cwd, "integration/upstream.json"), pin);
   plugin("1.0.0");
+  for (const path of [
+    "host/web",
+    "host/server.mjs",
+    "integration/t3.patch",
+    "packaging",
+    "package.json",
+    "scripts",
+  ])
+    cpSync(join(root, path), join(cwd, path), { recursive: true });
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", join(dir, "origin.git")]);
   git("init", "-q", "-b", "main");
   git("remote", "add", "origin", join(dir, "origin.git"));
@@ -118,24 +136,48 @@ test("A dry run builds and cleans up without credentials", async (t) => {
   clean();
 });
 
-test("Publishing uploads the host, then extensions, then the catalog, and can be repeated", async (t) => {
-  const { options, clean, git, objects, puts } = setup(t);
+test("Publishing uploads the host, extensions, catalog, companion and release record in order", async (t) => {
+  const { options, clean, git, key, objects, puts } = setup(t);
   await localRelease({ ...options, publish: true });
   const paths = puts().map((r) => r.slice(4));
   const host = releasePath(version);
   const clips = extensionPath("clips", "1.0.0");
-  assert.equal(paths.length, 5);
+  const order = [currentPath, host, clips, catalogPath, "/v2/companions/"];
+  // The first request only asks whether the Worker serves the release record.
   assert.deepEqual(
-    paths.map((path) => [host, clips, catalogPath].findIndex((base) => path.startsWith(base))),
-    [0, 0, 1, 1, 2],
+    paths.map((path) => order.findIndex((base) => path.startsWith(base))),
+    [0, 1, 1, 2, 2, 3, 4, 0],
   );
+  const record = JSON.parse(objects.get(currentPath.slice(1)).bytes);
+  const { revision, releases } = authenticateCurrent(record, key);
+  assert.equal(revision, 1);
+  assert.equal(releases.length, 1);
+  assert.equal(releases[0].tag, pin.tag);
+  assert.equal(releases[0].companion.revision, git("rev-parse", "HEAD"));
+  assert.ok(objects.has(companionPath(releases[0].companion.sha256).slice(1)));
   const manifest = [...objects].find(([name]) => (host + "manifest.json").endsWith(name))[1];
   const { release } = JSON.parse(manifest.bytes);
   assert.equal(release.revision, git("rev-parse", "HEAD"));
   assert.equal(release.commit, pin.commit);
   await localRelease({ ...options, publish: true });
-  assert.equal(puts().length, 5);
+  // Only the Worker check repeats.
+  assert.equal(puts().length, paths.length + 1);
   clean();
+});
+
+test("An older Worker stops the release before anything is signed or uploaded", async (t) => {
+  const { options, objects } = setup(t);
+  const request = async (url, init) =>
+    new URL(url).pathname === currentPath
+      ? new Response(null, { status: 404 })
+      : assert.fail("Nothing else may be requested.");
+  const openFeed = () => createFeed({ origin, token: tokens.PUBLISH_TOKEN, request });
+  const readKey = () => assert.fail("The key must not be read.");
+  await assert.rejects(
+    localRelease({ ...options, publish: true, openFeed, readKey }),
+    /Deploy delivery\/worker\.mjs/,
+  );
+  assert.equal(objects.size, 0);
 });
 
 test("Changed contents under a published version stop before signing or uploading", async (t) => {
@@ -145,11 +187,12 @@ test("Changed contents under a published version stop before signing or uploadin
   state.text = "changed";
   const readKey = () => assert.fail("The key must not be read.");
   await assert.rejects(localRelease({ ...options, publish: true, readKey }), /Bump its version/);
-  assert.equal(puts().length, before);
+  assert.equal(puts().length, before + 1);
   plugin("1.0.1");
   commit();
   await localRelease({ ...options, publish: true });
-  assert.equal(puts().length, before + 3);
+  // Two Worker checks, the extension and its manifest, the catalog, the companion and the record.
+  assert.equal(puts().length, before + 7);
   clean();
 });
 
@@ -293,4 +336,30 @@ test("Build commands get no release credentials and stop with their children", a
   };
   for (let i = 0; i < 100 && alive(); i++) await new Promise((done) => setTimeout(done, 20));
   assert.equal(alive(), false);
+});
+
+test("a scheduled release builds the selected tag and leaves the checkout pin alone", async (t) => {
+  const { options, cwd, objects, key, clean } = setup(t);
+  const target = { ...pin, tag: "v0.1.18", commit: "d".repeat(40) };
+  await localRelease({
+    ...options,
+    publish: true,
+    target,
+    resolve: (v) => {
+      assert.equal(v, "0.1.18");
+      return target;
+    },
+    build: async (ctx) => {
+      await options.build(ctx);
+      assert.equal(ctx.version, "0.1.18");
+      writeFileSync(
+        join(ctx.cwd, "dist/pin.json"),
+        JSON.stringify({ ...target, hostDigest: overlayId() }),
+      );
+    },
+  });
+  assert.deepEqual(JSON.parse(readFileSync(join(cwd, "integration/upstream.json"))), pin);
+  const current = authenticateCurrent(JSON.parse(objects.get(currentPath.slice(1)).bytes), key);
+  assert.equal(current.releases[0].tag, target.tag);
+  clean();
 });

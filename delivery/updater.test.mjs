@@ -95,6 +95,7 @@ async function setup(t) {
     preload,
     `import { readFileSync } from "node:fs";
 globalThis.fetch = async (url) => {
+  if (url.endsWith("/v2/current/index.json")) return new Response(null, { status: 404 });
   const [version, file] = new URL(url).pathname.split("/").slice(-2);
   const suffix = file === "manifest.json" ? ".json" : ".tgz";
   return new Response(readFileSync(${JSON.stringify(feed + "/v")} + version + suffix));

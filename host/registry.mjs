@@ -93,6 +93,26 @@ export function supportsHost(range, version = HOST_VERSION) {
   if (!range.startsWith("^")) return want.every((part, index) => part === have[index]);
   return want[0] === have[0] && (have[1] > want[1] || (have[1] === want[1] && have[2] >= want[2]));
 }
+// Semantic Versioning precedence. Build metadata does not affect it.
+export function compareVersions(a, b) {
+  const [x, y] = [a, b].map((version) => {
+    if (!isVersion(version)) throw new ExtensionError("Invalid extension version.");
+    const [, core, pre] = /^([\d.]+)(?:-([^+]+))?/.exec(version);
+    return { core: core.split("."), pre: pre?.split(".") ?? [] };
+  });
+  const order = (p, q) => {
+    const [n, m] = [p, q].map((part) => /^\d+$/.test(part));
+    if (n && m) return Number(p) - Number(q);
+    if (n !== m) return n ? -1 : 1;
+    return p < q ? -1 : p > q ? 1 : 0;
+  };
+  for (let i = 0; i < 3; i++) if (order(x.core[i], y.core[i])) return order(x.core[i], y.core[i]);
+  if (!x.pre.length || !y.pre.length) return y.pre.length - x.pre.length;
+  for (let i = 0; i < Math.min(x.pre.length, y.pre.length); i++)
+    if (order(x.pre[i], y.pre[i])) return order(x.pre[i], y.pre[i]);
+  return x.pre.length - y.pre.length;
+}
+
 export const isRange = (value) => typeof value === "string" && RANGE.test(value);
 
 function fail(message) {
