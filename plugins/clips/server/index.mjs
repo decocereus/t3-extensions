@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rename, rm, readdir, readFile, writeFile, lstat } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, readdir, readFile, stat, writeFile, lstat } from "node:fs/promises";
 import { createReadStream } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -108,27 +109,48 @@ export function open({ project, deliver, fetchVideo = download, jobsChanged }) {
     await mkdir(folder, { recursive: true });
     if (!(await lstat(folder)).isDirectory()) throw Error("Use a local Clips folder.");
   }
+  const batchCache = new Map();
+  async function readBatch(id) {
+    const file = join(folder, id, "clips.json");
+    let info;
+    try {
+      info = await stat(file, { bigint: true });
+    } catch {
+      batchCache.delete(id);
+      return null;
+    }
+    const stamp = `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
+    const cached = batchCache.get(id);
+    if (cached && cached.stamp === stamp) return cached.batch;
+    try {
+      const batch = JSON.parse(await readFile(file, "utf8"));
+      const valid =
+        batch.id === id &&
+        Number.isFinite(batch.created) &&
+        Array.isArray(batch.clips) &&
+        batch.clips.every(
+          (c) =>
+            validClip.test(c?.name) && Number.isFinite(c.start) && Number.isFinite(c.duration),
+        )
+          ? batch
+          : null;
+      batchCache.set(id, { stamp, batch: valid });
+      return valid;
+    } catch {
+      batchCache.set(id, { stamp, batch: null });
+      return null;
+    }
+  }
   async function list() {
     await checkFolder();
-    const batches = [];
-    for (const item of await readdir(folder, { withFileTypes: true })) {
-      if (!item.isDirectory() || !validRun.test(item.name)) continue;
-      try {
-        const batch = JSON.parse(await readFile(join(folder, item.name, "clips.json"), "utf8"));
-        if (
-          batch.id === item.name &&
-          Number.isFinite(batch.created) &&
-          Array.isArray(batch.clips) &&
-          batch.clips.every(
-            (c) =>
-              validClip.test(c?.name) && Number.isFinite(c.start) && Number.isFinite(c.duration),
-          )
-        )
-          batches.push(batch);
-      } catch {
-        continue;
-      }
+    const entries = (await readdir(folder, { withFileTypes: true })).filter(
+      (item) => item.isDirectory() && validRun.test(item.name),
+    );
+    const seen = new Set(entries.map((item) => item.name));
+    if (batchCache.size > seen.size) {
+      for (const key of batchCache.keys()) if (!seen.has(key)) batchCache.delete(key);
     }
+    const batches = (await Promise.all(entries.map((item) => readBatch(item.name)))).filter(Boolean);
     return batches.sort((a, b) => b.created - a.created);
   }
   async function resolveClipFile(id, file) {
@@ -201,12 +223,21 @@ export function open({ project, deliver, fetchVideo = download, jobsChanged }) {
         throw Error("Choose a playable video and a start time inside its duration.");
       job.stage = "Cutting";
       notifyJobs();
-      const clips = [];
+      const specs = [];
       for (let i = 0; i < count; i++) {
         const at = start + i * length;
         const seconds = Math.min(length, duration - at);
         if (seconds < 0.04) break;
-        const name = "clip-" + (i + 1) + ".mp4";
+        specs.push({ index: i, name: "clip-" + (i + 1) + ".mp4", at, seconds });
+      }
+      if (!specs.length) throw Error("There is no usable footage after this start time.");
+      const cpus = availableParallelism?.() ?? 4;
+      const workers = Math.min(specs.length, Math.max(1, Math.min(3, Math.floor(cpus / 2) || 1)));
+      const perWorkerThreads = String(Math.max(2, Math.floor(cpus / workers)));
+      const clips = new Array(specs.length);
+      let cursor = 0;
+      let completed = 0;
+      const cutOne = async ({ index, name, at, seconds }) => {
         const path = join(temp, name);
         await execute(
           "ffmpeg",
@@ -234,7 +265,7 @@ export function open({ project, deliver, fetchVideo = download, jobsChanged }) {
             "-preset",
             "veryfast",
             "-threads",
-            "4",
+            perWorkerThreads,
             "-c:a",
             "aac",
             "-movflags",
@@ -259,10 +290,18 @@ export function open({ project, deliver, fetchVideo = download, jobsChanged }) {
           { signal: deadline },
         );
         if (!(Number(check.stdout) > 0)) throw Error("No video frames in this range.");
-        clips.push({ name, start: at, duration: seconds });
-        job.completed = clips.length;
-      }
-      if (!clips.length) throw Error("There is no usable footage after this start time.");
+        clips[index] = { name, start: at, duration: seconds };
+        completed++;
+        job.completed = completed;
+      };
+      await Promise.all(
+        Array.from({ length: workers }, async () => {
+          while (cursor < specs.length) {
+            const spec = specs[cursor++];
+            await cutOne(spec);
+          }
+        }),
+      );
       await rm(source);
       const result = { id, created: Date.now(), clips };
       await writeFile(join(temp, "clips.json"), JSON.stringify(result, null, 2) + "\n", {
@@ -378,10 +417,11 @@ export function open({ project, deliver, fetchVideo = download, jobsChanged }) {
           "Content-Type": "video/mp4",
           "Content-Length": length,
           "Accept-Ranges": "bytes",
+          "Cache-Control": "private, max-age=3600",
           ...(range ? { "Content-Range": `bytes ${bounds.start}-${bounds.end}/${size}` } : {}),
         };
         res.writeHead(range ? 206 : 200, headers);
-        if (req.method === "HEAD" || length === 0) return res.end();
+        if (req.method === "HEAD" || req.t3HeadOnly || length === 0) return res.end();
         const stream = createReadStream(path, { start: bounds.start, end: bounds.end });
         res.on("close", () => stream.destroy());
         stream.on("error", () => res.destroy());

@@ -113,16 +113,13 @@ export function createSessions({
       if (data !== undefined && (!data || typeof data !== "object" || Array.isArray(data)))
         throw new HostError(400, "Request data must be an object.");
       const { extensionId, projectId, sid } = session;
-      const result = await runtime.rpc(extensionId, {
+      return runtime.rpc(extensionId, {
         projectId,
         method,
         route,
         data,
         viewInstanceId: sid,
       });
-      if (Buffer.byteLength(JSON.stringify(result ?? null)) > MAX_REPLY)
-        throw new HostError(413, "This reply is too large.");
-      return result;
     },
     async "commands.execute"(session, { command, args = {} }) {
       unlocked();
@@ -225,6 +222,7 @@ export function createSessions({
       const path = parts.join("/");
       if (!isResource(path)) throw new HostError(404, "Not found.");
       allow(session, "resource.read");
+      res.setHeader("Cache-Control", "private, max-age=3600");
       return runtime.stream(session.extensionId, {
         projectId: session.projectId,
         route: path,
@@ -295,6 +293,19 @@ export function createSessions({
       revoke(find(sid));
     },
     async rpc(sid, { method, params = {} } = {}) {
+      const result = await this._runRpc(sid, { method, params });
+      if (method === "rpc" && Buffer.byteLength(JSON.stringify(result)) > MAX_REPLY)
+        throw new HostError(413, "This reply is too large.");
+      return result;
+    },
+    async rpcJson(sid, { method, params = {} } = {}) {
+      const result = await this._runRpc(sid, { method, params });
+      const json = JSON.stringify(result);
+      if (method === "rpc" && Buffer.byteLength(json) > MAX_REPLY)
+        throw new HostError(413, "This reply is too large.");
+      return `{"result":${json}}`;
+    },
+    async _runRpc(sid, { method, params = {} } = {}) {
       const session = find(sid);
       if (!Object.hasOwn(methods, method)) throw new HostError(404, "Unknown method.");
       if (!params || typeof params !== "object" || Array.isArray(params))
@@ -316,6 +327,7 @@ export function createSessions({
         await route(req, res);
       } catch (error) {
         if (res.headersSent) return res.destroy();
+        res.setHeader("Cache-Control", "no-store");
         const { status, ...body } = describe(error);
         res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
         // Discard an unread upload, so the view sees this reply and not a broken connection.

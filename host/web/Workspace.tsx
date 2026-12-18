@@ -90,7 +90,16 @@ export default function Workspace(props: Props) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reconnect when the local companion restarts.
   useEffect(() => {
     let live = true;
+    let connected = false;
+    let timer: number | undefined;
+    const schedule = () => {
+      if (!live || document.hidden) return;
+      window.clearTimeout(timer);
+      // Poll rapidly while disconnected; back off once connected since tool polls detect restarts.
+      timer = window.setTimeout(() => void connect(), connected ? 15000 : 3500);
+    };
     async function connect() {
+      if (!live || document.hidden) return;
       try {
         const info = (await fetch("./studio-connect.json", { cache: "no-store" }).then((r) =>
           r.json(),
@@ -101,22 +110,30 @@ export default function Workspace(props: Props) {
         ) {
           throw Error("Invalid companion connection.");
         }
+        connected = true;
         if (live) {
           setUrl(info.url);
           setOffline(false);
         }
       } catch {
+        connected = false;
         if (live) {
           setOffline(true);
           setUrl("");
         }
       }
+      schedule();
     }
+    const onVisibility = () => {
+      if (document.hidden) window.clearTimeout(timer);
+      else void connect();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     void connect();
-    const timer = window.setInterval(() => void connect(), 3500);
     return () => {
       live = false;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
@@ -449,8 +466,18 @@ function ToolWorkspace({ library, ...props }: ToolHostProps & { library: ToolLib
   const poll = useEffectEvent(refreshQuietly);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Polls the companion, because the CLI and crashed workers also change extensions.
   useEffect(() => {
-    const timer = window.setInterval(() => poll(), POLL_MS);
-    return () => window.clearInterval(timer);
+    const tick = () => {
+      if (!document.hidden) poll();
+    };
+    const onVisibility = () => {
+      if (!document.hidden) poll();
+    };
+    const timer = window.setInterval(tick, POLL_MS);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   const commands = collectCommands(extensions);
@@ -737,8 +764,18 @@ function Tools({ library, ...props }: HostProps & { library: Library }) {
   const poll = useEffectEvent(refreshQuietly);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Polls the companion, because the CLI and crashed workers also change extensions.
   useEffect(() => {
-    const timer = window.setInterval(() => poll(), POLL_MS);
-    return () => window.clearInterval(timer);
+    const tick = () => {
+      if (!document.hidden) poll();
+    };
+    const onVisibility = () => {
+      if (!document.hidden) poll();
+    };
+    const timer = window.setInterval(tick, POLL_MS);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   const views = collectViews(extensions);

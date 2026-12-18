@@ -34,22 +34,29 @@ export default function Clips({ url, available, visible = true, openTool }: Tool
   // Follow running clips after the user switches tools or reopens the panel.
   useEffect(() => {
     let stopped = false;
-    let timer: number;
+    let timer: number | undefined;
     async function refresh() {
+      if (stopped || document.hidden) return;
       try {
         const next = await call<State>(url, "state");
         if (!stopped) {
           setState(next);
-          if (next.job || busy) timer = window.setTimeout(refresh, 750);
+          if ((next.job || busy) && !document.hidden) timer = window.setTimeout(refresh, 750);
         }
       } catch (e) {
         if (!stopped) setError(message(e));
       }
     }
+    const onVisibility = () => {
+      if (document.hidden) clearTimeout(timer);
+      else void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     void refresh();
     return () => {
       stopped = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [url, busy]);
   const locked = busy || !!state?.job;
@@ -248,7 +255,7 @@ export default function Clips({ url, available, visible = true, openTool }: Tool
           {!state.batches.length && (
             <p>Your clips will appear here. The original timeline stays unchanged.</p>
           )}
-          {state.batches.map((batch) => (
+          {state.batches.map((batch, batchIndex) => (
             <article key={batch.id}>
               <time>{new Date(batch.created).toLocaleString()}</time>
               <div className={styles.grid}>
@@ -261,7 +268,7 @@ export default function Clips({ url, available, visible = true, openTool }: Tool
                     <div key={video}>
                       <video
                         controls
-                        preload="metadata"
+                        preload={batchIndex === 0 ? "metadata" : "none"}
                         playsInline
                         src={video}
                         onPlay={(e) => {

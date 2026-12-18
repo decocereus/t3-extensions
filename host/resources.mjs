@@ -117,8 +117,10 @@ export function contentPolicy(origin, token) {
 }
 
 async function assetPath(dir, entry, parts) {
-  let path = join(dir, dirname(entry));
+  const baseDir = join(dir, dirname(entry));
+  let path = baseDir;
   if (!parts.length) throw missing();
+  let lastInfo = null;
   for (const part of parts) {
     let name;
     try {
@@ -130,20 +132,23 @@ async function assetPath(dir, entry, parts) {
     path = join(path, name);
     const info = await lstat(path).catch(() => null);
     if (!info || info.isSymbolicLink()) throw missing();
+    lastInfo = info;
   }
-  const root = await realpath(join(dir, dirname(entry))).catch(() => null);
-  const actual = await realpath(path).catch(() => null);
+  const type = types[extname(basename(path)).toLowerCase()];
+  if (!lastInfo?.isFile() || !type) throw missing();
+  const [root, actual] = await Promise.all([
+    realpath(baseDir).catch(() => null),
+    realpath(path).catch(() => null),
+  ]);
   if (!root || !actual?.startsWith(root + sep)) throw missing();
-  const info = await lstat(actual);
-  const type = types[extname(basename(actual)).toLowerCase()];
-  if (!info.isFile() || !type) throw missing();
-  return { path: actual, size: info.size, type };
+  return { path: actual, size: lastInfo.size, type };
 }
 
 export async function serveAsset({ dir, entry, parts, req, res, signal }) {
   const { path, size, type } = await assetPath(dir, entry, parts);
   const range = parseRange(req.headers.range, size);
   res.setHeader("Accept-Ranges", "bytes");
+  if (type !== "text/html; charset=utf-8") res.setHeader("Cache-Control", "private, max-age=3600");
   if (range === false) {
     res.setHeader("Content-Range", "bytes */" + size);
     throw new HostError(416, "This byte range is not available.");

@@ -92,16 +92,41 @@ export default function ToolsHome({
   useEffect(() => {
     let live = true;
     let timer: number | undefined;
-    const poll = async () => {
-      const next = await read();
-      if (!live) return;
-      setCompanion((current) => settle(current, next));
-      timer = window.setTimeout(poll, POLL_MS);
+    let readyBase: string | undefined;
+    const schedule = () => {
+      if (!live || document.hidden) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void poll(), POLL_MS);
     };
+    const poll = async () => {
+      if (!live || document.hidden) return;
+      let next: Companion;
+      if (readyBase) {
+        try {
+          const library = await fetchLibrary(readyBase);
+          next = { status: "ready", base: readyBase, library };
+        } catch {
+          readyBase = undefined;
+          next = await read();
+        }
+      } else {
+        next = await read();
+      }
+      if (!live) return;
+      readyBase = next.status === "ready" ? next.base : undefined;
+      setCompanion((current) => settle(current, next));
+      schedule();
+    };
+    const onVisibility = () => {
+      if (document.hidden) window.clearTimeout(timer);
+      else void poll();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     void poll();
     return () => {
       live = false;
       window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 

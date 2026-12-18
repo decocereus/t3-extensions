@@ -1,7 +1,7 @@
 import styles from "./studio.module.css";
 import { resourceUrl } from "@t3/sdk";
 import { ToolButton } from "@t3/sdk/ui";
-import { useRef, useEffect, useState, type PointerEvent } from "react";
+import { memo, useMemo, useRef, useEffect, useState, type PointerEvent } from "react";
 import {
   Scan,
   Copy,
@@ -19,33 +19,93 @@ type Props = {
   state: Snapshot;
   url: string;
   time: number;
+  liveTime: () => number;
+  subscribe: (listener: (t: number) => void) => () => void;
   seek: (time: number) => void;
   preview: (time: number) => void;
   edit: (clips: Clip[], time: number) => void;
   disabled: boolean;
 };
-export function Timeline({ state, url, time, seek, edit, disabled, preview }: Props) {
+export const Timeline = memo(function Timeline({
+  state,
+  url,
+  time,
+  liveTime,
+  subscribe,
+  seek,
+  edit,
+  disabled,
+  preview,
+}: Props) {
   const track = useRef<HTMLDivElement>(null);
+  const lineRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const metrics = useRef({ lineWidth: 0, scrollWidth: 0, clientWidth: 0 });
   const [zoom, setZoom] = useState(1);
   const [trim, setTrim] = useState<{ index: number; field: "start" | "end"; value: number }>();
-  const { clips, total } = layout(state.cut);
+  const { clips, total } = useMemo(() => layout(state.cut), [state.cut]);
+  const assetMap = useMemo(
+    () => new Map(state.assets.map((a) => [a.id, a])),
+    [state.assets],
+  );
   const list = state.cut.clips;
   const image = (asset: string, at: number | "wave") =>
     `url(${resourceUrl(url, "timeline-image/" + asset + "/" + at)})`;
-  const fraction = total ? time / total : 0;
-  // Keep the playhead inside the scrolled timeline during playback and zoom.
+
+  // Measure track and line widths only on resize/zoom, avoiding per-frame layout reads.
   useEffect(() => {
+    const trackNode = track.current;
+    const lineNode = lineRef.current;
+    if (!trackNode || !lineNode) return;
+    const measure = () => {
+      metrics.current = {
+        lineWidth: lineNode.clientWidth,
+        scrollWidth: trackNode.scrollWidth,
+        clientWidth: trackNode.clientWidth,
+      };
+      if (headRef.current && total > 0) {
+        const fraction = Math.max(0, Math.min(1, liveTime() / total));
+        headRef.current.style.transform = `translate3d(${fraction * metrics.current.lineWidth}px, 0, 0)`;
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(trackNode);
+    observer.observe(lineNode);
+    return () => observer.disconnect();
+  }, [zoom, total, liveTime]);
+
+  const placeHead = (seconds: number) => {
+    if (total <= 0) return;
+    const fraction = Math.max(0, Math.min(1, seconds / total));
+    const { lineWidth, scrollWidth, clientWidth } = metrics.current;
+    if (headRef.current) {
+      headRef.current.style.transform = `translate3d(${fraction * lineWidth}px, 0, 0)`;
+    }
     const node = track.current;
-    if (!node || zoom === 1) return;
-    const x = fraction * (node.scrollWidth - 30);
-    if (x < node.scrollLeft || x > node.scrollLeft + node.clientWidth - 30)
-      node.scrollLeft = Math.max(0, x - node.clientWidth * 0.35);
-  }, [fraction, zoom]);
+    if (node && zoom > 1 && scrollWidth > 30) {
+      const x = fraction * (scrollWidth - 30);
+      if (x < node.scrollLeft || x > node.scrollLeft + clientWidth - 30)
+        node.scrollLeft = Math.max(0, x - clientWidth * 0.35);
+    }
+  };
+
+  // Keep the playhead synced on discrete time/zoom updates.
+  useEffect(() => {
+    placeHead(time);
+  }, [time, zoom, total]);
+
+  // GPU-composited playhead movement during playback without React re-renders.
+  useEffect(() => {
+    return subscribe((now) => {
+      placeHead(now);
+    });
+  }, [subscribe, zoom, total]);
 
   const current = clips.find((c) => time < c.until) ?? clips.at(-1);
   const index = current?.index ?? -1;
-  const asset = state.assets.find((a) => a.id === current?.asset);
-  const splitAt = current ? roundTime(current.start + time - current.offset) : 0;
+  const asset = current ? assetMap.get(current.asset) : undefined;
+  const splitAt = current ? roundTime(current.start + liveTime() - current.offset) : 0;
   function replace(items: Clip[], pos = current?.offset ?? 0) {
     edit([...list.slice(0, index), ...items, ...list.slice(index + 1)], pos);
   }
@@ -62,7 +122,7 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
     replace(
       [{ ...item, [field]: v }],
       field === "volume"
-        ? time
+        ? liveTime()
         : field === "end"
           ? current.offset + v - item.start - 0.04
           : current.offset,
@@ -81,7 +141,8 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
     const field = (e.target as HTMLElement).dataset.trim;
     line.focus({ preventScroll: true });
     line.setPointerCapture(e.pointerId);
-    if (field) seek(time);
+    const initialTime = liveTime();
+    if (field) seek(initialTime);
     let value: number | undefined;
     const update = (x: number) => {
       if (current && asset && (field === "start" || field === "end")) {
@@ -105,10 +166,112 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
     };
     line.onpointercancel = () => {
       done();
-      seek(time);
+      seek(initialTime);
     };
     if (!field) update(e.clientX);
   }
+
+  const ruler = useMemo(
+    () => (
+      <div className={styles["st-ruler"]}>
+        {Array.from({ length: zoom * 6 }, (_, i) => (
+          <span key={i}>
+            {timecode((total * i) / (zoom * 6)).slice(total >= 3600 ? 0 : 3, -3)}
+          </span>
+        ))}
+      </div>
+    ),
+    [zoom, total],
+  );
+
+  const lane = useMemo(
+    () => (
+      <div className={styles["st-lane"]}>
+        {clips.map((c) => {
+          const a = assetMap.get(c.asset)!;
+          const selected = index === c.index;
+          const start = trim?.index === c.index && trim.field === "start" ? trim.value : c.start;
+          const end = trim?.index === c.index && trim.field === "end" ? trim.value : c.end;
+          return (
+            <div
+              key={c.index}
+              className={styles["st-clip"]}
+              data-selected={selected}
+              style={{
+                left: (100 * (c.offset + start - c.start)) / total + "%",
+                width: (100 * (end - start)) / total + "%",
+                backgroundImage: [
+                  image(a.id, Math.floor((c.start + c.end) * 500)),
+                  `url(${resourceUrl(url, "media/" + a.id + "/strip.jpg")})`,
+                ].join(),
+                backgroundSize: "cover,800% 100%",
+                backgroundPosition: "center, left",
+              }}
+            >
+              {a.audio && (
+                <div
+                  className={styles.wave}
+                  style={{
+                    maskImage: image(a.id, "wave"),
+                    maskSize: (100 * a.duration) / (end - start) + "% 100%",
+                    maskPosition:
+                      (a.duration <= end - start
+                        ? 0
+                        : (start / (a.duration - (end - start))) * 100) + "% center",
+                    transform: `scaleY(${c.volume})`,
+                  }}
+                />
+              )}
+              <span>
+                {trim?.index === c.index ? timecode(trim.value) : c.index + 1 + " · " + a.name}
+              </span>
+              {selected && (
+                <>
+                  <b data-trim="start" />
+                  <b data-trim="end" />
+                </>
+              )}
+            </div>
+          );
+        })}
+        {!clips.length && "Add a clip from Media to start editing"}
+      </div>
+    ),
+    [clips, assetMap, index, trim, total, url],
+  );
+
+  const soundtrackBars = useMemo(
+    () =>
+      total > 0
+        ? state.cut.soundtracks?.map((t) =>
+            t.offset >= total ? null : (
+              <div
+                key={t.id}
+                className={styles.musicBar}
+                style={{
+                  left: (t.offset / total) * 100 + "%",
+                  width: (Math.min(total - t.offset, t.end - t.start) / total) * 100 + "%",
+                  backgroundImage: image(t.asset, "wave"),
+                  opacity: t.volume === 0 ? 0.25 : 1,
+                }}
+              />
+            ),
+          )
+        : null,
+    [state.cut.soundtracks, total, url],
+  );
+
+  const shotOptions = useMemo(
+    () =>
+      clips.map((c) => (
+        <option key={c.index} value={c.index}>
+          Shot {c.index + 1} / {clips.length} · {timecode(c.offset)} ·{" "}
+          {assetMap.get(c.asset)?.name}
+        </option>
+      )),
+    [clips, assetMap],
+  );
+
   return (
     <>
       <fieldset className={styles["st-tools"]} disabled={disabled}>
@@ -117,12 +280,14 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
           disabled={!current || splitAt - current.start < 0.04 || current.end - splitAt < 0.04}
           onClick={() => {
             const c = list[index]!;
+            const now = liveTime();
+            const cutPoint = roundTime(c.start + now - current!.offset);
             replace(
               [
-                { ...c, end: splitAt },
-                { ...c, start: splitAt },
+                { ...c, end: cutPoint },
+                { ...c, start: cutPoint },
               ],
-              time + 0.001,
+              now + 0.001,
             );
           }}
         >
@@ -170,6 +335,7 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
       </fieldset>
       <div ref={track} className={styles["st-track"]}>
         <div
+          ref={lineRef}
           role="slider"
           aria-label="Timeline playhead"
           tabIndex={0}
@@ -180,82 +346,10 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
           style={{ width: zoom * 100 + "%" }}
           onPointerDown={drag}
         >
-          <div className={styles["st-ruler"]}>
-            {Array.from({ length: zoom * 6 }, (_, i) => (
-              <span key={i}>
-                {timecode((total * i) / (zoom * 6)).slice(total >= 3600 ? 0 : 3, -3)}
-              </span>
-            ))}
-          </div>
-          <div className={styles["st-lane"]}>
-            {clips.map((c) => {
-              const a = state.assets.find((item) => item.id === c.asset)!;
-              const selected = index === c.index;
-              const start =
-                trim?.index === c.index && trim.field === "start" ? trim.value : c.start;
-              const end = trim?.index === c.index && trim.field === "end" ? trim.value : c.end;
-              return (
-                <div
-                  key={c.index}
-                  className={styles["st-clip"]}
-                  data-selected={selected}
-                  style={{
-                    left: (100 * (c.offset + start - c.start)) / total + "%",
-                    width: (100 * (end - start)) / total + "%",
-                    backgroundImage: [
-                      image(a.id, Math.floor((c.start + c.end) * 500)),
-                      `url(${resourceUrl(url, "media/" + a.id + "/strip.jpg")})`,
-                    ].join(),
-                    backgroundSize: "cover,800% 100%",
-                    backgroundPosition: "center, left",
-                  }}
-                >
-                  {a.audio && (
-                    <div
-                      className={styles.wave}
-                      style={{
-                        maskImage: image(a.id, "wave"),
-                        maskSize: (100 * a.duration) / (end - start) + "% 100%",
-                        maskPosition:
-                          (a.duration <= end - start
-                            ? 0
-                            : (start / (a.duration - (end - start))) * 100) + "% center",
-                        transform: `scaleY(${c.volume})`,
-                      }}
-                    />
-                  )}
-                  <span>
-                    {trim?.index === c.index ? timecode(trim.value) : c.index + 1 + " · " + a.name}
-                  </span>
-                  {selected && (
-                    <>
-                      <b data-trim="start" />
-                      <b data-trim="end" />
-                    </>
-                  )}
-                </div>
-              );
-            })}
-            {!clips.length && "Add a clip from Media to start editing"}
-          </div>
-          {total > 0 &&
-            state.cut.soundtracks?.map((t) =>
-              t.offset >= total ? null : (
-                <div
-                  key={t.id}
-                  className={styles.musicBar}
-                  style={{
-                    left: (t.offset / total) * 100 + "%",
-                    width: (Math.min(total - t.offset, t.end - t.start) / total) * 100 + "%",
-                    backgroundImage: image(t.asset, "wave"),
-                    opacity: t.volume === 0 ? 0.25 : 1,
-                  }}
-                />
-              ),
-            )}
-          {!!total && (
-            <div className={styles["st-head"]} style={{ left: (time / total) * 100 + "%" }} />
-          )}
+          {ruler}
+          {lane}
+          {soundtrackBars}
+          {!!total && <div ref={headRef} className={styles["st-head"]} />}
         </div>
       </div>
       <fieldset className={styles["st-inspector"]} disabled={!current || disabled}>
@@ -265,12 +359,7 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
             value={index}
             onChange={(e) => seek(clips[+e.target.value]!.offset)}
           >
-            {clips.map((c) => (
-              <option key={c.index} value={c.index}>
-                Shot {c.index + 1} / {clips.length} · {timecode(c.offset)} ·{" "}
-                {state.assets.find((a) => a.id === c.asset)?.name}
-              </option>
-            ))}
+            {shotOptions}
           </select>
         )}
         {(["start", "end"] as const).map((field) => (
@@ -329,4 +418,4 @@ export function Timeline({ state, url, time, seek, edit, disabled, preview }: Pr
       </fieldset>
     </>
   );
-}
+});

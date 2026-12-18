@@ -37,7 +37,11 @@ const errorCode = (error: unknown) =>
 export const isSessionGone = (error: unknown) =>
   ["SESSION_NOT_FOUND", "SESSION_EXPIRED"].includes(errorCode(error));
 
-const byteLength = (text: string) => new TextEncoder().encode(text).byteLength;
+const encoder = new TextEncoder();
+const byteLength = (text: string) => encoder.encode(text).byteLength;
+// Fast-path avoids allocating a Uint8Array when UTF-16 length alone proves the string fits or overflows.
+const exceedsBytes = (text: string, limit: number) =>
+  text.length > limit || (text.length * 3 > limit && byteLength(text) > limit);
 
 const isObject = (value: unknown): value is Params =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -166,7 +170,7 @@ export function createBridgeController(options: BridgeOptions) {
     const json = JSON.stringify(result ?? null);
     if (secret && json.includes(secret))
       throw bridgeError("SECRET_EXPOSURE", "The host blocked this response.");
-    if (byteLength(json) > MAX_REPLY_BYTES)
+    if (exceedsBytes(json, MAX_REPLY_BYTES))
       throw bridgeError("RESPONSE_TOO_LARGE", "The response exceeds 12 MiB.");
     post({ jsonrpc: "2.0", id, result: result ?? null });
   }
@@ -194,7 +198,7 @@ export function createBridgeController(options: BridgeOptions) {
     "composer.brief"(params) {
       allow("composer.brief");
       const { text, mime, bytes } = params;
-      if (typeof text !== "string" || byteLength(text) > MAX_BRIEF_TEXT_BYTES)
+      if (typeof text !== "string" || exceedsBytes(text, MAX_BRIEF_TEXT_BYTES))
         throw invalid("Draft text must be under 16 KiB.");
       const name = readText(params, "name", 128);
       if (/[\\/]/.test(name) || name === "." || name === "..") throw invalid("Invalid file name.");
@@ -243,7 +247,7 @@ export function createBridgeController(options: BridgeOptions) {
       const { value } = params;
       if (
         value !== null &&
-        (typeof value !== "string" || byteLength(value) > MAX_STORAGE_VALUE_BYTES)
+        (typeof value !== "string" || exceedsBytes(value, MAX_STORAGE_VALUE_BYTES))
       )
         throw invalid("Storage values must be null or text up to 16 KiB.");
       await sessionRpc("storage.set", { key, value });
@@ -281,7 +285,7 @@ export function createBridgeController(options: BridgeOptions) {
     if (!Object.hasOwn(methods, method))
       throw bridgeError("METHOD_NOT_FOUND", `Unknown SDK method "${method}".`, -32601);
     // A brief carries its image as binary, with its own limit.
-    if (method !== "composer.brief" && byteLength(JSON.stringify(params)) > MAX_REQUEST_BYTES)
+    if (method !== "composer.brief" && exceedsBytes(JSON.stringify(params), MAX_REQUEST_BYTES))
       throw bridgeError("REQUEST_TOO_LARGE", "The request exceeds 250 KB.", -32602);
     return methods[method]!(params);
   }

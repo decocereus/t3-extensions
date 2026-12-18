@@ -9,6 +9,7 @@ export function AudioPreview({
   track,
   url,
   time,
+  subscribe,
   playing,
   mute,
   fail,
@@ -16,19 +17,22 @@ export function AudioPreview({
   track: Soundtrack;
   url: string;
   time: number;
+  subscribe: (listener: (t: number) => void) => () => void;
   playing: boolean;
   mute: boolean;
   fail: (s: string) => void;
 }) {
   const node = useRef<HTMLAudioElement>(null);
-  const position = time - track.offset + track.start;
-  // Follow the video clock across clip changes and seeks. Correct drift without seeking on each frame.
-  useEffect(() => {
+  const trackRef = useRef(track);
+  trackRef.current = track;
+  const syncAt = (now: number, isPlaying: boolean) => {
     const el = node.current;
+    const t = trackRef.current;
     if (!el) return;
-    el.volume = track.volume;
-    if (!playing || position < track.start || position >= track.end) {
-      el.pause();
+    el.volume = t.volume;
+    const position = now - t.offset + t.start;
+    if (!isPlaying || position < t.start || position >= t.end) {
+      if (!el.paused) el.pause();
       return;
     }
     if (el.readyState < 1) return;
@@ -37,7 +41,16 @@ export function AudioPreview({
       void el.play().catch((e) => {
         if (e.name !== "AbortError") fail("Soundtrack playback failed.");
       });
-  }, [track, playing, position, fail]);
+  };
+  // Sync on discrete state changes (seek, play/pause, clip/track edit).
+  useEffect(() => {
+    syncAt(time, playing);
+  }, [track, playing, time, fail]);
+  // Follow the live video clock during playback without triggering React re-renders.
+  useEffect(() => {
+    if (!playing) return;
+    return subscribe((now) => syncAt(now, true));
+  }, [playing, subscribe]);
   return (
     <audio
       ref={node}

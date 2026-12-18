@@ -30,10 +30,11 @@ const routes = [
   { pattern: route(String.raw`/v2/(?:catalog|current)/(?<file>index\.json)`), index: true },
 ];
 const empty = (status) => new Response(null, { status });
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 function authorized(header, secret) {
   if (!secret || !header) return false;
-  const encoder = new TextEncoder();
   const a = encoder.encode(header),
     b = encoder.encode("Bearer " + secret);
   return a.length === b.length && crypto.subtle.timingSafeEqual(a, b);
@@ -54,7 +55,7 @@ async function manifestStatus(bytes, size, { matches, extension }, params, key, 
   if (bytes.byteLength !== size) return 400;
   let release;
   try {
-    ({ release } = JSON.parse(new TextDecoder().decode(bytes)));
+    ({ release } = JSON.parse(decoder.decode(bytes)));
   } catch {
     return 400;
   }

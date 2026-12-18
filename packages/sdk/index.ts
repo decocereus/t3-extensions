@@ -59,6 +59,8 @@ export interface ViewStorage {
 
 const encoder = new TextEncoder();
 const size = (text: string) => encoder.encode(text).byteLength;
+const exceedsSize = (text: string, limit: number) =>
+  text.length > limit || (text.length * 3 > limit && size(text) > limit);
 
 function listeners<Args extends unknown[]>() {
   const all = new Set<(...args: Args) => void>();
@@ -185,7 +187,7 @@ function transport(port: MessagePort) {
 /** Returns a plain JSON copy, so values the structured clone algorithm rejects never reach the port. */
 function plain<T extends object>(params: T): T {
   const json = JSON.stringify(params);
-  if (size(json) > limits.requestBytes)
+  if (exceedsSize(json, limits.requestBytes))
     throw new ExtensionError("This request is too large.", "REQUEST_TOO_LARGE");
   return JSON.parse(json);
 }

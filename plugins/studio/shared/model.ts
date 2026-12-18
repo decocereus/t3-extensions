@@ -93,8 +93,9 @@ export function validRatio(value: string): value is Ratio {
 export function validate(cut: Cut, assets: Asset[], minimumSeconds = 0.03999) {
   if (!cut || !validRatio(cut.ratio) || !Array.isArray(cut.clips) || cut.clips.length > 200)
     throw Error("Expected a frame ratio and up to 200 clips.");
+  const byId = new Map(assets.map((item) => [item.id, item]));
   for (const [i, c] of cut.clips.entries()) {
-    const a = assets.find((item) => item.id === c?.asset);
+    const a = byId.get(c?.asset);
     if (
       !a ||
       a.kind === "audio" ||
@@ -117,7 +118,7 @@ export function validate(cut: Cut, assets: Asset[], minimumSeconds = 0.03999) {
       if (!track || typeof track.id !== "string" || !track.id || ids.has(track.id))
         throw Error("Each soundtrack needs a unique ID.");
       ids.add(track.id);
-      const asset = assets.find((item) => item.id === track?.asset);
+      const asset = byId.get(track?.asset);
       if (
         !asset?.audio ||
         ![track.offset, track.start, track.end, track.volume].every(Number.isFinite) ||

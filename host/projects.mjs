@@ -9,22 +9,50 @@ export function libraryAt(root) {
     .update(NodePath.resolve(root))
     .digest("hex")
     .slice(0, 16);
+  const projectCache = new Map();
+  function readProjectName(path) {
+    const file = NodePath.join(path, "project.json");
+    const info = NodeFS.statSync(file, { bigint: true, throwIfNoEntry: false });
+    if (!info) {
+      projectCache.delete(path);
+      return null;
+    }
+    const stamp = `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
+    const cached = projectCache.get(path);
+    if (cached && cached.stamp === stamp) return cached.name;
+    try {
+      const { name } = JSON.parse(NodeFS.readFileSync(file, "utf8"));
+      const valid = typeof name === "string" && name.trim() ? name : null;
+      projectCache.set(path, { stamp, name: valid });
+      return valid;
+    } catch {
+      projectCache.set(path, { stamp, name: null });
+      return null;
+    }
+  }
   function entries() {
     const list = [{ id: "default", name: NodePath.basename(root), path: root }];
-    if (!NodeFS.existsSync(library)) return list;
-    if (!NodeFS.lstatSync(library).isDirectory())
-      throw Error("Choose a library with a regular Projects directory.");
+    let dirStat;
+    try {
+      dirStat = NodeFS.lstatSync(library);
+    } catch (error) {
+      if (error.code === "ENOENT") {
+        projectCache.clear();
+        return list;
+      }
+      throw error;
+    }
+    if (!dirStat.isDirectory()) throw Error("Choose a library with a regular Projects directory.");
+    const seen = new Set();
     for (const d of NodeFS.readdirSync(library, { withFileTypes: true })) {
       if (!d.isDirectory() || !/^[a-f0-9-]{36}$/.test(d.name)) continue;
       const path = NodePath.join(library, d.name);
-      try {
-        const { name } = JSON.parse(
-          NodeFS.readFileSync(NodePath.join(path, "project.json"), "utf8"),
-        );
-        if (typeof name === "string" && name.trim()) list.push({ id: d.name, name, path });
-      } catch {
-        continue;
-      }
+      seen.add(path);
+      const name = readProjectName(path);
+      if (name) list.push({ id: d.name, name, path });
+    }
+    if (projectCache.size > seen.size) {
+      for (const path of projectCache.keys()) if (!seen.has(path)) projectCache.delete(path);
     }
     return list.sort((a, b) =>
       a.id === b.id

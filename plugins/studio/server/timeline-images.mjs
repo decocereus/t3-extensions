@@ -1,18 +1,57 @@
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
 const execute = NodeUtil.promisify(NodeChildProcess.execFile);
+
+function createPool(limit) {
+  let active = 0;
+  const queue = [];
+  const next = () => {
+    while (active < limit && queue.length) {
+      const { fn, resolve, reject } = queue.shift();
+      active++;
+      Promise.resolve()
+        .then(fn)
+        .then(resolve, reject)
+        .finally(() => {
+          active--;
+          next();
+        });
+    }
+  };
+  return (fn) =>
+    new Promise((resolve, reject) => {
+      queue.push({ fn, resolve, reject });
+      next();
+    });
+}
+
 export function timelineImages(root) {
   const cache = new Map();
-  const workers = [Promise.resolve(), Promise.resolve()];
-  let index = 0;
+  const cpus = NodeOS.availableParallelism?.() ?? 2;
+  const thumbPool = createPool(Math.max(2, Math.min(4, cpus)));
+  const wavePool = createPool(Math.max(1, Math.min(2, Math.floor(cpus / 2) || 1)));
+
   async function draw(asset, position) {
     const waveform = position === "wave";
     const at = Number(position) / 1000;
     if (!waveform && (!Number.isFinite(at) || at < 0 || at > asset.duration))
       throw Error("Invalid thumbnail time.");
-    const preview = NodePath.join(root, "media", asset.id, "preview.mp4");
+    const mediaDir = NodePath.join(root, "media", asset.id);
+    const waveFile = NodePath.join(mediaDir, "wave.png");
+    if (waveform) {
+      try {
+        const cached = await NodeFSP.readFile(waveFile);
+        if (cached.length) return cached;
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
+    const preview = NodePath.join(mediaDir, "preview.mp4");
     const args = waveform
       ? [
           "-i",
@@ -30,7 +69,8 @@ export function timelineImages(root) {
           preview,
           "-an",
           "-vf",
-          `trim=end=${at + 0.1},select='lte(t,${at + 0.000001})',scale=192:108:force_original_aspect_ratio=increase,crop=192:108,reverse,setpts=PTS-STARTPTS`,
+          // Reverse before scaling so scale+crop only runs on the single selected output frame.
+          `trim=end=${at + 0.1},select='lte(t,${at + 0.000001})',reverse,setpts=PTS-STARTPTS,scale=192:108:force_original_aspect_ratio=increase,crop=192:108`,
           "-c:v",
           "mjpeg",
           "-q:v",
@@ -58,17 +98,30 @@ export function timelineImages(root) {
       { encoding: "buffer", timeout: 30000 },
     );
     if (!stdout.length) throw Error("No frame found.");
+    if (waveform) {
+      const tmp = NodePath.join(mediaDir, `.wave-${NodeCrypto.randomUUID()}.tmp`);
+      await NodeFSP.writeFile(tmp, stdout)
+        .then(() => NodeFSP.rename(tmp, waveFile))
+        .catch(() => NodeFSP.rm(tmp, { force: true }).catch(() => {}));
+    }
     return stdout;
   }
   return (asset, position) => {
     const key = asset.id + "/" + position;
-    if (!cache.has(key)) {
-      const slot = index++ % workers.length;
-      const task = workers[slot].then(() => draw(asset, position));
-      workers[slot] = task.catch(() => cache.delete(key));
-      if (cache.size >= 384) cache.delete(cache.keys().next().value);
-      cache.set(key, task);
+    const existing = cache.get(key);
+    if (existing) {
+      // Refresh LRU order on cache hit.
+      cache.delete(key);
+      cache.set(key, existing);
+      return existing;
     }
-    return cache.get(key);
+    const pool = position === "wave" ? wavePool : thumbPool;
+    const task = pool(() => draw(asset, position));
+    task.catch(() => {
+      if (cache.get(key) === task) cache.delete(key);
+    });
+    if (cache.size >= 384) cache.delete(cache.keys().next().value);
+    cache.set(key, task);
+    return task;
   };
 }

@@ -87,7 +87,18 @@ function readJSON(file) {
     throw error;
   }
 }
-const names = (dir) => (existsSync(dir) ? readdirSync(dir).sort() : []);
+const names = (dir) => {
+  try {
+    return readdirSync(dir).sort();
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+};
+const fileStamp = (file) => {
+  const info = statSync(file, { bigint: true, throwIfNoEntry: false });
+  return info ? `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}` : null;
+};
 const missing = (id) =>
   new ExtensionError(`The extension "${id}" is not installed.`, "NOT_FOUND", 404);
 
@@ -190,9 +201,19 @@ export function createStore({
     checkRegistry(ids.map((id) => builtin(id).manifest));
     return { format: 2, revision: 1, extensions };
   }
+  let stateCache = { stamp: null, value: null };
   function readState() {
+    const stamp = fileStamp(stateFile);
+    if (stamp === null) {
+      stateCache = { stamp: null, value: null };
+      return null;
+    }
+    if (stamp === stateCache.stamp && stateCache.value !== null) return stateCache.value;
     const state = readJSON(stateFile);
-    if (state === null) return null;
+    if (state === null) {
+      stateCache = { stamp: null, value: null };
+      return null;
+    }
     const valid =
       state?.format === 2 &&
       Number.isSafeInteger(state.revision) &&
@@ -207,12 +228,15 @@ export function createStore({
           typeof entry.enabled === "boolean" &&
           [entry.nativeApproval, entry.mcpApproval].every((v) => v === null || HASH.test(v)),
       );
-    if (!valid)
+    if (!valid) {
+      stateCache = { stamp: null, value: null };
       throw new ExtensionError(
         "The extension store is damaged. Restore or remove " + stateFile,
         "STORE_DAMAGED",
         503,
       );
+    }
+    stateCache = { stamp, value: state };
     return state;
   }
   let initial = readState() ? null : seed();
@@ -580,13 +604,15 @@ export function createStore({
     rmSync(versionDir(id, version), { recursive: true, force: true });
   }
   function persist() {
-    const data = state();
+    const current = state();
+    const data = { ...current, extensions: { ...current.extensions } };
     for (const [id, entry] of staged) {
       if (entry) data.extensions[id] = entry;
       else delete data.extensions[id];
     }
     data.revision++;
     atomicWrite(stateFile, data);
+    stateCache = { stamp: fileStamp(stateFile), value: data };
     staged.clear();
     return data.revision;
   }
@@ -698,21 +724,35 @@ export function createStore({
         throw new ExtensionError("Invalid project storage.");
     return at(folder, canonical(value) ?? value, libraryId, projectId + name);
   }
+  const storageCache = new Map();
   const storageFile = (id, libraryId, projectId) =>
     projectFile("data", id, libraryId, projectId, "/storage.json");
   function readStorage(id, libraryId, projectId) {
     const file = storageFile(id, libraryId, projectId);
+    const stamp = fileStamp(file);
+    if (stamp === null) {
+      storageCache.delete(file);
+      return {};
+    }
+    const cached = storageCache.get(file);
+    if (cached && cached.stamp === stamp) return cached.value;
     const data = readJSON(file);
-    if (data === null) return {};
+    if (data === null) {
+      storageCache.delete(file);
+      return {};
+    }
     if (
       !data ||
       typeof data !== "object" ||
       Array.isArray(data) ||
       !Object.values(data).every((value) => typeof value === "string")
     ) {
+      storageCache.delete(file);
       renameSync(file, file + ".damaged");
       return {};
     }
+    if (storageCache.size >= 256) storageCache.delete(storageCache.keys().next().value);
+    storageCache.set(file, { stamp, value: data });
     return data;
   }
   async function writeStorage(id, libraryId, projectId, name, value) {
@@ -728,7 +768,9 @@ export function createStore({
     const next = Object.fromEntries(data);
     if (Buffer.byteLength(JSON.stringify(next)) > STORAGE_LIMIT)
       throw new ExtensionError("This project's storage is full.", "TOO_LARGE", 413);
-    atomicWrite(storageFile(id, libraryId, projectId), next);
+    const file = storageFile(id, libraryId, projectId);
+    atomicWrite(file, next);
+    storageCache.set(file, { stamp: fileStamp(file), value: next });
   }
 
   // An index of unfinished work. The project's own job files stay authoritative.

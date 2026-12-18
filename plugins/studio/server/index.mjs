@@ -64,10 +64,11 @@ function media(req, res, file, video) {
     "Content-Type": video ? "video/mp4" : "image/jpeg",
     "Content-Length": length,
     "Accept-Ranges": "bytes",
+    "Cache-Control": "private, max-age=3600",
     ...(range ? { "Content-Range": `bytes ${bounds.start}-${bounds.end}/${size}` } : {}),
   };
   res.writeHead(range ? 206 : 200, headers);
-  if (req.method === "HEAD" || length === 0) return res.end();
+  if (req.method === "HEAD" || req.t3HeadOnly || length === 0) return res.end();
   const stream = NodeFS.createReadStream(file, { start: bounds.start, end: bounds.end });
   res.on("close", () => stream.destroy());
   stream.on("error", () => res.destroy());
@@ -87,10 +88,17 @@ function boundedStream(limit, message) {
 
 function openProject(root, generationCli, onJobChange) {
   NodeFS.mkdirSync(NodePath.join(root, "frames"), { recursive: true });
+  const fileCache = new Map();
+  const statStamp = (full) => {
+    const info = NodeFS.statSync(full, { bigint: true, throwIfNoEntry: false });
+    return info ? `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}` : null;
+  };
   const save = (file, data) => {
+    const target = NodePath.join(root, file);
     const tmp = NodePath.join(root, NodeCrypto.randomUUID() + ".tmp");
     NodeFS.writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
-    NodeFS.renameSync(tmp, NodePath.join(root, file));
+    NodeFS.renameSync(tmp, target);
+    fileCache.delete(file);
     if (file === "job.json") {
       if (["complete", "cancelled", "archived"].includes(data.status))
         save("receipt-" + data.key + ".json", data);
@@ -98,9 +106,20 @@ function openProject(root, generationCli, onJobChange) {
     }
   };
   const load = (file, fallback) => {
+    const full = NodePath.join(root, file);
+    const stamp = statStamp(full);
+    if (stamp === null) {
+      fileCache.delete(file);
+      return fallback;
+    }
+    const cached = fileCache.get(file);
+    if (cached && cached.stamp === stamp) return cached.value;
     try {
-      return JSON.parse(NodeFS.readFileSync(NodePath.join(root, file), "utf8"));
+      const parsed = JSON.parse(NodeFS.readFileSync(full, "utf8"));
+      fileCache.set(file, { stamp, value: parsed });
+      return parsed;
     } catch (e) {
+      fileCache.delete(file);
       if (e.code === "ENOENT") return fallback;
       throw e;
     }
@@ -126,7 +145,7 @@ function openProject(root, generationCli, onJobChange) {
     save("assets.json", [...assets(), a]);
     if (orphan) {
       // Only remove generated previews. Leave any unrecognized files intact.
-      for (const f of ["preview.mp4", "strip.jpg"])
+      for (const f of ["preview.mp4", "strip.jpg", "wave.png"])
         NodeFS.rmSync(NodePath.join(orphan, f), { force: true });
       if (!NodeFS.readdirSync(orphan).length) NodeFS.rmdirSync(orphan);
     }
@@ -136,11 +155,14 @@ function openProject(root, generationCli, onJobChange) {
   const exports = exportManager(root, onJobChange);
   const digest = (s) => NodeCrypto.createHash("sha256").update(s).digest("hex");
   const timeline = NodePath.join(root, "timeline.json");
+  const assetsFile = NodePath.join(root, "assets.json");
   let lastRevision;
+  let cachedSnapshot = null;
   function recover() {
     const backup = validate(load("last-good.json"), assets());
     if (!NodeFS.existsSync(timeline)) {
       NodeFS.writeFileSync(timeline, JSON.stringify(backup, null, 2) + "\n", { flag: "wx" });
+      cachedSnapshot = null;
       return;
     }
     const raw = NodeFS.readFileSync(timeline);
@@ -153,17 +175,35 @@ function openProject(root, generationCli, onJobChange) {
         { flag: "wx" },
       );
       save("timeline.json", backup);
+      cachedSnapshot = null;
       return;
     }
     throw Error("The timeline is valid again. Refresh before editing.");
   }
-  const snapshot = () => {
+  const snapshot = (mutable = false) => {
+    const timelineStamp = statStamp(timeline);
+    const assetsStamp = statStamp(assetsFile);
+    if (
+      cachedSnapshot &&
+      cachedSnapshot.timelineStamp === timelineStamp &&
+      cachedSnapshot.assetsStamp === assetsStamp
+    ) {
+      return {
+        path: root,
+        cut: mutable ? structuredClone(cachedSnapshot.cut) : cachedSnapshot.cut,
+        assets: cachedSnapshot.assets,
+        revision: cachedSnapshot.revision,
+        job: gen.job(),
+        output: exports.status(),
+      };
+    }
     const list = assets();
     if (!list.every((a) => /^[a-f0-9-]{36}$/.test(a.id))) throw Error("Invalid asset identifier.");
     let cut;
     try {
       cut = validate(load("timeline.json"), list);
     } catch (e) {
+      cachedSnapshot = null;
       throw Error(
         "Invalid timeline. " +
           (e instanceof SyntaxError ? "Check timeline.json for incomplete JSON." : e.message),
@@ -175,9 +215,17 @@ function openProject(root, generationCli, onJobChange) {
       save("last-good.json", cut);
       lastRevision = revision;
     }
-    return { path: root, cut, assets: list, revision, job: gen.job(), output: exports.status() };
+    cachedSnapshot = { timelineStamp, assetsStamp, cut, assets: list, revision };
+    return {
+      path: root,
+      cut: mutable ? structuredClone(cut) : cut,
+      assets: list,
+      revision,
+      job: gen.job(),
+      output: exports.status(),
+    };
   };
-  const scenes = sceneBridge(root, snapshot, save, exports);
+  const scenes = sceneBridge(root, () => snapshot(true), save, exports);
   const busy = () =>
     ["submitting", "waiting", "preparing"].includes(gen.job()?.status) ||
     exports.status()?.stage === "rendering";

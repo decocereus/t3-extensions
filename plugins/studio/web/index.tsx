@@ -1,4 +1,12 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { call, message, pauseMedia, resourceUrl } from "@t3/sdk";
 import type { ToolProps } from "@t3/sdk/react";
 import { Button, Resize, Switch, ToolButton, usePanelWidth } from "@t3/sdk/ui";
@@ -84,6 +92,21 @@ export default function Studio({
   const [dismissedExport, setDismissedExport] = useState("");
   const [notice, setNotice] = useState("");
   const [time, setTime] = useState(0);
+  const timeRef = useRef(0);
+  const timecodeRef = useRef<HTMLTimeElement>(null);
+  const playheadListeners = useRef(new Set<(t: number) => void>());
+  const liveTime = useCallback(() => timeRef.current, []);
+  const subscribePlayhead = useCallback((listener: (t: number) => void) => {
+    playheadListeners.current.add(listener);
+    return () => {
+      playheadListeners.current.delete(listener);
+    };
+  }, []);
+  const setPlayhead = useCallback((next: number) => {
+    timeRef.current = next;
+    if (timecodeRef.current) timecodeRef.current.textContent = timecode(next);
+    setTime(next);
+  }, []);
   const [playing, setPlaying] = useState(false);
   const visibleRef = useRef(visible);
   const activePlaying = playing && visible;
@@ -104,15 +127,22 @@ export default function Studio({
   const playerPosition = active
     ? Math.min(active.end - 0.00001, active.start + Math.max(0, time - active.offset))
     : 0;
-  function seek(next: number) {
+  const seek = useCallback(
+    (next: number) => {
+      setPlaying(false);
+      const position = Math.max(0, Math.min(total, next));
+      setPlayhead(position);
+      const node = video.current;
+      if (node && active && position >= active.offset && position <= active.until) {
+        node.pause();
+        node.currentTime = Math.min(active.end - 0.00001, active.start + position - active.offset);
+      }
+    },
+    [total, active, setPlayhead],
+  );
+  function pauseNow() {
     setPlaying(false);
-    const position = Math.max(0, Math.min(total, next));
-    setTime(position);
-    const node = video.current;
-    if (node && active && position >= active.offset && position <= active.until) {
-      node.pause();
-      node.currentTime = Math.min(active.end - 0.00001, active.start + position - active.offset);
-    }
+    setPlayhead(timeRef.current);
   }
   function update(s: Snapshot) {
     latest.current = s;
@@ -135,9 +165,10 @@ export default function Studio({
         notify("success", "Video ready in Studio: " + s.job.name);
       }
       if (old && old.revision !== s.revision) {
-        setHistory((h) => ({ undo: [...h.undo.slice(-199), { cut: old.cut, time }], redo: [] }));
+        const now = timeRef.current;
+        setHistory((h) => ({ undo: [...h.undo.slice(-199), { cut: old.cut, time: now }], redo: [] }));
         setPlaying(false);
-        setTime(Math.min(time, layout(s.cut).total));
+        setPlayhead(Math.min(now, layout(s.cut).total));
         setNotice("Timeline updated from disk. Undo to restore the previous cut.");
       }
       const command = s.transport;
@@ -145,10 +176,11 @@ export default function Studio({
         handled.current = command.id;
         const next = resolveTransportCommand(command, {
           visible: visibleRef.current,
-          time,
+          time: timeRef.current,
           total,
         });
-        if (next.time !== undefined) setTime(next.time);
+        if (next.time !== undefined) setPlayhead(next.time);
+        else if (!next.playing) setPlayhead(timeRef.current);
         setPlaying(next.playing);
         void call(url, "ack", { view, id: command.id }).catch(() => {
           handled.current = "";
@@ -168,18 +200,30 @@ export default function Studio({
     }
   }
   const pollDisk = useEffectEvent(refresh);
-  // Read timeline changes made on disk by the agent.
+  // Read timeline changes made on disk by the agent. Pause polling when the view is hidden.
   useEffect(() => {
     let stopped = false;
-    let timer: number;
+    let timer: number | undefined;
+    const schedule = () => {
+      if (stopped || document.hidden) return;
+      clearTimeout(timer);
+      timer = window.setTimeout(poll, latest.current?.transport ? 220 : 800);
+    };
     async function poll() {
+      if (stopped || document.hidden) return;
       await pollDisk();
-      if (!stopped) timer = window.setTimeout(poll, latest.current?.transport ? 220 : 800);
+      schedule();
     }
+    const onVisibility = () => {
+      if (document.hidden) clearTimeout(timer);
+      else void poll();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     void poll();
     return () => {
       stopped = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
       request.current++;
       void call(url, "revoke", { view }).catch(() => {});
     };
@@ -188,15 +232,20 @@ export default function Studio({
   useEffect(() => {
     visibleRef.current = visible;
     if (visible) return;
+    setPlayhead(timeRef.current);
     setPlaying(false);
     pauseMedia(editor.current);
     video.current?.pause();
-  }, [visible]);
-  // Synchronize playback and gain with the native video element.
+  }, [visible, setPlayhead]);
+  // Apply clip gain only when the active clip changes.
+  useEffect(() => {
+    const el = video.current;
+    if (el && active) el.volume = active.volume;
+  }, [active]);
+  // Synchronize play/pause and seeks with the native video element.
   useEffect(() => {
     const el = video.current;
     if (!el || !active) return;
-    el.volume = active.volume;
     if (!activePlaying) {
       el.pause();
       el.currentTime = playerPosition;
@@ -210,43 +259,55 @@ export default function Studio({
         }
       });
   }, [activePlaying, active, playerPosition]);
-  // Use the media clock for the playhead and clip boundaries.
+  // Drive the playhead, timecode and soundtracks directly from the media clock without React re-renders.
   useEffect(() => {
     if (!activePlaying || !active) return;
     const node = video.current;
     if (!node) return;
     let handle: number;
+    let lastFrame = Math.round(timeRef.current * 30);
     function tick() {
       if (!node || !active) return;
       if (node.ended || node.currentTime >= active.end) {
         if (active.index === clips.length - 1) {
           node.pause();
-          setTime(total);
+          setPlayhead(total);
           setPlaying(false);
-        } else setTime(active.until);
+        } else setPlayhead(active.until);
         return;
       }
-      if (node.readyState >= 2)
-        setTime(active.offset + Math.max(0, node.currentTime - active.start));
+      if (node.readyState >= 2) {
+        const next = active.offset + Math.max(0, node.currentTime - active.start);
+        if (next !== timeRef.current) {
+          timeRef.current = next;
+          const frame = Math.round(next * 30);
+          if (frame !== lastFrame) {
+            lastFrame = frame;
+            if (timecodeRef.current) timecodeRef.current.textContent = timecode(next);
+          }
+          for (const listener of playheadListeners.current) listener(next);
+        }
+      }
       handle = requestAnimationFrame(tick);
     }
     handle = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(handle);
-  }, [activePlaying, active, clips.length, total]);
+  }, [activePlaying, active, clips.length, total, setPlayhead]);
   function toggle() {
     const next = resolveTogglePlayback({
       visible: visible && visibleRef.current,
       playing: activePlaying,
       hasActiveClip: !!active,
-      time,
+      time: timeRef.current,
       total,
     });
     if (next.seekToZero) seek(0);
+    else if (!next.playing) setPlayhead(timeRef.current);
     setPlaying(next.playing);
   }
   async function work(label: string, task: () => Promise<void>) {
     if (busy) return;
-    setPlaying(false);
+    pauseNow();
     setBusy(label);
     setError("");
     setNotice("");
@@ -285,20 +346,28 @@ export default function Studio({
     )
       editor.current?.focus({ preventScroll: true });
 
+    const now = timeRef.current;
     setHistory((h) =>
       mode === "undo"
-        ? { undo: h.undo.slice(0, -1), redo: [...h.redo, { cut: previous.cut, time }] }
+        ? { undo: h.undo.slice(0, -1), redo: [...h.redo, { cut: previous.cut, time: now }] }
         : {
-            undo: [...h.undo.slice(-199), { cut: previous.cut, time }],
+            undo: [...h.undo.slice(-199), { cut: previous.cut, time: now }],
             redo: mode === "redo" ? h.redo.slice(0, -1) : [],
           },
     );
     update(saved);
-    setTime(Math.min(pos, layout(cut).total));
+    setPlayhead(Math.min(pos, layout(cut).total));
   }
   function edit(cut: Cut, pos: number) {
     void work("Saving…", () => commit(cut, pos));
   }
+  const editTimeline = useEffectEvent((list: Cut["clips"], pos: number) =>
+    edit({ ...project, clips: list }, pos),
+  );
+  const handleTimelineEdit = useCallback(
+    (list: Cut["clips"], pos: number) => editTimeline(list, pos),
+    [],
+  );
   function travel(mode: "undo" | "redo") {
     const target = history[mode].at(-1);
     if (target) void work("Saving…", () => commit(target.cut, target.time, mode));
@@ -327,10 +396,11 @@ export default function Studio({
   }
   async function shareScene() {
     if (!data || !active) return;
+    const now = timeRef.current;
     const shared = await call<{ scene: string; image: string; shot: number; sourceTime: number }>(
       url,
       "share",
-      { view, time, revision: data.revision },
+      { view, time: now, revision: data.revision },
     );
     const frame = new File(
       [Uint8Array.from(atob(shared.image), (c) => c.charCodeAt(0))],
@@ -338,13 +408,14 @@ export default function Studio({
       { type: "image/jpeg" },
     );
     await brief(
-      `Studio shot ${shared.shot} of ${clips.length} at ${time.toFixed(3)}s. Source ${active.start.toFixed(3)}–${active.end.toFixed(3)}s, frame at ${shared.sourceTime.toFixed(3)}s. Use Studio tools with scene ${shared.scene}. Preserve soundtracks unless asked to change them. My request: `,
+      `Studio shot ${shared.shot} of ${clips.length} at ${now.toFixed(3)}s. Source ${active.start.toFixed(3)}–${active.end.toFixed(3)}s, frame at ${shared.sourceTime.toFixed(3)}s. Use Studio tools with scene ${shared.scene}. Preserve soundtracks unless asked to change them. My request: `,
       frame,
     );
   }
   function place(a: Asset) {
+    const now = timeRef.current;
     if (a.kind === "audio") {
-      const offset = time >= total ? 0 : time;
+      const offset = now >= total ? 0 : now;
       edit(
         {
           ...project,
@@ -364,16 +435,16 @@ export default function Studio({
     edit({ ...project, clips: list }, insert && active ? active.until : total);
   }
   function moveFrame(delta: number) {
-    const next = time + delta / 30;
+    const next = timeRef.current + delta / 30;
     const cut = clips.find((c) => Math.abs(c.offset - next) < 1e-8);
     seek(cut?.offset ?? next);
   }
-  function trimPreview(seconds: number) {
+  const trimPreview = useCallback((seconds: number) => {
     if (video.current) {
       video.current.pause();
       video.current.currentTime = Math.max(0, seconds);
     }
-  }
+  }, []);
   const recovery = fault.startsWith("Invalid timeline") ? (
     <Button
       size="sm"
@@ -432,8 +503,9 @@ export default function Studio({
           }
           if (active && !e.repeat) {
             const key = e.key.toLowerCase();
+            const now = timeRef.current;
             const item = project.clips[active.index]!;
-            const at = item.start + time - active.offset;
+            const at = item.start + now - active.offset;
             const list = project.clips.slice();
             if (key === "s" && at - item.start >= 0.04 && item.end - at >= 0.04) {
               list.splice(active.index, 1, { ...item, end: at }, { ...item, start: at });
@@ -445,7 +517,7 @@ export default function Studio({
             }
             if (key === "o" && at - item.start >= 0.04) {
               list[active.index] = { ...item, end: at };
-              edit({ ...project, clips: list }, Math.max(active.offset, time - 1 / 30));
+              edit({ ...project, clips: list }, Math.max(active.offset, now - 1 / 30));
             }
             if (e.key === "Delete" || e.key === "Backspace") {
               e.preventDefault();
@@ -453,7 +525,7 @@ export default function Studio({
               edit({ ...project, clips: list }, active.offset);
             }
           }
-          if (e.key.toLowerCase() === "k") setPlaying(false);
+          if (e.key.toLowerCase() === "k") pauseNow();
           if (e.key.toLowerCase() === "l" && !activePlaying) toggle();
         }
         if (e.key === " ") {
@@ -503,7 +575,7 @@ export default function Studio({
           <ToolButton
             label="Soundtracks"
             onClick={() => {
-              setPlaying(false);
+              pauseNow();
               setMixOpen(true);
             }}
           >
@@ -515,7 +587,7 @@ export default function Studio({
             variant="ghost"
             aria-label="Studio settings"
             onClick={() => {
-              setPlaying(false);
+              pauseNow();
               setSettings(true);
             }}
           >
@@ -525,7 +597,7 @@ export default function Studio({
             size="sm"
             disabled={locked || !clips.length || data.output?.stage === "rendering"}
             onClick={() => {
-              setPlaying(false);
+              pauseNow();
               setExportOpen(true);
             }}
           >
@@ -812,7 +884,7 @@ export default function Studio({
           </div>
           <div className={styles["st-transport"]}>
             <code>
-              {timecode(time)} <span>/ {timecode(total)}</span>
+              <time ref={timecodeRef}>{timecode(time)}</time> <span>/ {timecode(total)}</span>
             </code>
             <div>
               <ToolButton
@@ -820,7 +892,7 @@ export default function Studio({
                 disabled={!active}
                 onClick={() =>
                   seek(
-                    active && time - active.offset > 0.1
+                    active && timeRef.current - active.offset > 0.1
                       ? active.offset
                       : (clips[(active?.index ?? 0) - 1]?.offset ?? 0),
                   )
@@ -872,7 +944,7 @@ export default function Studio({
                 value={project.ratio}
                 onChange={(e) => {
                   const ratio = e.target.value;
-                  if (validRatio(ratio)) edit({ ...project, ratio }, time);
+                  if (validRatio(ratio)) edit({ ...project, ratio }, timeRef.current);
                 }}
               >
                 {Object.keys(frames).map((v) => (
@@ -887,9 +959,11 @@ export default function Studio({
         state={data}
         url={url}
         time={time}
+        liveTime={liveTime}
+        subscribe={subscribePlayhead}
         seek={seek}
         preview={trimPreview}
-        edit={(list, pos) => edit({ ...project, clips: list }, pos)}
+        edit={handleTimelineEdit}
         disabled={locked}
       />
       {project.soundtracks?.map((track) => (
@@ -897,6 +971,7 @@ export default function Studio({
           key={track.id}
           track={track}
           time={time}
+          subscribe={subscribePlayhead}
           playing={activePlaying}
           mute={mute}
           fail={setError}
@@ -906,7 +981,7 @@ export default function Studio({
       {mixOpen && (
         <Mixer
           state={data}
-          save={(soundtracks) => edit({ ...project, soundtracks }, time)}
+          save={(soundtracks) => edit({ ...project, soundtracks }, timeRef.current)}
           close={() => setMixOpen(false)}
         />
       )}

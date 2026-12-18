@@ -172,8 +172,10 @@ async function sessionRoute({ sessions }, { method, parts, read, reply, res }) {
   }
   if (method !== "POST") throw wrongMethod();
   if (parts.length === 2 && action === "renew") return reply(sessions.renew(sid));
-  if (parts.length === 2 && action === "rpc")
-    return reply({ result: await sessions.rpc(sid, await read()) });
+  if (parts.length === 2 && action === "rpc") {
+    const json = await sessions.rpcJson(sid, await read());
+    return res.writeHead(200, { "Content-Type": "application/json" }).end(json);
+  }
   throw notFound();
 }
 

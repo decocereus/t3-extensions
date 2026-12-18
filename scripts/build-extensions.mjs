@@ -40,10 +40,12 @@ export async function buildExtensions({ ids = bundled, check = false } = {}) {
   install();
   const { buildWeb, typecheck } = await import("../packages/web-build/build.mjs");
   if (check) typecheck();
-  for (const id of ids) {
-    await buildWeb(join(plugins, id));
-    console.log("Built " + id + ".");
-  }
+  await Promise.all(
+    ids.map(async (id) => {
+      await buildWeb(join(plugins, id));
+      console.log("Built " + id + ".");
+    }),
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { lstat, realpath } from "node:fs/promises";
-import { request as httpRequest } from "node:http";
+import { Agent, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { createInterface } from "node:readline";
@@ -42,7 +42,8 @@ const allowed = [
   "APPDATA",
   "LOCALAPPDATA",
 ];
-const passed = ["content-type", "content-length", "content-range", "accept-ranges"];
+const passed = ["content-type", "content-length", "content-range", "accept-ranges", "cache-control"];
+const MAX_SIZE_CACHE = 512;
 // These finish or release work, so they still run while an extension drains.
 const releasing = /^(?:ack|cancel|cancel-export|revoke)(?:\/|$)/;
 const unavailable = (message) => new HostError(503, message);
@@ -152,6 +153,8 @@ export function createSupervisor({
       opened: new Map(),
       work: 0,
       streams: new Set(),
+      agent: new Agent({ keepAlive: true, maxSockets: 32, keepAliveMsecs: 15000 }),
+      sizes: new Map(),
       started: Date.now(),
       exited: Promise.withResolvers(),
     };
@@ -172,6 +175,8 @@ export function createSupervisor({
       worker.state = "ended";
       worker.peer.close(unavailable(`${manifest.name} stopped. Try again shortly.`));
       for (const controller of worker.streams) controller.abort();
+      worker.agent.destroy();
+      worker.sizes.clear();
       if (workers.get(id) === worker) workers.delete(id);
       rmSync(dir, { recursive: true, force: true });
       forgetLost(id).catch((error) => log(`[${id}] ${error.message}`));
@@ -291,17 +296,18 @@ export function createSupervisor({
   }
 
   async function openIn(worker, projectId) {
-    const item = project(projectId);
-    if (!worker.opened.has(projectId)) {
+    let opening = worker.opened.get(projectId);
+    if (!opening) {
+      const item = project(projectId);
       const params = {
         project: { id: item.id, name: item.name, path: item.path },
         dataDir: join(store.storeDir, "data", worker.id, library.id, projectId),
       };
-      const opening = worker.peer.call("openProject", params);
+      opening = worker.peer.call("openProject", params);
       worker.opened.set(projectId, opening);
       opening.catch(() => worker.opened.delete(projectId));
     }
-    await worker.opened.get(projectId);
+    await opening;
   }
 
   async function working(worker, run) {
@@ -363,7 +369,8 @@ export function createSupervisor({
       socketPath: worker.socketPath,
       path: `/project/${projectId}/${route}`,
       method,
-      agent: false,
+      // Reuse keep-alive Unix sockets for reads; keep uploads unpooled so early replies never taint a pooled socket.
+      agent: body ? false : worker.agent,
       signal,
       // The worker must not close first. It can reply before this side has flushed the end of an
       // upload, and the failed write would then discard the reply. The unpooled agent closes it.
@@ -403,14 +410,42 @@ export function createSupervisor({
     return new HostError(status, data.error ?? "Not found.", data.code);
   }
 
-  async function rangeFor(worker, request, header, res) {
-    const probe = await send(worker, { ...request, method: "HEAD" });
-    probe.resume();
-    if (probe.statusCode !== 200) throw new HostError(404, "Not found.");
-    const size = Number(probe.headers["content-length"]);
-    if (!probe.headers["content-length"] || !Number.isSafeInteger(size)) return {};
+  function rememberSize(worker, key, size) {
+    if (!Number.isSafeInteger(size) || size < 0) return;
+    if (worker.sizes.size >= MAX_SIZE_CACHE && !worker.sizes.has(key))
+      worker.sizes.delete(worker.sizes.keys().next().value);
+    worker.sizes.set(key, size);
+  }
+  function sizeFromResponse(response) {
+    if (response.statusCode === 200 && response.headers["content-length"] !== undefined) {
+      const size = Number(response.headers["content-length"]);
+      return Number.isSafeInteger(size) ? size : null;
+    }
+    if (response.statusCode === 206 && typeof response.headers["content-range"] === "string") {
+      const slash = response.headers["content-range"].lastIndexOf("/");
+      if (slash > 0) {
+        const size = Number(response.headers["content-range"].slice(slash + 1));
+        return Number.isSafeInteger(size) ? size : null;
+      }
+    }
+    return null;
+  }
+  async function rangeFor(worker, request, header, res, bypassCache = false) {
+    const key = request.projectId + "/" + request.route;
+    let size = bypassCache ? undefined : worker.sizes.get(key);
+    let cached = size !== undefined;
+    if (!cached) {
+      const probe = await send(worker, { ...request, method: "HEAD" });
+      probe.resume();
+      if (probe.statusCode !== 200) throw new HostError(404, "Not found.");
+      const parsed = Number(probe.headers["content-length"]);
+      if (!probe.headers["content-length"] || !Number.isSafeInteger(parsed))
+        return { headers: {}, cached: false };
+      size = parsed;
+      rememberSize(worker, key, size);
+    }
     const range = parseRange(header, size);
-    if (range) return { range: `bytes=${range.start}-${range.end}` };
+    if (range) return { headers: { range: `bytes=${range.start}-${range.end}` }, cached };
     res.setHeader("Content-Range", "bytes */" + size);
     throw new HostError(416, "This byte range is not available.");
   }
@@ -429,14 +464,26 @@ export function createSupervisor({
       if (signal?.aborted) stop();
       await openIn(worker, projectId);
       const request = { projectId, route, signal: controller.signal };
-      const headers = range ? await rangeFor(worker, request, range, res) : {};
+      const key = projectId + "/" + route;
+      const ranged = range ? await rangeFor(worker, request, range, res) : { headers: {}, cached: false };
+      let headers = ranged.headers;
       if (upload) {
         headers["content-type"] = upload.contentType;
         if (upload.size !== undefined) headers["content-length"] = upload.size;
       }
       const body = upload && counted(upload.source, upload.limit, upload.size);
-      const response = await send(worker, { ...request, method, headers, body });
+      let response = await send(worker, { ...request, method, headers, body });
+      if (!upload && ranged.cached && (response.statusCode === 404 || response.statusCode === 416)) {
+        response.resume();
+        worker.sizes.delete(key);
+        headers = (await rangeFor(worker, request, range, res, true)).headers;
+        response = await send(worker, { ...request, method, headers });
+      }
       if (response.statusCode < 200 || response.statusCode >= 300) throw await failed(response);
+      if (!upload) {
+        const known = sizeFromResponse(response);
+        if (known !== null) rememberSize(worker, key, known);
+      }
       for (const name of passed)
         if (response.headers[name] !== undefined) res.setHeader(name, response.headers[name]);
       res.writeHead(response.statusCode);

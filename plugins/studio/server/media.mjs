@@ -1,8 +1,11 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeFSP from "node:fs/promises";
 import { frames, validate } from "../shared/model.ts";
+
+const encodeThreads = String(Math.min(8, Math.max(4, NodeOS.availableParallelism?.() ?? 4)));
 
 export function run(tool, args, input = "", timeout = 3600000, signal, onOutput) {
   return new Promise((resolve, reject) => {
@@ -89,41 +92,83 @@ export async function ingest(root, file, name, id = NodeCrypto.randomUUID()) {
     if (!video || !Number.isFinite(duration) || duration < 0.04)
       throw Error("Choose a video with a readable duration.");
     const audio = info.streams.some((s) => s.codec_type === "audio");
-    const base = [...local, "-i", original, "-map", "0:V:0"];
-    await ffmpeg(
-      ...base,
-      "-map",
-      "0:a:0?",
-      "-vf",
-      "scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1" +
-        (still ? ",tpad=stop_mode=clone:stop_duration=30,fps=5,trim=duration=30" : ""),
-      "-c:v",
-      "libx264",
-      "-threads",
-      "4",
-      "-pix_fmt",
-      "yuv420p",
-      "-crf",
-      "20",
-      "-preset",
-      "veryfast",
-      "-c:a",
-      "aac",
-      "-movflags",
-      "+faststart",
-      NodePath.join(dir, "preview.mp4"),
-    );
-    await ffmpeg(
-      "-i",
-      NodePath.join(dir, "preview.mp4"),
-      "-vf",
-      `fps=${8 / duration}:round=up,scale=160:90:force_original_aspect_ratio=increase,crop=160:90,tpad=stop=8:stop_mode=clone,tile=8x1`,
-      "-frames:v",
-      "1",
-      "-q:v",
-      "3",
-      NodePath.join(dir, "strip.jpg"),
-    );
+    const previewPath = NodePath.join(dir, "preview.mp4");
+    const stripPath = NodePath.join(dir, "strip.jpg");
+    if (still) {
+      await Promise.all([
+        ffmpeg(
+          ...local,
+          "-i",
+          original,
+          "-map",
+          "0:V:0",
+          "-vf",
+          "scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1,tpad=stop_mode=clone:stop_duration=30,fps=5,trim=duration=30",
+          "-c:v",
+          "libx264",
+          "-threads",
+          encodeThreads,
+          "-pix_fmt",
+          "yuv420p",
+          "-crf",
+          "20",
+          "-preset",
+          "veryfast",
+          "-movflags",
+          "+faststart",
+          previewPath,
+        ),
+        ffmpeg(
+          ...local,
+          "-i",
+          original,
+          "-map",
+          "0:V:0",
+          "-vf",
+          "scale=160:90:force_original_aspect_ratio=increase,crop=160:90,tpad=stop=7:stop_mode=clone,tile=8x1",
+          "-frames:v",
+          "1",
+          "-q:v",
+          "3",
+          stripPath,
+        ),
+      ]);
+    } else {
+      // Single-pass ingest: encode preview.mp4 and extract strip.jpg from the same decoded stream.
+      await ffmpeg(
+        ...local,
+        "-i",
+        original,
+        "-filter_complex",
+        `[0:V:0]scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1,split=2[prev][thumb];[thumb]fps=${8 / duration}:round=up,scale=160:90:force_original_aspect_ratio=increase,crop=160:90,tpad=stop=8:stop_mode=clone,tile=8x1[strip]`,
+        "-map",
+        "[prev]",
+        "-map",
+        "0:a:0?",
+        "-c:v",
+        "libx264",
+        "-threads",
+        encodeThreads,
+        "-pix_fmt",
+        "yuv420p",
+        "-crf",
+        "20",
+        "-preset",
+        "veryfast",
+        "-c:a",
+        "aac",
+        "-movflags",
+        "+faststart",
+        previewPath,
+        "-map",
+        "[strip]",
+        "-frames:v",
+        "1",
+        "-q:v",
+        "3",
+        stripPath,
+      );
+    }
     const swap = video.side_data_list?.some((side) => Math.abs(side.rotation) % 180 === 90);
     return {
       id,
@@ -195,9 +240,11 @@ export async function render(root, cut, assets, options = {}) {
     filters = [],
     video = [],
     audio = [];
+  const assetMap = new Map(assets.map((item) => [item.id, item]));
+  const decoderThreads = spans.length > 8 ? "1" : "2";
   let elapsed = 0;
   for (const [i, c] of spans.entries()) {
-    const a = assets.find((item) => item.id === c.asset);
+    const a = assetMap.get(c.asset);
     const base = elapsed;
     const until = elapsed + (c.end - c.start);
     // Round cumulative boundaries. Independent rounding and joint A/V concat pad every cut.
@@ -212,7 +259,7 @@ export async function render(root, cut, assets, options = {}) {
       inputs.push(
         ...local,
         "-threads",
-        "2",
+        decoderThreads,
         "-ss",
         String(c.start - pre),
         "-t",
@@ -300,7 +347,7 @@ export async function render(root, cut, assets, options = {}) {
         "-start_at_zero",
         ...inputs,
         "-filter_complex_threads",
-        "4",
+        encodeThreads,
         "-filter_complex",
         filters.join(";"),
         "-map",
@@ -309,7 +356,7 @@ export async function render(root, cut, assets, options = {}) {
         "-c:v",
         "libx264",
         "-threads",
-        "4",
+        encodeThreads,
         "-preset",
         "veryfast",
         "-crf",

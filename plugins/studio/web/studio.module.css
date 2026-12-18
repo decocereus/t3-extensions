@@ -378,10 +378,12 @@
   position: absolute;
   top: 24px;
   bottom: 0;
+  left: 0;
   width: 1px;
   background: var(--contrast-foreground);
   z-index: 2;
   pointer-events: none;
+  will-change: transform;
 }
 .st-head:before {
   content: "";

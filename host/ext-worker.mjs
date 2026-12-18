@@ -60,8 +60,17 @@ async function report(projectId, jobs) {
   // A later report retries. The plugin's own job file stays authoritative.
   await peer.call("jobsChanged", { projectId, jobs }).catch(() => reported.delete(projectId));
 }
+let reporting = false;
 async function reportJobs() {
-  for (const project of projects.values()) await report(project.id, await jobsIn(project));
+  if (reporting || stopping || !projects.size) return;
+  reporting = true;
+  try {
+    await Promise.all(
+      [...projects.values()].map(async (project) => report(project.id, await jobsIn(project))),
+    );
+  } finally {
+    reporting = false;
+  }
 }
 
 class Capture extends Writable {
@@ -69,6 +78,8 @@ class Capture extends Writable {
   headersSent = false;
   chunks = [];
   size = 0;
+  hasValue = false;
+  value = null;
   setHeader() {
     return this;
   }
@@ -86,29 +97,50 @@ class Capture extends Writable {
 }
 const replyTo =
   (res) =>
-  (data, status = 200) =>
-    res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(data ?? null));
+  (data, status = 200) => {
+    if (res instanceof Capture) {
+      res.value = data ?? null;
+      res.hasValue = true;
+      res.writeHead(status);
+      return res.end();
+    }
+    return res
+      .writeHead(status, { "Content-Type": "application/json" })
+      .end(JSON.stringify(data ?? null));
+  };
 
 // Runs an existing HTTP handler for a JSON operation, without a socket.
 async function callHandler(target, { method, route, data }) {
   const [name, id, file] = route.split("/");
-  const body = JSON.stringify(data ?? {});
-  const req = Object.assign(Readable.from([Buffer.from(body)]), {
-    method,
-    url: "/" + route,
-    headers: { "content-type": "application/json" },
-  });
+  const payload = data ?? {};
+  const req = Object.assign(
+    new Readable({
+      read() {
+        this.push(Buffer.from(JSON.stringify(payload)));
+        this.push(null);
+      },
+    }),
+    {
+      method,
+      url: "/" + route,
+      headers: { "content-type": "application/json" },
+    },
+  );
   const res = new Capture();
   const ended = finished(res);
   ended.catch(() => {});
-  const read = async () => JSON.parse(body);
+  const read = async () => payload;
   await target.handle({ req, res, reply: replyTo(res), route: name, id, file, read });
   await ended;
   let result = null;
-  try {
-    if (res.size) result = JSON.parse(Buffer.concat(res.chunks).toString("utf8"));
-  } catch {
-    throw new HostError(400, "This route does not return JSON.");
+  if (res.hasValue) {
+    result = res.value;
+  } else {
+    try {
+      if (res.size) result = JSON.parse(Buffer.concat(res.chunks).toString("utf8"));
+    } catch {
+      throw new HostError(400, "This route does not return JSON.");
+    }
   }
   if (res.statusCode >= 400)
     throw new HostError(res.statusCode, result?.error ?? "Not found.", result?.code);
@@ -164,8 +196,13 @@ async function serve(req, res) {
 function headOnly(req, res) {
   const { writeHead, end } = res;
   req.method = "GET";
+  req.t3HeadOnly = true;
   res.write = () => false;
   res.end = () => res;
+  res.on("pipe", (source) => {
+    source.unpipe(res);
+    source.destroy();
+  });
   res.writeHead = (...args) => {
     writeHead.apply(res, args);
     setImmediate(() => end.call(res));
