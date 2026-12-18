@@ -416,9 +416,8 @@ test("starting hidden in init pauses existing media immediately and disposal det
 });
 
 test("Studio playback helpers block play and transport play while hidden without blocking seek", async () => {
-  const { resolveTogglePlayback, resolveTransportCommand } = await import(
-    "../plugins/studio/web/playback.ts"
-  );
+  const { resolveTogglePlayback, resolveTransportCommand } =
+    await import("../plugins/studio/web/playback.ts");
 
   assert.deepEqual(
     resolveTransportCommand(

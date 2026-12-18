@@ -36,7 +36,11 @@ async function companion(t) {
 
 function memoryStorage(entries = {}) {
   const values = new Map(Object.entries(entries));
-  return { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => void values.set(k, v), values };
+  return {
+    getItem: (k) => values.get(k) ?? null,
+    setItem: (k, v) => void values.set(k, v),
+    values,
+  };
 }
 
 /**
@@ -45,12 +49,20 @@ function memoryStorage(entries = {}) {
  */
 function device(t, machine, { storage = memoryStorage(), wrap, visible = () => true } = {}) {
   let clock = Date.parse(UPDATED);
-  const store = createToolThreads(() => storage, () => new Date(clock).toISOString());
+  const store = createToolThreads(
+    () => storage,
+    () => new Date(clock).toISOString(),
+  );
   const pool = createRelayPool({
     machine: () => ({ label: "Agent box", own: true, keybindingsConfigPath: "" }),
     readFile: async () => assert.fail("a local companion needs no file read"),
     localRelay: async () => machine.address(),
-    ports: { list: async () => [], open: assert.fail, stop: assert.fail, isSameMachine: () => false },
+    ports: {
+      list: async () => [],
+      open: assert.fail,
+      stop: assert.fail,
+      isSameMachine: () => false,
+    },
     storage: () => memoryStorage(),
     locks: navigator.locks,
     explain: (problem) => problem,
@@ -96,7 +108,10 @@ function device(t, machine, { storage = memoryStorage(), wrap, visible = () => t
     /** Lists threads the way T3 does, then asks for a pass now. */
     list(environmentId, ids) {
       sync.watch([
-        { environmentId, threads: ids.map((id) => ({ key: `${environmentId}:${id}`, updatedAt: UPDATED })) },
+        {
+          environmentId,
+          threads: ids.map((id) => ({ key: `${environmentId}:${id}`, updatedAt: UPDATED })),
+        },
       ]);
       sync.wake();
     },

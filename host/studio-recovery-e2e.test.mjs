@@ -7,7 +7,17 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { chmod, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -117,7 +127,10 @@ process.stdout.write(JSON.stringify(reply.json ?? {}) + "\\n");
           waiters.push(resolve);
         }),
         new Promise((_, reject) => {
-          timer = setTimeout(() => reject(Error("Timed out waiting for fake sume call.")), timeoutMs);
+          timer = setTimeout(
+            () => reject(Error("Timed out waiting for fake sume call.")),
+            timeoutMs,
+          );
         }),
       ]);
       consumed++;
@@ -305,7 +318,12 @@ test("Built-in Studio resumes a saved waiting job once across restart, blocks li
   const submittingKey = randomUUID();
   await writeFile(
     join(waitingProject.path, "job.json"),
-    JSON.stringify({ key: waitingKey, id: "job_recover0001", name: "resumed.mp4", status: "waiting" }),
+    JSON.stringify({
+      key: waitingKey,
+      id: "job_recover0001",
+      name: "resumed.mp4",
+      status: "waiting",
+    }),
   );
   await writeFile(
     join(submittingProject.path, "job.json"),
@@ -351,7 +369,9 @@ test("Built-in Studio resumes a saved waiting job once across restart, blocks li
   assert.equal(f.sume.calls.length, 1);
 
   // The ambiguous submitting job in the other unopened project was already converted to interrupted without calling sume.
-  const interruptedDisk = JSON.parse(await readFile(join(submittingProject.path, "job.json"), "utf8"));
+  const interruptedDisk = JSON.parse(
+    await readFile(join(submittingProject.path, "job.json"), "utf8"),
+  );
   assert.equal(interruptedDisk.status, "interrupted");
   assert.equal(interruptedDisk.key, submittingKey);
   assert.equal(interruptedDisk.id, undefined);
@@ -404,7 +424,10 @@ test("Built-in Studio resumes a saved waiting job once across restart, blocks li
 
   // Archiving the interrupted receipt unblocks upgrading and disabling.
   const submittingView = await third.studioSession(submittingProject.id);
-  assert.equal((await submittingView.rpc("GET", "state/" + submittingView.sid)).job.status, "interrupted");
+  assert.equal(
+    (await submittingView.rpc("GET", "state/" + submittingView.sid)).job.status,
+    "interrupted",
+  );
   await submittingView.rpc("POST", "archive", { key: submittingKey });
   const upgraded = await third.ok("POST", "extensions/studio/enable", {
     allowNative: true,

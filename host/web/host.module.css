@@ -732,9 +732,7 @@ button.extIdentity {
   [data-sidebar-state="collapsed"]:not([data-sidebar-drag-state="expanded"])
     .studio[data-layout="primary"]:has(.native)
     .toolToolbar,
-  [data-sidebar-drag-state="collapsed"]
-    .studio[data-layout="primary"]:has(.native)
-    .toolToolbar {
+  [data-sidebar-drag-state="collapsed"] .studio[data-layout="primary"]:has(.native) .toolToolbar {
     padding-left: 6px;
   }
   .toolToolbar .project {

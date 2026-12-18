@@ -88,7 +88,7 @@ export function createSessions({
     return session;
   }
   const sweep = setInterval(() => {
-    for (const session of [...bySid.values()]) current(session);
+    for (const session of bySid.values()) current(session);
   }, 30000);
   sweep.unref();
 
@@ -336,12 +336,12 @@ export function createSessions({
     },
     // Takes an extension ID, or nothing to revoke every view.
     revoke(id) {
-      for (const session of [...bySid.values()])
+      for (const session of bySid.values())
         if (id === undefined || session.extensionId === id) revoke(session);
     },
     close() {
       clearInterval(sweep);
-      for (const session of [...bySid.values()]) revoke(session);
+      for (const session of bySid.values()) revoke(session);
     },
   };
 }

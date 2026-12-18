@@ -17,8 +17,8 @@ jobs:
           persist-credentials: false
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb
         with:
-          version: '1.9.0'
-          node-version: '26.15.0'
+          version: "1.9.0"
+          node-version: "26.15.0"
           run-install: false
       - name: Install FFmpeg and FFprobe for the media tests
         run: |
@@ -56,8 +56,8 @@ jobs:
           persist-credentials: false
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb
         with:
-          version: '1.9.0'
-          node-version: '26.15.0'
+          version: "1.9.0"
+          node-version: "26.15.0"
           run-install: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:

@@ -197,7 +197,14 @@ test("A waiting version is reviewed by digest beside the one in use", () => {
 });
 
 test("Version order decides between an update and a rollback", () => {
-  const ordered = ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0", "1.10.0"];
+  const ordered = [
+    "1.0.0-alpha",
+    "1.0.0-alpha.1",
+    "1.0.0-beta.2",
+    "1.0.0-beta.11",
+    "1.0.0",
+    "1.10.0",
+  ];
   for (const [index, version] of ordered.slice(1).entries()) {
     assert.ok(state.isNewer(version, ordered[index]), version);
     assert.ok(!state.isNewer(ordered[index], version), version);
@@ -240,10 +247,10 @@ test("The theme passes on allowlisted variables only", () => {
   const values = { "--background": "#111", "--secret-token": "hidden" };
   const root = { classList: { contains: (name) => name === "dark" }, getAttribute: () => null };
   const style = { getPropertyValue: (name) => values[name] ?? "" };
-  assert.deepEqual(
-    readTheme(null, { documentElement: root }, { getComputedStyle: () => style }),
-    { mode: "dark", variables: { "--background": "#111" } },
-  );
+  assert.deepEqual(readTheme(null, { documentElement: root }, { getComputedStyle: () => style }), {
+    mode: "dark",
+    variables: { "--background": "#111" },
+  });
 });
 
 test("The companion client sends digest-bound approvals and keeps structured errors", async (t) => {
@@ -427,13 +434,18 @@ test("RPC is limited to native workers and safe relative routes", async (t) => {
   ]);
 
   const web = await mount(t, { extension: studio({ trust: "web", permissions }) }).open();
-  assert.equal((await web.call("rpc", { method: "GET", route: "state" })).code, "PERMISSION_DENIED");
+  assert.equal(
+    (await web.call("rpc", { method: "GET", route: "state" })).code,
+    "PERMISSION_DENIED",
+  );
 });
 
 test("A command with a view opens that view, and other commands run in the worker", async (t) => {
   const views = { "studio.open": "studio.main", "clips.open": "clips.main" };
   const { open, seen } = mount(t, {
-    extension: studio({ permissions: ["commands.execute:clips.open", "commands.execute:clips.cut"] }),
+    extension: studio({
+      permissions: ["commands.execute:clips.open", "commands.execute:clips.cut"],
+    }),
     getCommandView: (command) => views[command],
   });
   const { call } = await open();
@@ -492,7 +504,10 @@ test("Interface calls reach the host callbacks with checked values", async (t) =
     { key: "k" },
   ])
     assert.equal((await call("storage.set", params)).code, "INVALID_PARAMS");
-  assert.equal((await call("clipboard.write", { text: "a".repeat(260_000) })).code, "REQUEST_TOO_LARGE");
+  assert.equal(
+    (await call("clipboard.write", { text: "a".repeat(260_000) })).code,
+    "REQUEST_TOO_LARGE",
+  );
 });
 
 test("Replies and errors cannot leak the control secret", async (t) => {

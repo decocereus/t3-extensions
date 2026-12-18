@@ -32,7 +32,13 @@ test("A crash ends one extension's views, then its worker restarts beside the ot
     assert.equal(statSync(join(path, "w.sock")).mode & 0o777, 0o600);
     // The socket also needs its own secret.
     const status = execFileSync("curl", [
-      ...["-s", "-o", "/dev/null", "-w", "%{http_code}", "--unix-socket", join(path, "w.sock")],
+      "-s",
+      "-o",
+      "/dev/null",
+      "-w",
+      "%{http_code}",
+      "--unix-socket",
+      join(path, "w.sock"),
       "http://localhost/project/default/state",
     ]);
     assert.equal(String(status), "403");
@@ -199,8 +205,15 @@ test("Paid jobs in any project resume once after a restart, and unclear ones are
       // A stand-in for the paid provider's command line. It only copies a local video.
       await mkdir(join(dir, "bin"));
       execFileSync("ffmpeg", [
-        ...["-v", "error", "-f", "lavfi", "-i", "color=blue:s=160x90:d=0.4"],
-        ...["-c:v", "libx264", join(dir, "result.mp4")],
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=blue:s=160x90:d=0.4",
+        "-c:v",
+        "libx264",
+        join(dir, "result.mp4"),
       ]);
       const script = `#!/bin/sh
 echo "$@" >> '${dir}/calls'

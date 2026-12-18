@@ -1126,9 +1126,7 @@ NodeTest.test(
     NodeAssert.equal((await waveHead.arrayBuffer()).byteLength, 0);
 
     // Missing media file returns 404
-    const missing = await fetch(
-      url + "media/00000000-0000-4000-8000-000000000000/preview.mp4",
-    );
+    const missing = await fetch(url + "media/00000000-0000-4000-8000-000000000000/preview.mp4");
     NodeAssert.equal(missing.status, 404);
 
     // Unapproved MCP agent access returns 403
@@ -1194,7 +1192,9 @@ NodeTest.test("Studio compatibility mcp.mjs launcher delegates to host/mcp.mjs",
     const ended = exited.then(async (result) => {
       // Let output written just before exit reach the reader first.
       await within(closed, 1000, "stdout to close").catch(() => {});
-      throw new Error(`Launcher ended before ${what}: ${JSON.stringify(result)}. stderr: ${stderr}`);
+      throw new Error(
+        `Launcher ended before ${what}: ${JSON.stringify(result)}. stderr: ${stderr}`,
+      );
     });
     ended.catch(() => {});
     const { value, done } = await within(Promise.race([reader.next(), ended]), 5000, what);

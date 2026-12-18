@@ -17,7 +17,9 @@ const oneOf =
 
 const fits = (value: unknown, fields: Fields) =>
   isRecord(value) &&
-  Object.entries(value).every(([key, item]) => Object.hasOwn(fields, key) && fields[key]?.check(item)) &&
+  Object.entries(value).every(
+    ([key, item]) => Object.hasOwn(fields, key) && fields[key]?.check(item),
+  ) &&
   Object.entries(fields).every(([key, { required }]) => !required || Object.hasOwn(value, key));
 
 const OPERATION: Fields = {
@@ -80,7 +82,10 @@ export function resolveCall(call: StudioCall, alias: string, scene: string): Stu
 }
 
 /** Error text that is safe to show or send. Keeps the advice, drops addresses, paths and IDs. */
-export function safeText(value: unknown, fallback = "Studio could not finish this request."): string {
+export function safeText(
+  value: unknown,
+  fallback = "Studio could not finish this request.",
+): string {
   const text = value instanceof Error ? value.message : typeof value === "string" ? value : "";
   const clean = text
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, "[address]")
@@ -141,9 +146,7 @@ export type LibraryFacts = {
 };
 
 const ids = (value: unknown): string[] =>
-  Array.isArray(value)
-    ? value.flatMap((item) => (typeof item === "string" ? [item] : []))
-    : [];
+  Array.isArray(value) ? value.flatMap((item) => (typeof item === "string" ? [item] : [])) : [];
 
 /** Reads which projects and tools the companion on this device has, or null when it is not running. */
 export async function readLibrary(

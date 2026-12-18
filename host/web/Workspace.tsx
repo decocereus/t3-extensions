@@ -498,7 +498,8 @@ function ToolWorkspace({ library, ...props }: ToolHostProps & { library: ToolLib
   const viewTitle = toolViewTitle(extensions, resolution.viewId);
   // The chat's own header already names the thread in a split.
   const displayTitle = (!split && toolThread.title.trim()) || viewTitle || resolution.viewId;
-  const activeStatus = resolution.status === "ready" ? resolution.active.extension.status : undefined;
+  const activeStatus =
+    resolution.status === "ready" ? resolution.active.extension.status : undefined;
 
   function openView(target: string, list: ExtensionSummary[] = extensions) {
     const next = resolveHandoffTarget(toolThread.binding, list, target);
@@ -656,7 +657,11 @@ function ToolWorkspace({ library, ...props }: ToolHostProps & { library: ToolLib
                 <FolderOpen />
                 {gt`Choose project`}
               </Button>
-              <Button size="sm" variant="outline" onClick={() => void refreshLibrary().catch(() => {})}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void refreshLibrary().catch(() => {})}
+              >
                 <RefreshCw />
                 {gt`Retry`}
               </Button>

@@ -1,0 +1,47 @@
+{
+  "$schema": "./packages/web-build/node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "oxc", "react", "unicorn", "typescript"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "ignorePatterns": [
+    ".build/**",
+    "Frontend/**",
+    "dist/**",
+    "**/dist/**",
+    "**/node_modules/**",
+    ".updates/**",
+    "runtime/**",
+    "apps/setup/*.swift"
+  ],
+  "rules": {
+    "oxc/no-accumulating-spread": "error",
+    "eslint/no-unsafe-optional-chaining": "error",
+    "eslint/no-unneeded-ternary": "error",
+    "unicorn/no-useless-fallback-in-spread": "error",
+    "unicorn/require-module-specifiers": "error",
+    "eslint/no-control-regex": "off",
+    "eslint/no-extend-native": "off",
+    "eslint/no-misleading-character-class": "off",
+    "eslint/no-unmodified-loop-condition": "off",
+    "eslint/no-shadow": "off",
+    "eslint/no-await-in-loop": "off",
+    "eslint/no-underscore-dangle": "off",
+    "oxc/no-this-in-exported-function": "off",
+    "oxc/no-map-spread": "off",
+    "react/react-in-jsx-scope": "off",
+    "react/preserve-manual-memoization": "off",
+    "react-hooks/exhaustive-deps": "off",
+    "typescript/no-this-alias": "off",
+    "unicorn/require-post-message-target-origin": "off",
+    "unicorn/prefer-add-event-listener": "off",
+    "unicorn/prefer-string-starts-ends-with": "off",
+    "unicorn/prefer-set-has": "off",
+    "unicorn/prefer-array-find": "off",
+    "unicorn/no-new-array": "off",
+    "unicorn/no-array-sort": "off",
+    "unicorn/consistent-function-scoping": "off"
+  }
+}

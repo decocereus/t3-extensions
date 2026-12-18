@@ -30,10 +30,7 @@ export type Relay = {
 /** The same fields as ToolBinding in toolThreads.ts. */
 export type Binding = { libraryId: string; projectId: string; viewId: string };
 export type ShareIo = {
-  studio(
-    call: StudioCall,
-    options?: { check?: boolean; signal?: AbortSignal },
-  ): Promise<unknown>;
+  studio(call: StudioCall, options?: { check?: boolean; signal?: AbortSignal }): Promise<unknown>;
   connect(threadKey: string): Promise<Relay>;
   hash(threadKey: string): Promise<string>;
   random(bytes: number): string;
@@ -119,7 +116,11 @@ const bindingKey = (binding: Binding | null) =>
 
 function explain(error: unknown, place: Place): Ended {
   if (isEnded(error)) return error;
-  const { status, code, message = "" } = (error ?? {}) as Partial<{
+  const {
+    status,
+    code,
+    message = "",
+  } = (error ?? {}) as Partial<{
     status: number;
     code: string;
     message: string;

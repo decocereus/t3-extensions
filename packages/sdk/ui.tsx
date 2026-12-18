@@ -62,6 +62,7 @@ function TooltipPopup({
     const rightmost = window.innerWidth - node.offsetWidth - VIEW_EDGE;
     node.style.top = (above < VIEW_EDGE ? box.bottom + TOOLTIP_GAP : above) + "px";
     node.style.left = Math.max(VIEW_EDGE, Math.min(centered, rightmost)) + "px";
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Re-measure tooltip width when label text changes.
   }, [anchor, label]);
   useEffect(() => {
     window.addEventListener("scroll", close, true);
@@ -76,7 +77,12 @@ function TooltipPopup({
 }
 
 type TooltipHandlers =
-  "aria-label" | "onPointerEnter" | "onPointerLeave" | "onPointerDown" | "onFocus" | "onBlur";
+  | "aria-label"
+  | "onPointerEnter"
+  | "onPointerLeave"
+  | "onPointerDown"
+  | "onFocus"
+  | "onBlur";
 
 /** A ghost button whose accessible name also shows as a tooltip on hover and keyboard focus. */
 export function ToolButton({

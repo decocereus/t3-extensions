@@ -167,7 +167,7 @@ test("Publishing uploads the host, extensions, catalog, companion and release re
 
 test("An older Worker stops the release before anything is signed or uploaded", async (t) => {
   const { options, objects } = setup(t);
-  const request = async (url, init) =>
+  const request = async (url, _init) =>
     new URL(url).pathname === currentPath
       ? new Response(null, { status: 404 })
       : assert.fail("Nothing else may be requested.");

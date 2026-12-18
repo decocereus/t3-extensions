@@ -1,7 +1,4 @@
-import {
-  createEnvironmentRpcCommand,
-  runAtomCommand,
-} from "@t3tools/client-runtime/state/runtime";
+import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthFilesystemReadScope,
   AuthTerminalOperateScope,
@@ -16,12 +13,7 @@ import { readEnvironment } from "~/state/environments";
 import { canForwardPorts } from "~/state/portForwards";
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "~/state/session";
 import { call } from "./api";
-import {
-  createRelayPool,
-  type Machine,
-  type RelayProblem,
-  type ToolRelay,
-} from "./toolRelayPool";
+import { createRelayPool, type Machine, type RelayProblem, type ToolRelay } from "./toolRelayPool";
 
 export { threadHash, type ToolRelay } from "./toolRelayPool";
 

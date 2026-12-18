@@ -14,6 +14,10 @@
     "release:local": "node delivery/local-release.mjs",
     "extensions:build": "node scripts/build-extensions.mjs",
     "plugins": "node scripts/plugins.mjs",
+    "lint": "node scripts/toolchain.mjs lint",
+    "fmt": "node scripts/toolchain.mjs fmt",
+    "fmt:check": "node scripts/toolchain.mjs fmt:check",
+    "typecheck": "node scripts/toolchain.mjs typecheck",
     "test": "node --test 'apps/setup/*.test.mjs' 'host/*.test.mjs' 'plugins/studio/server/*.test.mjs' 'plugins/clips/server/*.test.mjs' 'delivery/*.test.mjs'"
   },
   "engines": {

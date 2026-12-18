@@ -103,14 +103,25 @@ function createPorts(t) {
 
 function memoryStorage() {
   const values = new Map();
-  return { getItem: (k) => values.get(k) ?? null, setItem: (k, v) => void values.set(k, v), values };
+  return {
+    getItem: (k) => values.get(k) ?? null,
+    setItem: (k, v) => void values.set(k, v),
+    values,
+  };
 }
 
 /**
  * One app window. `machines` maps environment ids to what T3 knows about them, and `files` to the
  * bridge.json text on that machine, or undefined when it is missing.
  */
-function windowOf({ machines, files = {}, local, ports, storage = memoryStorage(), fetcher = fetch }) {
+function windowOf({
+  machines,
+  files = {},
+  local,
+  ports,
+  storage = memoryStorage(),
+  fetcher = fetch,
+}) {
   const reads = [];
   const connect = createRelayPool({
     machine: (id) => machines[id] ?? null,
@@ -156,7 +167,11 @@ test("The bridge file is found in the user's home on macOS and Linux, and nowher
     "C:\\Users\\ann\\.t3\\userdata\\keybindings.json",
     "relative/.t3/userdata/keybindings.json",
   ])
-    assert.deepEqual(bridgeFile(path), { cwd: "~", relativePath: `~/${BRIDGE}`, allowMissing: true });
+    assert.deepEqual(bridgeFile(path), {
+      cwd: "~",
+      relativePath: `~/${BRIDGE}`,
+      allowMissing: true,
+    });
 });
 
 test("Only a well-formed address is used", () => {
@@ -183,7 +198,16 @@ test("Only a well-formed address is used", () => {
 
 test("Thread keys name their environment, and a key with a path never does", async () => {
   assert.equal(threadEnvironment("env-a:thread-1"), "env-a");
-  for (const bad of ["", "env-a", ":thread", "env-a:", "env/a:t", "env-a:t/1", "env a:t", "a:b:c/d"])
+  for (const bad of [
+    "",
+    "env-a",
+    ":thread",
+    "env-a:",
+    "env/a:t",
+    "env-a:t/1",
+    "env a:t",
+    "a:b:c/d",
+  ])
     assert.equal(threadEnvironment(bad), null, bad);
   assert.equal(
     await threadHash("env-a:thread-1"),
@@ -225,7 +249,11 @@ test("A forward the user made stays open after Tools is done with it", async (t)
   const ports = createPorts(t);
   const id = env();
   await ports.byUser(id, agent.address.port);
-  const { connect } = windowOf({ machines: { [id]: remoteMachine }, files: { [id]: agent.bridge }, ports });
+  const { connect } = windowOf({
+    machines: { [id]: remoteMachine },
+    files: { [id]: agent.bridge },
+    ports,
+  });
 
   const relay = await connect(`${id}:thread`);
   assert.deepEqual(await relay.request("lookup", { keys: [] }), { bindings: {} });
@@ -240,7 +268,12 @@ test("Windows share a forward, and only the last one to leave stops it", async (
   const ports = createPorts(t);
   const id = env();
   const storage = memoryStorage();
-  const options = { machines: { [id]: remoteMachine }, files: { [id]: agent.bridge }, ports, storage };
+  const options = {
+    machines: { [id]: remoteMachine },
+    files: { [id]: agent.bridge },
+    ports,
+    storage,
+  };
   const first = await windowOf(options).connect(`${id}:a`);
   const second = await windowOf(options).connect(`${id}:b`);
 
@@ -305,7 +338,10 @@ test("A machine that cannot be used fails before any read, forward or request", 
     ports,
     fetcher: (...request) => (requests.push(request), fetch(...request)),
   });
-  await assert.rejects(connect(`${id}:t`), { code: "UNSUPPORTED", message: "UNSUPPORTED Agent box" });
+  await assert.rejects(connect(`${id}:t`), {
+    code: "UNSUPPORTED",
+    message: "UNSUPPORTED Agent box",
+  });
   await assert.rejects(connect(`${id}-denied:t`), { code: "FORBIDDEN" });
   await assert.rejects(connect(`${id}-down:t`), { code: "OFFLINE" });
   await assert.rejects(connect(`${id}-unknown:t`), { code: "OFFLINE" });
@@ -346,7 +382,12 @@ test("A failed forward reports the machine as offline and leaves nothing behind"
   ports.bridge.open = async () => {
     throw new Error("PortForwardError: refused");
   };
-  const { connect } = windowOf({ machines: { [id]: remoteMachine }, files: { [id]: agent.bridge }, ports, storage });
+  const { connect } = windowOf({
+    machines: { [id]: remoteMachine },
+    files: { [id]: agent.bridge },
+    ports,
+    storage,
+  });
   await assert.rejects(connect(`${id}:t`), { code: "OFFLINE" });
   assert.deepEqual(JSON.parse(storage.getItem("t3-tools:forwards:v1") ?? "[]"), []);
 });
@@ -370,7 +411,9 @@ test("After the companion restarts, the next request finds it again and the old 
   assert.notEqual(agent.address.token, before.token);
   // The request that meets the old address fails and is not sent again.
   await assert.rejects(relay.request("bind", { key, binding: null }), { code: "OFFLINE" });
-  assert.deepEqual(await relay.request("lookup", { keys: [key] }), { bindings: { [key]: BINDING } });
+  assert.deepEqual(await relay.request("lookup", { keys: [key] }), {
+    bindings: { [key]: BINDING },
+  });
   assert.equal(reads.length, 2);
   await t.waitFor(() => assert.equal(ports.has(id, before.port), false));
   assert.ok(ports.has(id, agent.address.port));
@@ -418,7 +461,12 @@ test("A stale record never stops a forward that the user made later on the same 
   const ports = createPorts(t);
   const id = env();
   const storage = memoryStorage();
-  const options = { machines: { [id]: remoteMachine }, files: { [id]: agent.bridge }, ports, storage };
+  const options = {
+    machines: { [id]: remoteMachine },
+    files: { [id]: agent.bridge },
+    ports,
+    storage,
+  };
   const relay = await windowOf(options).connect(`${id}:thread`);
   relay.release();
   await t.waitFor(() => assert.equal(ports.has(id, agent.address.port), false));
@@ -428,7 +476,9 @@ test("A stale record never stops a forward that the user made later on the same 
   const again = await windowOf(options).connect(`${id}:thread`);
   await settle();
   // Port 1 is gone, so its record goes too. A user forward there later stays.
-  assert.deepEqual(JSON.parse(storage.getItem("t3-tools:forwards:v1")), [`${id}:${agent.address.port}`]);
+  assert.deepEqual(JSON.parse(storage.getItem("t3-tools:forwards:v1")), [
+    `${id}:${agent.address.port}`,
+  ]);
   again.release();
 });
 
@@ -454,7 +504,11 @@ test("A release while connecting still closes the forward", async (t) => {
   const agent = await companion(t);
   const ports = createPorts(t);
   const id = env();
-  const { connect } = windowOf({ machines: { [id]: remoteMachine }, files: { [id]: agent.bridge }, ports });
+  const { connect } = windowOf({
+    machines: { [id]: remoteMachine },
+    files: { [id]: agent.bridge },
+    ports,
+  });
   const relay = await connect(`${id}:a`);
   const pending = connect(`${id}:b`);
   relay.release();

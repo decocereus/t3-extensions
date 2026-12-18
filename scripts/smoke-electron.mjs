@@ -89,10 +89,24 @@ function nightlyElectron() {
 
 function fixture(path, seconds, tone) {
   execFileSync("ffmpeg", [
-    ...["-nostdin", "-v", "error"],
-    ...["-f", "lavfi", "-i", `testsrc2=s=640x360:d=${seconds}:r=30`],
-    ...["-f", "lavfi", "-i", `sine=f=${tone}:d=${seconds}`],
-    ...["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", path],
+    "-nostdin",
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    `testsrc2=s=640x360:d=${seconds}:r=30`,
+    "-f",
+    "lavfi",
+    "-i",
+    `sine=f=${tone}:d=${seconds}`,
+    "-c:v",
+    "libx264",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    path,
   ]);
 }
 

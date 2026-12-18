@@ -540,7 +540,7 @@ export function createStore({
       const files = join(work, "files");
       mkdirSync(files);
       await extractExtension(copy, files);
-      const { legacyRoutes, ...manifest } = readManifest(files);
+      const { legacyRoutes: _legacyRoutes, ...manifest } = readManifest(files);
       validateFiles(files, manifest);
       const expected =
         release ?? (source === "catalog" ? { id: canonical(id) ?? id, version } : manifest);

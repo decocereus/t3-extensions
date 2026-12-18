@@ -51,7 +51,7 @@ export function createPeer({ first, send, handle }) {
     },
     close(error) {
       closed ??= error;
-      for (const id of [...pending.keys()]) settle(id, error);
+      for (const id of pending.keys()) settle(id, error);
     },
   };
 }

@@ -57,7 +57,8 @@ function setup(t, overrides = {}) {
   const contexts = createToolContexts({
     async studio(call) {
       studioCalls.push(call);
-      if (call.arguments.scene !== SCENE) throw Object.assign(new Error("Unknown scene."), { status: 404, code: "NOT_FOUND" });
+      if (call.arguments.scene !== SCENE)
+        throw Object.assign(new Error("Unknown scene."), { status: 404, code: "NOT_FOUND" });
       return { content: [{ type: "text", text: JSON.stringify({ name: call.name }) }] };
     },
     connect: relay.connect,
@@ -130,12 +131,19 @@ test("on the same machine the agent gets a revocable alias, never the scene", as
   s.relay.jobs.push({ id: "job-1", name: "studio_timeline", arguments: { scene: alias } });
   s.relay.jobs.push({ id: "job-2", name: "studio_timeline", arguments: { scene: SCENE } });
   s.relay.jobs.push({ id: "job-3", name: "studio_delete_everything", arguments: { scene: alias } });
-  s.relay.jobs.push({ id: "job-4", name: "studio_frame", arguments: { scene: alias, seconds: "/etc/passwd" } });
+  s.relay.jobs.push({
+    id: "job-4",
+    name: "studio_frame",
+    arguments: { scene: alias, seconds: "/etc/passwd" },
+  });
   await s.until(() => assert.equal(s.relay.requests.filter(([a]) => a === "finish").length, 4));
   const finished = Object.fromEntries(
     s.relay.requests.filter(([a]) => a === "finish").map(([, body]) => [body.id, body]),
   );
-  assert.deepEqual(finished["job-1"].result.content[0], { type: "text", text: '{"name":"studio_timeline"}' });
+  assert.deepEqual(finished["job-1"].result.content[0], {
+    type: "text",
+    text: '{"name":"studio_timeline"}',
+  });
   assert.match(finished["job-2"].error, /latest shared shot/);
   assert.match(finished["job-3"].error, /does not share that tool/);
   assert.match(finished["job-4"].error, /not valid/);
@@ -298,7 +306,11 @@ test("Studio that refuses the scene asks for approval, and Try again recovers", 
   // Studio here refuses until the user allows agents.
   const contexts = createToolContexts({
     async studio(call) {
-      if (!allowed) throw Object.assign(new Error("Allow agents in Extensions."), { status: 403, code: "MCP_NOT_APPROVED" });
+      if (!allowed)
+        throw Object.assign(new Error("Allow agents in Extensions."), {
+          status: 403,
+          code: "MCP_NOT_APPROVED",
+        });
       return { content: [{ type: "text", text: call.name }] };
     },
     connect: s.relay.connect,
@@ -351,7 +363,8 @@ test("the tool note says what is known, and nothing when the user opts out", asy
   assert.match(note, /another machine than yours\./);
   assert.match(note, /Its project is available\./);
   assert.match(note, /The user allows agents to use it\./);
-  for (const secret of ["lib-1", "project-1", "studio.main"]) assert.ok(!note.includes(secret), secret);
+  for (const secret of ["lib-1", "project-1", "studio.main"])
+    assert.ok(!note.includes(secret), secret);
   assert.doesNotMatch(note.replace("</tool_context>", ""), /[\\/]/);
 
   // Old facts are left out rather than guessed.
@@ -370,7 +383,10 @@ test("the tool note reflects a missing project, a disabled tool and a stopped co
   const denied = { ...LIBRARY, extensions: [{ ...LIBRARY.extensions[0], agents: false }] };
   assert.deepEqual(toolState(denied, binding), { project: "ready", access: false });
   // An extension id still finds the tool when the view is named by it.
-  assert.deepEqual(toolState(LIBRARY, { ...binding, viewId: "studio" }), { project: "ready", access: true });
+  assert.deepEqual(toolState(LIBRARY, { ...binding, viewId: "studio" }), {
+    project: "ready",
+    access: true,
+  });
 
   for (const facts of [
     { name: "Studio", visible: true },
@@ -387,10 +403,19 @@ test("the tool note reflects a missing project, a disabled tool and a stopped co
 });
 
 test("only an exact note at the very end is removed", () => {
-  const note = viewNote({ name: "Studio", visible: true, remote: true, project: "ready", access: true });
+  const note = viewNote({
+    name: "Studio",
+    visible: true,
+    remote: true,
+    project: "ready",
+    access: true,
+  });
   assert.equal(stripToolContext(REQUEST + note + " "), REQUEST + note + " ");
   assert.equal(stripToolContext(note + REQUEST), note + REQUEST);
-  assert.equal(stripToolContext(REQUEST + note.replace("available", "gone")), REQUEST + note.replace("available", "gone"));
+  assert.equal(
+    stripToolContext(REQUEST + note.replace("available", "gone")),
+    REQUEST + note.replace("available", "gone"),
+  );
   assert.equal(stripToolContext(REQUEST + note + note), REQUEST + note);
   assert.equal(stripToolContext("  " + REQUEST + "\n" + note), "  " + REQUEST + "\n");
   // The note from before "Do not show this scene to the user." still hides.
@@ -410,7 +435,13 @@ test("the companion's library is read without names or paths", async () => {
       revision: 3,
       projects: [{ id: "project-1", name: "Secret film", path: "/Users/me/Secret film" }],
       extensions: [
-        { id: "studio", aliases: ["s"], enabled: true, mcpApproved: true, contributes: { views: [{ id: "studio.main", title: "Studio" }] } },
+        {
+          id: "studio",
+          aliases: ["s"],
+          enabled: true,
+          mcpApproved: true,
+          contributes: { views: [{ id: "studio.main", title: "Studio" }] },
+        },
       ],
     });
   };
@@ -421,15 +452,27 @@ test("the companion's library is read without names or paths", async () => {
     extensions: [{ ids: ["studio", "s"], views: ["studio.main"], enabled: true, agents: true }],
   });
   assert.equal(await readLibrary(async () => Response.json({ url: "http://evil.example/" })), null);
-  assert.equal(await readLibrary(async () => { throw new Error("offline"); }), null);
+  assert.equal(
+    await readLibrary(async () => {
+      throw new Error("offline");
+    }),
+    null,
+  );
 });
 
 test("the shared tools match Studio's MCP tools", async () => {
-  const tools = JSON.parse(await readFile(new URL("../plugins/studio/server/tools.json", import.meta.url)));
+  const tools = JSON.parse(
+    await readFile(new URL("../plugins/studio/server/tools.json", import.meta.url)),
+  );
   assert.deepEqual(Object.keys(STUDIO_TOOLS).sort(), tools.map(({ name }) => name).sort());
   for (const { name, inputSchema } of tools) {
-    const own = Object.keys(inputSchema.properties).filter((key) => key !== "scene").sort();
+    const own = Object.keys(inputSchema.properties)
+      .filter((key) => key !== "scene")
+      .sort();
     assert.deepEqual(Object.keys(STUDIO_TOOLS[name]).sort(), own, name);
   }
-  assert.throws(() => resolveCall({ name: "constructor", arguments: { scene: "x" } }, "x", SCENE), /does not share/);
+  assert.throws(
+    () => resolveCall({ name: "constructor", arguments: { scene: "x" } }, "x", SCENE),
+    /does not share/,
+  );
 });

@@ -14,8 +14,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 function waveLevel(index: number): number {
   const envelope =
     0.56 + 0.28 * Math.cos(index * 0.078 - 0.72) + 0.14 * Math.sin(index * 0.23 - 0.35);
-  const detail =
-    0.62 + 0.24 * Math.sin(index * 1.43 + 0.2) + 0.14 * Math.cos(index * 2.57 - 0.8);
+  const detail = 0.62 + 0.24 * Math.sin(index * 1.43 + 0.2) + 0.14 * Math.cos(index * 2.57 - 0.8);
   return Math.max(0.08, Math.min(0.94, envelope * detail));
 }
 
@@ -105,14 +104,7 @@ function StudioDiagram() {
       <rect x={197} y={51} width={98} height={19} rx={4} fill="currentColor" opacity={0.13} />
       <g fill="currentColor" opacity={0.85}>
         {STUDIO_WAVE_BARS.map((bar) => (
-          <rect
-            key={bar.x}
-            x={bar.x}
-            y={bar.y}
-            width={1.4}
-            height={bar.height}
-            rx={0.545}
-          />
+          <rect key={bar.x} x={bar.x} y={bar.y} width={1.4} height={bar.height} rx={0.545} />
         ))}
       </g>
       <path d="M118 13V80" stroke="var(--art-ink)" strokeWidth={1.5} />
@@ -127,14 +119,7 @@ function ClipsDiagram() {
       <path d={RULER_PATH} stroke="currentColor" strokeWidth={0.8} opacity={0.34} />
       <g fill="currentColor" opacity={0.85}>
         {CLIPS_WAVE_BARS.map((bar) => (
-          <rect
-            key={bar.x}
-            x={bar.x}
-            y={bar.y}
-            width={1.76}
-            height={bar.height}
-            rx={0.6875}
-          />
+          <rect key={bar.x} x={bar.x} y={bar.y} width={1.76} height={bar.height} rx={0.6875} />
         ))}
       </g>
       <rect x={81} y={19} width={111} height={53} rx={3} fill="currentColor" opacity={0.19} />
@@ -143,12 +128,7 @@ function ClipsDiagram() {
       <rect x={189} y={19} width={6} height={53} rx={2} fill="currentColor" />
       <path d="M192 40V50" stroke="var(--art-surface)" strokeWidth={1.6} />
       <path d="M82 19H192M82 72H192" stroke="currentColor" strokeWidth={1.4} />
-      <path
-        d="M147 16V82"
-        stroke="var(--art-ink)"
-        strokeWidth={1.25}
-        strokeDasharray="3 2"
-      />
+      <path d="M147 16V82" stroke="var(--art-ink)" strokeWidth={1.25} strokeDasharray="3 2" />
       <circle cx={147} cy={27} r={10} fill="var(--art-ink)" />
       <g stroke="var(--art-surface)" strokeWidth={1.25} fill="none">
         <circle cx={144} cy={24} r={2} />

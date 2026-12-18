@@ -1,9 +1,31 @@
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useEffectEvent } from "react";
 import { resourceUrl } from "@t3/sdk";
 import { Button, ToolButton } from "@t3/sdk/ui";
 import { Trash2 } from "lucide-react";
 import { roundTime, type Snapshot, type Soundtrack } from "../shared/model";
 import styles from "./studio.module.css";
+
+function syncAudioElement(
+  el: HTMLAudioElement | null,
+  track: Soundtrack,
+  now: number,
+  isPlaying: boolean,
+  fail: (s: string) => void,
+) {
+  if (!el) return;
+  el.volume = track.volume;
+  const position = now - track.offset + track.start;
+  if (!isPlaying || position < track.start || position >= track.end) {
+    if (!el.paused) el.pause();
+    return;
+  }
+  if (el.readyState < 1) return;
+  if (el.paused || Math.abs(el.currentTime - position) > 0.15) el.currentTime = position;
+  if (el.paused)
+    void el.play().catch((e) => {
+      if (e.name !== "AbortError") fail("Soundtrack playback failed.");
+    });
+}
 
 export function AudioPreview({
   track,
@@ -23,33 +45,17 @@ export function AudioPreview({
   fail: (s: string) => void;
 }) {
   const node = useRef<HTMLAudioElement>(null);
-  const trackRef = useRef(track);
-  trackRef.current = track;
-  const syncAt = (now: number, isPlaying: boolean) => {
-    const el = node.current;
-    const t = trackRef.current;
-    if (!el) return;
-    el.volume = t.volume;
-    const position = now - t.offset + t.start;
-    if (!isPlaying || position < t.start || position >= t.end) {
-      if (!el.paused) el.pause();
-      return;
-    }
-    if (el.readyState < 1) return;
-    if (el.paused || Math.abs(el.currentTime - position) > 0.15) el.currentTime = position;
-    if (el.paused)
-      void el.play().catch((e) => {
-        if (e.name !== "AbortError") fail("Soundtrack playback failed.");
-      });
-  };
+  const onTick = useEffectEvent((now: number) => {
+    syncAudioElement(node.current, track, now, true, fail);
+  });
   // Sync on discrete state changes (seek, play/pause, clip/track edit).
   useEffect(() => {
-    syncAt(time, playing);
+    syncAudioElement(node.current, track, time, playing, fail);
   }, [track, playing, time, fail]);
   // Follow the live video clock during playback without triggering React re-renders.
   useEffect(() => {
     if (!playing) return;
-    return subscribe((now) => syncAt(now, true));
+    return subscribe(onTick);
   }, [playing, subscribe]);
   return (
     <audio

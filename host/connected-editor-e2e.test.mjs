@@ -46,7 +46,8 @@ function createPorts() {
     drop,
     sent: () => Buffer.concat(sent).toString(),
     bridge: {
-      list: async () => [...open.values()].map(({ environmentId, remotePort }) => ({ environmentId, remotePort })),
+      list: async () =>
+        [...open.values()].map(({ environmentId, remotePort }) => ({ environmentId, remotePort })),
       async open(environmentId, remotePort) {
         const id = key(environmentId, remotePort);
         if (!open.has(id)) {
@@ -92,13 +93,21 @@ async function setup(t) {
   const connect = createRelayPool({
     machine: (id) =>
       ({
-        remote: { label: "Agent box", own: false, keybindingsConfigPath: `${REMOTE_HOME}/.t3/userdata/keybindings.json` },
+        remote: {
+          label: "Agent box",
+          own: false,
+          keybindingsConfigPath: `${REMOTE_HOME}/.t3/userdata/keybindings.json`,
+        },
         local: { label: "This Mac", own: true, keybindingsConfigPath: "" },
       })[id] ?? null,
     async readFile(id, { cwd, relativePath }) {
       assert.deepEqual(
         [id, cwd, relativePath],
-        ["remote", REMOTE_HOME, `${REMOTE_HOME}/Library/Application Support/T3 Extensions/extensions/bridge.json`],
+        [
+          "remote",
+          REMOTE_HOME,
+          `${REMOTE_HOME}/Library/Application Support/T3 Extensions/extensions/bridge.json`,
+        ],
       );
       return { contents: await readFile(agent.bridgeFile, "utf8"), truncated: false };
     },
@@ -111,7 +120,9 @@ async function setup(t) {
     lingerMs: 0,
   });
   const request = async (url, init) =>
-    url === "./studio-connect.json" ? new Response(await readFile(editor.connection)) : fetch(url, init);
+    url === "./studio-connect.json"
+      ? new Response(await readFile(editor.connection))
+      : fetch(url, init);
   const contexts = createToolContexts({
     async studio(call, options) {
       const reply = await callStudio(request, call, options);
@@ -189,11 +200,17 @@ test("An agent on another machine edits only the shot its thread shared", async 
   assert.equal(ports.open.size, 1, "both threads use one forward");
   const one = desk.send("remote:one");
   const two = desk.send("remote:two");
-  assert.match(one.note, /shot 1 of 1 in Studio, at 0\.500s .*frame at 0\.500s\)\. Studio is open\./);
+  assert.match(
+    one.note,
+    /shot 1 of 1 in Studio, at 0\.500s .*frame at 0\.500s\)\. Studio is open\./,
+  );
   assert.match(one.note, /another machine/);
   assert.notEqual(one.scene, two.scene);
 
-  assert.equal(json(await agent.agent("studio_scene", { scene: one.scene })).asset.id, first.asset.id);
+  assert.equal(
+    json(await agent.agent("studio_scene", { scene: one.scene })).asset.id,
+    first.asset.id,
+  );
   json(await edit(one.scene, 1.5));
   json(await edit(two.scene, 1.25));
   assert.deepEqual(await range(first), [[0, 1.5]]);
@@ -201,7 +218,10 @@ test("An agent on another machine edits only the shot its thread shared", async 
   assert.deepEqual(await range(own), [[0, 2]]);
   // The agent sees the shared frame, as Studio on the user's machine renders it.
   const frame = (await agent.agent("studio_frame", { scene: one.scene })).data.content;
-  assert.deepEqual(frame, (await editor.agent("studio_frame", { scene: first.scene })).data.content);
+  assert.deepEqual(
+    frame,
+    (await editor.agent("studio_frame", { scene: first.scene })).data.content,
+  );
   assert.equal(frame[0].type, "image");
   // The scene's real name means nothing on the agent's machine.
   assert.equal((await edit(first.scene, 1)).data.code, "SCENE_NOT_SHARED");
@@ -233,9 +253,7 @@ test("An agent on another machine edits only the shot its thread shared", async 
   // Stop applies at once, and only to its own thread.
   contexts.stop("remote:one");
   assert.notEqual((await edit(one.scene, 0.5)).status, 200);
-  await desk.until(async () =>
-    assert.equal((await edit(one.scene, 0.5)).data.code, "SHARE_ENDED"),
-  );
+  await desk.until(async () => assert.equal((await edit(one.scene, 0.5)).data.code, "SHARE_ENDED"));
   assert.equal(desk.send("remote:one").scene, undefined);
   assert.deepEqual(await range(first), [[0, 1.3]]);
   json(await edit(two.scene, 1));
@@ -255,11 +273,23 @@ test("An agent on another machine edits only the shot its thread shared", async 
 
   const { token } = await agent.bridge();
   const hiddenFromAgent = [
-    ...[first.scene, second.scene, editor.secret(), (await editor.bridge()).token],
-    ...[dirname(editor.storeDir), "remote:one", "remote:two"],
+    first.scene,
+    second.scene,
+    editor.secret(),
+    (await editor.bridge()).token,
+    dirname(editor.storeDir),
+    "remote:one",
+    "remote:two",
   ];
   const notes = one.note + two.note + hidden.note;
-  for (const value of [...hiddenFromAgent, ...desk.secrets, token, "127.0.0.1", first.project.id, first.asset.id])
+  for (const value of [
+    ...hiddenFromAgent,
+    ...desk.secrets,
+    token,
+    "127.0.0.1",
+    first.project.id,
+    first.asset.id,
+  ])
     assert.ok(!notes.includes(value), `the note contains ${value}`);
   const sent = ports.sent();
   assert.ok(sent.includes(one.scene));

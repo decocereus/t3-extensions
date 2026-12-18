@@ -112,8 +112,13 @@ test("An upgrade waits for approval while the approved version keeps running", a
   assert.deepEqual([f.find().version, f.find().enabled], ["1.0.0", true]);
   const { name, version, digest, provenance, trust, permissions, contributes } = two;
   assert.deepEqual(f.find().candidate, {
-    ...{ name, version, digest, provenance },
-    ...{ trust, permissions, contributes },
+    name,
+    version,
+    digest,
+    provenance,
+    trust,
+    permissions,
+    contributes,
   });
   await assert.rejects(f.lifecycle.enable({ id: "notes", digest: two.digest }), { status: 403 });
 

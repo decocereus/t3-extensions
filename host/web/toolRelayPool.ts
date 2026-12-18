@@ -154,7 +154,11 @@ type Lease = { localPort: number; release(): Promise<void> };
  * it after a reload. A shared lock marks each window that uses one, so only the last window stops
  * it. A forward that was there before belongs to the user and is never stopped.
  */
-export function createForwards({ ports, storage, locks }: Pick<RelayIo, "ports" | "storage" | "locks">) {
+export function createForwards({
+  ports,
+  storage,
+  locks,
+}: Pick<RelayIo, "ports" | "storage" | "locks">) {
   // Holds the record when storage is blocked.
   let remembered: string[] = [];
   const owned = () => {
@@ -216,7 +220,9 @@ export function createForwards({ ports, storage, locks }: Pick<RelayIo, "ports" 
       const key = `${environmentId}:${remotePort}`;
       const drop = await hold(key);
       try {
-        const existing = (await ports.list()).filter((item) => item.environmentId === environmentId);
+        const existing = (await ports.list()).filter(
+          (item) => item.environmentId === environmentId,
+        );
         for (const item of owned()) {
           const at = item.lastIndexOf(":");
           const port = Number(item.slice(at + 1));
@@ -287,8 +293,7 @@ export function createRelayPool(io: RelayIo) {
     ).catch(() => {
       throw offline();
     });
-    const endpoint =
-      file.exists === false || file.truncated ? null : parseBridge(file.contents);
+    const endpoint = file.exists === false || file.truncated ? null : parseBridge(file.contents);
     if (!endpoint) throw problem("NOT_RUNNING", machine.label);
     // A saved route can lead back to this computer, where a forward would loop.
     if (local?.token === endpoint.token) return direct(local);

@@ -48,8 +48,18 @@ export async function machines(t) {
   for (const path of [process.env.HOME, process.env.TMPDIR]) await mkdir(path);
   const sample = join(dir, "sample.mp4");
   execFileSync("ffmpeg", [
-    ...["-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=blue:s=160x90:d=2:r=15"],
-    ...["-c:v", "libx264", "-pix_fmt", "yuv420p", sample],
+    "-nostdin",
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "color=blue:s=160x90:d=2:r=15",
+    "-c:v",
+    "libx264",
+    "-pix_fmt",
+    "yuv420p",
+    sample,
   ]);
 
   async function machine(name) {

@@ -32,9 +32,7 @@
     "mcp"
   ],
   "contributes": {
-    "views": [
-      { "id": "studio.main", "title": "Studio", "order": 10 }
-    ],
+    "views": [{ "id": "studio.main", "title": "Studio", "order": 10 }],
     "commands": [
       {
         "id": "studio.open",

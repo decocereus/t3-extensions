@@ -101,7 +101,10 @@ export function resolveToolThreadState({
     handoff.viewId !== boundView?.view.id;
   const viewId = handedOff ? handoff.viewId : binding.viewId;
   const returnTarget: ReturnTarget | null = handedOff
-    ? { viewId: boundView?.view.id ?? binding.viewId, title: boundView?.view.title ?? binding.viewId }
+    ? {
+        viewId: boundView?.view.id ?? binding.viewId,
+        title: boundView?.view.title ?? binding.viewId,
+      }
     : null;
 
   if (libraryId !== binding.libraryId) {

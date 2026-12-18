@@ -19,7 +19,15 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { releasePath } from "../scripts/prebuilt.mjs";
-import { hash, readJSON, repo, root, seal, versionOf, writeJSON } from "../scripts/upstream-lib.mjs";
+import {
+  hash,
+  readJSON,
+  repo,
+  root,
+  seal,
+  versionOf,
+  writeJSON,
+} from "../scripts/upstream-lib.mjs";
 import { seal as signRelease } from "./feed.mjs";
 
 const read = (path) => readFileSync(join(root, path), "utf8");
@@ -378,11 +386,12 @@ globalThis.fetch = async (url, init = {}) => {
   assert.match(result.stdout, new RegExp(`Verified private release ${pinned} at ${workerOrigin}`));
 
   const deployed = readJSON(join(state, "deployed-secrets.json"));
-  const installed = readJSON(
-    join(home, "Library/Application Support/T3 Extensions/releases.json"),
-  );
+  const installed = readJSON(join(home, "Library/Application Support/T3 Extensions/releases.json"));
   assert.deepEqual(installed, { origin: workerOrigin, token: deployed.DOWNLOAD_TOKEN });
-  assert.equal(readFileSync(join(state, "secret-T3_PUBLISH_TOKEN.txt"), "utf8"), deployed.PUBLISH_TOKEN);
+  assert.equal(
+    readFileSync(join(state, "secret-T3_PUBLISH_TOKEN.txt"), "utf8"),
+    deployed.PUBLISH_TOKEN,
+  );
   const ghCalls = readFileSync(join(state, "gh-calls.log"), "utf8");
   assert.match(ghCalls, /secret set T3_PUBLISH_TOKEN -R decocereus\/t3-extensions/);
   assert.match(

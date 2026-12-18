@@ -2,10 +2,10 @@
 
 Open **Tools** in the T3 Code desktop sidebar to start a tool thread or return to a recent one. **Extensions** opens the manager, where you can install or disable tools while T3 is running. Both entries remain available even when no tools are enabled.
 
-| Tool | What it does | What it writes |
-| --- | --- | --- |
+| Tool                     | What it does                                                                                        | What it writes                                                        |
+| ------------------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | [Studio](plugins/studio) | Edit a timeline, mix audio, generate media with an approved quote, or ask a T3 agent to edit a shot | Project timeline, media catalog, previews, local receipts and exports |
-| [Clips](plugins/clips) | Cut consecutive segments from a local file or direct HTTPS media URL | MP4s and clip metadata in a separate folder for each run |
+| [Clips](plugins/clips)   | Cut consecutive segments from a local file or direct HTTPS media URL                                | MP4s and clip metadata in a separate folder for each run              |
 
 Clips can send an MP4 to Studio’s media bin in the same project. The transfer stays on disk. The user decides whether to add it to the timeline.
 

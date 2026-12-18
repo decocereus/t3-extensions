@@ -26,7 +26,10 @@ export class ExtensionError extends Error {
 
 export const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export interface Extension extends Omit<Init, "type" | "protocol" | "storage" | "theme" | "visible"> {
+export interface Extension extends Omit<
+  Init,
+  "type" | "protocol" | "storage" | "theme" | "visible"
+> {
   /** Whether this view is currently visible, combining host layout visibility and document visibility. */
   readonly visible: boolean;
   /** Calls any host method. Prefer the named helpers below. */

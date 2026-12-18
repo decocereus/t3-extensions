@@ -166,7 +166,10 @@ export default function Studio({
       }
       if (old && old.revision !== s.revision) {
         const now = timeRef.current;
-        setHistory((h) => ({ undo: [...h.undo.slice(-199), { cut: old.cut, time: now }], redo: [] }));
+        setHistory((h) => ({
+          undo: [...h.undo.slice(-199), { cut: old.cut, time: now }],
+          redo: [],
+        }));
         setPlaying(false);
         setPlayhead(Math.min(now, layout(s.cut).total));
         setNotice("Timeline updated from disk. Undo to restore the previous cut.");

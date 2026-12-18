@@ -323,7 +323,15 @@ export function open({ project, generationCli, peers = () => [], busy: hostBusy,
     return await (owner?.scenes ?? scenes).invoke({ ...args, tool });
   }
 
-  async function dispatchJson({ method, action, id, extra, data = {}, viewInstanceId, allowAgent }) {
+  async function dispatchJson({
+    method,
+    action,
+    id,
+    extra,
+    data = {},
+    viewInstanceId,
+    allowAgent,
+  }) {
     if (method === "GET") {
       if (action === "state" && extra === undefined) {
         const state = snapshot();
@@ -357,8 +365,7 @@ export function open({ project, generationCli, peers = () => [], busy: hostBusy,
     if (action === "share")
       return await scenes.share(viewInstanceId ? { ...data, view: viewInstanceId } : data);
     if (action === "agent") {
-      if (!allowAgent)
-        throw httpError(403, "DENIED", "Agent calls are not allowed over view RPC.");
+      if (!allowAgent) throw httpError(403, "DENIED", "Agent calls are not allowed over view RPC.");
       return await invokeAgent(data);
     }
     if (action === "ack") return { remaining: scenes.ack(viewInstanceId || data.view, data.id) };
@@ -400,7 +407,7 @@ export function open({ project, generationCli, peers = () => [], busy: hostBusy,
     pendingJobs: currentPendingJobs,
     agent: invokeAgent,
     disposeView(arg) {
-      const view = typeof arg === "string" ? arg : arg?.viewInstanceId ?? arg?.view;
+      const view = typeof arg === "string" ? arg : (arg?.viewInstanceId ?? arg?.view);
       if (!view) return null;
       scenes.revoke(view);
       for (const peer of peers()) peer.scenes?.revoke?.(view);

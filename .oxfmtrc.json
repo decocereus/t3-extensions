@@ -1,0 +1,20 @@
+{
+  "$schema": "./packages/web-build/node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "ignorePatterns": [
+    ".build/**",
+    "Frontend/**",
+    "dist/**",
+    "**/dist/**",
+    "**/node_modules/**",
+    "packages/web-build/package-lock.json",
+    ".updates/**",
+    "runtime/**",
+    "integration/t3.patch",
+    "integration/T3-LICENSE",
+    "integration/release-public.pem",
+    "docs/architecture.html",
+    "delivery/wrangler.jsonc",
+    "packaging/**"
+  ]
+}

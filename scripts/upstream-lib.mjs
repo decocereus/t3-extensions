@@ -71,7 +71,7 @@ export function resolveRelease(
     lookup(tag)
       .trim()
       .split("\n")
-      .map((row) => row.split(/\s+/).reverse()),
+      .map((row) => row.split(/\s+/).toReversed()),
   );
   const commit = entries.get(ref + "^{}") ?? entries.get(ref);
   if (!entries.has(ref) || !/^[a-f0-9]{40}$/.test(commit))

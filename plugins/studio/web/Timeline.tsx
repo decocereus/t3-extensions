@@ -1,7 +1,15 @@
 import styles from "./studio.module.css";
 import { resourceUrl } from "@t3/sdk";
 import { ToolButton } from "@t3/sdk/ui";
-import { memo, useMemo, useRef, useEffect, useState, type PointerEvent } from "react";
+import {
+  memo,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 import {
   Scan,
   Copy,
@@ -26,6 +34,27 @@ type Props = {
   edit: (clips: Clip[], time: number) => void;
   disabled: boolean;
 };
+const timelineImageUrl = (url: string, asset: string, at: number | "wave") =>
+  `url(${resourceUrl(url, "timeline-image/" + asset + "/" + at)})`;
+
+function positionPlayhead(
+  head: HTMLDivElement | null,
+  trackNode: HTMLDivElement | null,
+  metrics: { lineWidth: number; scrollWidth: number; clientWidth: number },
+  seconds: number,
+  zoom: number,
+  total: number,
+) {
+  if (total <= 0) return;
+  const fraction = Math.max(0, Math.min(1, seconds / total));
+  if (head) head.style.transform = `translate3d(${fraction * metrics.lineWidth}px, 0, 0)`;
+  if (trackNode && zoom > 1 && metrics.scrollWidth > 30) {
+    const x = fraction * (metrics.scrollWidth - 30);
+    if (x < trackNode.scrollLeft || x > trackNode.scrollLeft + metrics.clientWidth - 30)
+      trackNode.scrollLeft = Math.max(0, x - metrics.clientWidth * 0.35);
+  }
+}
+
 export const Timeline = memo(function Timeline({
   state,
   url,
@@ -44,13 +73,8 @@ export const Timeline = memo(function Timeline({
   const [zoom, setZoom] = useState(1);
   const [trim, setTrim] = useState<{ index: number; field: "start" | "end"; value: number }>();
   const { clips, total } = useMemo(() => layout(state.cut), [state.cut]);
-  const assetMap = useMemo(
-    () => new Map(state.assets.map((a) => [a.id, a])),
-    [state.assets],
-  );
+  const assetMap = useMemo(() => new Map(state.assets.map((a) => [a.id, a])), [state.assets]);
   const list = state.cut.clips;
-  const image = (asset: string, at: number | "wave") =>
-    `url(${resourceUrl(url, "timeline-image/" + asset + "/" + at)})`;
 
   // Measure track and line widths only on resize/zoom, avoiding per-frame layout reads.
   useEffect(() => {
@@ -73,34 +97,21 @@ export const Timeline = memo(function Timeline({
     observer.observe(trackNode);
     observer.observe(lineNode);
     return () => observer.disconnect();
-  }, [zoom, total, liveTime]);
+  }, [total, liveTime]);
 
-  const placeHead = (seconds: number) => {
-    if (total <= 0) return;
-    const fraction = Math.max(0, Math.min(1, seconds / total));
-    const { lineWidth, scrollWidth, clientWidth } = metrics.current;
-    if (headRef.current) {
-      headRef.current.style.transform = `translate3d(${fraction * lineWidth}px, 0, 0)`;
-    }
-    const node = track.current;
-    if (node && zoom > 1 && scrollWidth > 30) {
-      const x = fraction * (scrollWidth - 30);
-      if (x < node.scrollLeft || x > node.scrollLeft + clientWidth - 30)
-        node.scrollLeft = Math.max(0, x - clientWidth * 0.35);
-    }
-  };
+  const onTick = useEffectEvent((now: number) => {
+    positionPlayhead(headRef.current, track.current, metrics.current, now, zoom, total);
+  });
 
   // Keep the playhead synced on discrete time/zoom updates.
   useEffect(() => {
-    placeHead(time);
+    positionPlayhead(headRef.current, track.current, metrics.current, time, zoom, total);
   }, [time, zoom, total]);
 
   // GPU-composited playhead movement during playback without React re-renders.
   useEffect(() => {
-    return subscribe((now) => {
-      placeHead(now);
-    });
-  }, [subscribe, zoom, total]);
+    return subscribe(onTick);
+  }, [subscribe]);
 
   const current = clips.find((c) => time < c.until) ?? clips.at(-1);
   const index = current?.index ?? -1;
@@ -175,9 +186,7 @@ export const Timeline = memo(function Timeline({
     () => (
       <div className={styles["st-ruler"]}>
         {Array.from({ length: zoom * 6 }, (_, i) => (
-          <span key={i}>
-            {timecode((total * i) / (zoom * 6)).slice(total >= 3600 ? 0 : 3, -3)}
-          </span>
+          <span key={i}>{timecode((total * i) / (zoom * 6)).slice(total >= 3600 ? 0 : 3, -3)}</span>
         ))}
       </div>
     ),
@@ -201,7 +210,7 @@ export const Timeline = memo(function Timeline({
                 left: (100 * (c.offset + start - c.start)) / total + "%",
                 width: (100 * (end - start)) / total + "%",
                 backgroundImage: [
-                  image(a.id, Math.floor((c.start + c.end) * 500)),
+                  timelineImageUrl(url, a.id, Math.floor((c.start + c.end) * 500)),
                   `url(${resourceUrl(url, "media/" + a.id + "/strip.jpg")})`,
                 ].join(),
                 backgroundSize: "cover,800% 100%",
@@ -212,7 +221,7 @@ export const Timeline = memo(function Timeline({
                 <div
                   className={styles.wave}
                   style={{
-                    maskImage: image(a.id, "wave"),
+                    maskImage: timelineImageUrl(url, a.id, "wave"),
                     maskSize: (100 * a.duration) / (end - start) + "% 100%",
                     maskPosition:
                       (a.duration <= end - start
@@ -251,7 +260,7 @@ export const Timeline = memo(function Timeline({
                 style={{
                   left: (t.offset / total) * 100 + "%",
                   width: (Math.min(total - t.offset, t.end - t.start) / total) * 100 + "%",
-                  backgroundImage: image(t.asset, "wave"),
+                  backgroundImage: timelineImageUrl(url, t.asset, "wave"),
                   opacity: t.volume === 0 ? 0.25 : 1,
                 }}
               />
@@ -265,8 +274,7 @@ export const Timeline = memo(function Timeline({
     () =>
       clips.map((c) => (
         <option key={c.index} value={c.index}>
-          Shot {c.index + 1} / {clips.length} · {timecode(c.offset)} ·{" "}
-          {assetMap.get(c.asset)?.name}
+          Shot {c.index + 1} / {clips.length} · {timecode(c.offset)} · {assetMap.get(c.asset)?.name}
         </option>
       )),
     [clips, assetMap],

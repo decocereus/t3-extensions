@@ -258,10 +258,24 @@ test("Install, cut, hand off, edit, export, revoke and uninstall on one running 
   // A real upload through a single-use grant. The job blocks lifecycle changes while it streams.
   const video = join(f.dir, "input.mp4");
   execFileSync("ffmpeg", [
-    ...["-nostdin", "-v", "error"],
-    ...["-f", "lavfi", "-i", "testsrc2=s=320x180:d=2.5:r=30"],
-    ...["-f", "lavfi", "-i", "sine=d=2.5"],
-    ...["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", video],
+    "-nostdin",
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "testsrc2=s=320x180:d=2.5:r=30",
+    "-f",
+    "lavfi",
+    "-i",
+    "sine=d=2.5",
+    "-c:v",
+    "libx264",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    video,
   ]);
   const bytes = await readFile(video);
   const settings = encodeURIComponent(JSON.stringify({ start: 0, length: 1, count: 2 }));
@@ -504,7 +518,10 @@ test("A tampered signed package never installs, and a restart keeps the installe
   const { release, signature } = JSON.parse(await readFile(file + ".sig.json", "utf8"));
   const archive = await readFile(file);
   assert.deepEqual(Object.keys(release), ["format", "kind", "id", "version", "sha256", "bytes"]);
-  assert.deepEqual([release.kind, release.id, release.bytes], ["extension", "clips", archive.length]);
+  assert.deepEqual(
+    [release.kind, release.id, release.bytes],
+    ["extension", "clips", archive.length],
+  );
   assert.equal(Buffer.from(signature, "base64").length, 64);
 
   // Same length and a valid old signature, but one byte differs.
@@ -521,7 +538,10 @@ test("A tampered signed package never installs, and a restart keeps the installe
   await f.cli("enable", "clips", "--allow-native");
   let companion = await f.open();
   const first = await companion.summary("clips");
-  assert.deepEqual([first.enabled, first.version, first.nativeApproved], [true, release.version, true]);
+  assert.deepEqual(
+    [first.enabled, first.version, first.nativeApproved],
+    [true, release.version, true],
+  );
   const { entryUrl } = await companion.session("clips", "default");
   assert.equal((await view(entryUrl)).status, 200);
   await companion.denied(400, "POST", "extensions/install", { source: "package", path: bad });

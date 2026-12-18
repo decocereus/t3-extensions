@@ -20,12 +20,12 @@ Put `plugin.json` at the package root. Use [the manifest schema](../packages/sdk
 
 Choose a stable, lowercase ID such as `publisher.notes`. Use that ID as the prefix for views and commands. Choose a new version whenever the package bytes change. The host uses the ID to find saved state and the package digest to check approvals.
 
-| Content | Location | When to include it |
-| --- | --- | --- |
-| Manifest | `plugin.json` | Every extension |
-| HTML entry and browser assets | `web/dist/` | A view opens in Tools |
-| Node entry and runtime files | `server/` | A native worker handles local operations |
-| Shared runtime code | `shared/` | The server needs modules also used by the browser build |
+| Content                       | Location      | When to include it                                      |
+| ----------------------------- | ------------- | ------------------------------------------------------- |
+| Manifest                      | `plugin.json` | Every extension                                         |
+| HTML entry and browser assets | `web/dist/`   | A view opens in Tools                                   |
+| Node entry and runtime files  | `server/`     | A native worker handles local operations                |
+| Shared runtime code           | `shared/`     | The server needs modules also used by the browser build |
 
 Bundle dependencies before packing. The companion never runs an install script. Use relative URLs and external scripts so the browser can load the view under the host's content security policy. Keep project files, credentials and source maps out of the package.
 

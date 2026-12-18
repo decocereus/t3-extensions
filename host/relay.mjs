@@ -153,7 +153,7 @@ function createRoutes(approval, limits) {
     route.ended = error;
     clearTimeout(route.timer);
     answer(route, error);
-    for (const job of [...route.jobs.values()])
+    for (const job of route.jobs.values())
       settle(route, job, failed(job.delivered, "Sharing ended before Studio answered."));
     // Ended scenes are remembered, so they can explain themselves and are never reused.
     const old = [...routes.values()].filter((item) => item.ended);

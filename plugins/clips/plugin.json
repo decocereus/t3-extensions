@@ -9,10 +9,7 @@
   "trust": "native",
   "web": { "entry": "web/dist/index.html" },
   "main": "server/index.mjs",
-  "activationEvents": [
-    "onView:clips.main",
-    "onCommand:clips.open"
-  ],
+  "activationEvents": ["onView:clips.main", "onCommand:clips.open"],
   "permissions": [
     "project.read",
     "project.write",
@@ -25,9 +22,7 @@
     "ui.notify"
   ],
   "contributes": {
-    "views": [
-      { "id": "clips.main", "title": "Clips", "order": 20 }
-    ],
+    "views": [{ "id": "clips.main", "title": "Clips", "order": 20 }],
     "commands": [
       {
         "id": "clips.open",

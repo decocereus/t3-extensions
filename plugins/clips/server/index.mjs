@@ -1,5 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rename, rm, readdir, readFile, stat, writeFile, lstat } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  rename,
+  rm,
+  readdir,
+  readFile,
+  stat,
+  writeFile,
+  lstat,
+} from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
@@ -129,8 +139,7 @@ export function open({ project, deliver, fetchVideo = download, jobsChanged }) {
         Number.isFinite(batch.created) &&
         Array.isArray(batch.clips) &&
         batch.clips.every(
-          (c) =>
-            validClip.test(c?.name) && Number.isFinite(c.start) && Number.isFinite(c.duration),
+          (c) => validClip.test(c?.name) && Number.isFinite(c.start) && Number.isFinite(c.duration),
         )
           ? batch
           : null;
@@ -150,7 +159,9 @@ export function open({ project, deliver, fetchVideo = download, jobsChanged }) {
     if (batchCache.size > seen.size) {
       for (const key of batchCache.keys()) if (!seen.has(key)) batchCache.delete(key);
     }
-    const batches = (await Promise.all(entries.map((item) => readBatch(item.name)))).filter(Boolean);
+    const batches = (await Promise.all(entries.map((item) => readBatch(item.name)))).filter(
+      Boolean,
+    );
     return batches.sort((a, b) => b.created - a.created);
   }
   async function resolveClipFile(id, file) {
@@ -312,11 +323,12 @@ export function open({ project, deliver, fetchVideo = download, jobsChanged }) {
       temp = undefined;
       return result;
     } catch (error) {
-      if (deadline.aborted) throw Error("Clipping cancelled or timed out.");
+      if (deadline.aborted) throw Error("Clipping cancelled or timed out.", { cause: error });
       if (error.status) throw error;
       if (error.code || error.stderr)
         throw Error(
           "Could not read this video. Check the file and that FFmpeg and FFprobe are available.",
+          { cause: error },
         );
       throw error;
     } finally {

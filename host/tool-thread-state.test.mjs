@@ -213,7 +213,10 @@ test("Project rebinding updates only the thread binding and upserts newly create
 
 test("Host and frame keys remain stable across chat toggles", () => {
   const base = "http://127.0.0.1:43210/" + "a".repeat(64) + "/";
-  assert.equal(state.toolHostKey(base, "env:thread-1", 0), state.toolHostKey(base, "env:thread-1", 0));
+  assert.equal(
+    state.toolHostKey(base, "env:thread-1", 0),
+    state.toolHostKey(base, "env:thread-1", 0),
+  );
   assert.notEqual(
     state.toolHostKey(base, "env:thread-1", 0),
     state.toolHostKey(base, "env:thread-2", 0),

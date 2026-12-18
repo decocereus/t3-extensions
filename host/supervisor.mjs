@@ -42,7 +42,13 @@ const allowed = [
   "APPDATA",
   "LOCALAPPDATA",
 ];
-const passed = ["content-type", "content-length", "content-range", "accept-ranges", "cache-control"];
+const passed = [
+  "content-type",
+  "content-length",
+  "content-range",
+  "accept-ranges",
+  "cache-control",
+];
 const MAX_SIZE_CACHE = 512;
 // These finish or release work, so they still run while an extension drains.
 const releasing = /^(?:ack|cancel|cancel-export|revoke)(?:\/|$)/;
@@ -465,7 +471,9 @@ export function createSupervisor({
       await openIn(worker, projectId);
       const request = { projectId, route, signal: controller.signal };
       const key = projectId + "/" + route;
-      const ranged = range ? await rangeFor(worker, request, range, res) : { headers: {}, cached: false };
+      const ranged = range
+        ? await rangeFor(worker, request, range, res)
+        : { headers: {}, cached: false };
       let headers = ranged.headers;
       if (upload) {
         headers["content-type"] = upload.contentType;
@@ -473,7 +481,11 @@ export function createSupervisor({
       }
       const body = upload && counted(upload.source, upload.limit, upload.size);
       let response = await send(worker, { ...request, method, headers, body });
-      if (!upload && ranged.cached && (response.statusCode === 404 || response.statusCode === 416)) {
+      if (
+        !upload &&
+        ranged.cached &&
+        (response.statusCode === 404 || response.statusCode === 416)
+      ) {
         response.resume();
         worker.sizes.delete(key);
         headers = (await rangeFor(worker, request, range, res, true)).headers;

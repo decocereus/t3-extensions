@@ -41,7 +41,13 @@ export function Dialog({
       {/* Last, so `showModal` focuses the first control in `children` instead. */}
       {closeLabel && (
         <span className={styles.dialogClose}>
-          <Button type="button" size="icon-sm" variant="ghost" aria-label={closeLabel} onClick={close}>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label={closeLabel}
+            onClick={close}
+          >
             <X />
           </Button>
         </span>

@@ -83,7 +83,7 @@ test("The manifest validator and the published schema agree on field names and p
     const dir = fileURLToPath(new URL("../plugins/" + name, import.meta.url));
     assert.equal(readManifest(dir).id, name);
   }
-  const { aliases, ...rest } = native();
+  const { aliases: _aliases, ...rest } = native();
   assert.deepEqual(parseManifest(rest).aliases, []);
   const known = Object.keys(schema.properties).sort();
   assert.deepEqual(known, ["$schema", ...Object.keys(native())].sort());
@@ -329,7 +329,10 @@ test("A signature covers the exact release fields and bytes", async (t) => {
     "bytes",
   ]);
   const { release } = envelope;
-  const reordered = { ...envelope, release: Object.fromEntries(Object.entries(release).reverse()) };
+  const reordered = {
+    ...envelope,
+    release: Object.fromEntries(Object.entries(release).toReversed()),
+  };
   assert.deepEqual(authenticateExtension(reordered, publicKey), release);
   for (const change of [{ version: "1.0.1" }, { bytes: 1 }, { extra: 1 }, { kind: "host" }])
     assert.throws(() =>

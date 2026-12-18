@@ -22,7 +22,9 @@ const BRIEF = new RegExp(
 export function parseStudioBrief(text: string): StudioBrief | null {
   const match = BRIEF.exec(text);
   if (!match) return null;
-  const [shot = 0, count = 0, time = 0, start = 0, end = 0, frame = 0] = match.slice(1, 7).map(Number);
+  const [shot = 0, count = 0, time = 0, start = 0, end = 0, frame = 0] = match
+    .slice(1, 7)
+    .map(Number);
   if (shot < 1 || shot > count || start > end) return null;
   return { shot, count, time, start, end, frame, scene: match[7] ?? "" };
 }
@@ -41,7 +43,9 @@ export function studioShot(text: string): StudioShot | null {
 /** A readable name for a view, taken from its ID. "studio.main" is Studio. */
 export function viewName(viewId: string): string {
   const words = (viewId.split(/[.:]/)[0] ?? "").split(/[-_]+/).join(" ").trim();
-  return /^[a-z][a-z0-9 ]{0,39}$/i.test(words) ? words[0]?.toUpperCase() + words.slice(1) : "A tool";
+  return /^[a-z][a-z0-9 ]{0,39}$/i.test(words)
+    ? words[0]?.toUpperCase() + words.slice(1)
+    : "A tool";
 }
 
 const wrap = (body: string) => `\n\n<tool_context>\n${body}\n</tool_context>`;
