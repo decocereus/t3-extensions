@@ -1,0 +1,119 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+  path?: string;
+  jsonLd?: Record<string, unknown>;
+}
+
+const { title, description, path = "/", jsonLd } = Astro.props;
+const canonical = new URL(path, "https://t3extensions.com").href;
+const ogImage = "https://t3extensions.com/og.svg";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="t3extensions" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="/" class="brand">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="7" fill="#12141a" stroke="#2c313f" />
+            <path
+              d="M9 11h14M16 11v11"
+              stroke="#f3f4f6"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+            <rect x="20" y="18" width="4" height="4" rx="1" fill="#e5a95c" />
+          </svg>
+          <span>t3extensions</span>
+        </a>
+        <nav class="nav" aria-label="Primary">
+          <a href="/" aria-current={path === "/" ? "page" : undefined}>Directory</a>
+          <a href="/docs" aria-current={path.startsWith("/docs") ? "page" : undefined}>Docs</a>
+          <a
+            href="/submit"
+            class="nav-cta"
+            aria-current={path.startsWith("/submit") ? "page" : undefined}
+          >
+            Submit
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Independent community directory for T3 Code custom frontends and extensions.</span>
+        <div class="footer-links">
+          <a href="/registry.json">registry.json</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="https://github.com/decocereus/t3-extensions" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      document.addEventListener("click", async (event) => {
+        const target = event.target instanceof Element ? event.target.closest("[data-copy]") : null;
+        if (!target) return;
+        const text = target.getAttribute("data-copy");
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          const original = target.getAttribute("data-copy-label") ?? target.textContent;
+          if (!target.getAttribute("data-copy-label") && original) {
+            target.setAttribute("data-copy-label", original);
+          }
+          target.setAttribute("data-copied", "true");
+          const label = target.querySelector("[data-copy-text]");
+          if (label) label.textContent = "Copied";
+          else target.textContent = "Copied";
+          window.setTimeout(() => {
+            target.removeAttribute("data-copied");
+            if (label && original) label.textContent = original;
+            else if (original) target.textContent = original;
+          }, 1600);
+        } catch {
+          // Clipboard access denied in an insecure context; leave text selectable.
+        }
+      });
+    </script>
+  </body>
+</html>

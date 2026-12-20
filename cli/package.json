@@ -1,0 +1,32 @@
+{
+  "name": "t3ext",
+  "version": "0.1.0",
+  "description": "Install and switch custom frontends and composable extensions for T3 Code.",
+  "keywords": [
+    "cli",
+    "custom-frontend",
+    "extensions",
+    "t3-code",
+    "t3code",
+    "t3extensions"
+  ],
+  "homepage": "https://t3extensions.com",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/decocereus/t3-extensions.git",
+    "directory": "cli"
+  },
+  "bin": {
+    "t3ext": "./bin/t3ext.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
+}

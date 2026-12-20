@@ -35,3 +35,6 @@ receipt-*.json
 
 .wrangler/
 .dev.vars*
+site/.astro/
+site/dist/
+site/node_modules/

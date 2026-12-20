@@ -79,7 +79,7 @@ test("The manifest validator and the published schema agree on field names and p
   const parsed = parseManifest(native());
   assert.equal(parsed.contributes.views[0].order, 100);
   assert.deepEqual(parseManifest({ ...native(), $schema: "x" }), parsed);
-  for (const name of ["clips", "studio"]) {
+  for (const name of ["notes"]) {
     const dir = fileURLToPath(new URL("../plugins/" + name, import.meta.url));
     assert.equal(readManifest(dir).id, name);
   }

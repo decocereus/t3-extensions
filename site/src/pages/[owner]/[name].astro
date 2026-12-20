@@ -1,0 +1,176 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { installCommand, registry, trustLabel, type RegistryListing } from "../../lib/registry";
+
+export function getStaticPaths() {
+  return registry.listings.map((item) => {
+    const [owner, name] = item.slug.split("/");
+    return {
+      params: { owner, name },
+      props: { item },
+    };
+  });
+}
+
+const { item } = Astro.props as { item: RegistryListing };
+const cmd = installCommand(item);
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: item.name,
+  applicationCategory: "DeveloperApplication",
+  operatingSystem: "macOS, Linux, Windows",
+  url: `https://t3extensions.com/${item.slug}`,
+  codeRepository: item.repo,
+  description: item.description,
+  author: {
+    "@type": "Person",
+    name: item.author.name,
+    url: item.author.url ?? item.repo,
+  },
+};
+---
+
+<Layout
+  title={`${item.name} (${item.slug}) — t3extensions`}
+  description={item.tagline}
+  path={`/${item.slug}`}
+  jsonLd={jsonLd}
+>
+  <div class="container prose-wrap">
+    <a href="/" class="back-link">&larr; Back to directory</a>
+
+    <div class="row-title-line" style="margin-bottom: 12px">
+      <span class={`pill ${item.kind === "frontend" ? "pill-frontend" : ""}`}>{item.kind}</span>
+      <span
+        class={`pill ${
+          item.trust === "web" ? "pill-web" : item.trust === "native" ? "pill-native" : ""
+        }`}
+      >
+        {trustLabel(item.trust)}
+      </span>
+      <span class="row-slug">{item.slug}</span>
+    </div>
+
+    <h1>{item.name}</h1>
+    <p style="font-size: 17px; margin-top: 12px">{item.tagline}</p>
+
+    <div class="cli-panel" style="margin-top: 24px">
+      <div class="cli-command-row">
+        <div class="cli-code">
+          <span class="cli-prompt" aria-hidden="true">$</span>
+          <code>{cmd}</code>
+        </div>
+        <button type="button" class="copy-btn" data-copy={cmd} data-copy-label="Copy">
+          <span data-copy-text>Copy</span>
+        </button>
+      </div>
+      <div class="cli-note">
+        {
+          item.kind === "frontend"
+            ? "First time using t3ext? Paste ~/.t3-extensions/active into T3 Code -> View -> Use Custom Frontend... once."
+            : "Runs inside the T3 Extensions shell. Review permissions in Tools -> Extensions before enabling."
+        }
+      </div>
+    </div>
+
+    {
+      item.trust !== "web" && (
+        <div class="trust-banner">
+          <strong>Security notice:</strong>{" "}
+          {item.trust === "frontend"
+            ? "Custom frontends execute with your full T3 Code desktop permissions. Inspect the public source repository before trusting a build."
+            : "Native extensions run a local Node worker with your user account permissions. Inspect the source and approve the exact digest before enabling."}
+        </div>
+      )
+    }
+
+    <h2>Overview</h2>
+    <p>{item.description}</p>
+
+    {
+      item.highlights.length > 0 && (
+        <>
+          <h2>Highlights</h2>
+          <ul>
+            {item.highlights.map((line) => (
+              <li>{line}</li>
+            ))}
+          </ul>
+        </>
+      )
+    }
+
+    <h2>Details</h2>
+    <table class="meta-table">
+      <tbody>
+        <tr>
+          <th>Slug</th>
+          <td><code>{item.slug}</code></td>
+        </tr>
+        <tr>
+          <th>Author</th>
+          <td>
+            {
+              item.author.url ? (
+                <a href={item.author.url} rel="noopener noreferrer">
+                  {item.author.name} ({item.author.handle})
+                </a>
+              ) : (
+                `${item.author.name} (${item.author.handle})`
+              )
+            }
+          </td>
+        </tr>
+        <tr>
+          <th>Source</th>
+          <td>
+            <a href={item.repo} rel="noopener noreferrer">
+              {item.repo}
+            </a>
+          </td>
+        </tr>
+        <tr>
+          <th>T3 compatibility</th>
+          <td class="tabular">{item.t3Versions.join(", ")}</td>
+        </tr>
+        <tr>
+          <th>Trust level</th>
+          <td>{trustLabel(item.trust)}</td>
+        </tr>
+        {
+          item.install.permissions && item.install.permissions.length > 0 && (
+            <tr>
+              <th>Permissions</th>
+              <td>
+                <code>{item.install.permissions.join(", ")}</code>
+              </td>
+            </tr>
+          )
+        }
+        {
+          item.install.sha256 && (
+            <tr>
+              <th>SHA-256</th>
+              <td>
+                <code style="word-break: break-all">{item.install.sha256}</code>
+              </td>
+            </tr>
+          )
+        }
+        <tr>
+          <th>Updated</th>
+          <td class="tabular">{item.updatedAt}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Recovery</h2>
+    <p>
+      If a custom frontend ever fails to load or mismatches your installed T3 Code desktop version,
+      choose <strong>View &rarr; Restore Bundled Frontend</strong> in T3 Code, or run{" "}
+      <code>npx t3ext reset</code>.
+    </p>
+  </div>
+</Layout>

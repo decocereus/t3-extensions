@@ -420,12 +420,7 @@ test("npm test runs the trusted plugins and never another folder in plugins", (t
   delete env.NODE_TEST_CONTEXT;
   const { scripts } = readJSON(join(root, "package.json"));
   const { stdout } = spawnSync(scripts.test, { cwd: dir, encoding: "utf8", shell: true, env });
-  assert.deepEqual(stdout.match(/(?<=RAN )\S+/g)?.sort(), [
-    "delivery",
-    "host",
-    "plugins/clips/server",
-    "plugins/studio/server",
-  ]);
+  assert.deepEqual(stdout.match(/(?<=RAN )\S+/g)?.sort(), ["delivery", "host"]);
   for (const file of ["scripts/check.mjs", "scripts/compile.mjs"])
     assert.doesNotMatch(read(file), /plugins\/\*/);
 });

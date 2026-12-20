@@ -1,0 +1,31 @@
+{
+  "$schema": "../schema.json",
+  "slug": "t3extensions/shell",
+  "kind": "frontend",
+  "name": "T3 Extensions Shell",
+  "tagline": "Composable extension host for T3 Code with Tools, Extensions manager, and sandboxed SDK.",
+  "description": "Replaces T3 Code's bundled UI with the minimal T3 Extensions host shell. Adds Tools and Extensions entries to the native sidebar so you can install, approve, and run multiple sandboxed web views, native workers, and MCP tools together without choosing a single frontend fork.",
+  "author": {
+    "name": "T3 Extensions",
+    "handle": "@t3extensions",
+    "url": "https://t3extensions.com"
+  },
+  "repo": "https://github.com/decocereus/t3-extensions",
+  "homepage": "https://t3extensions.com",
+  "trust": "frontend",
+  "t3Versions": ["0.1.17-nightly.20261215.6253"],
+  "tags": ["shell", "extensions", "sdk", "mcp", "official"],
+  "install": {
+    "type": "source",
+    "permissions": ["full-frontend"]
+  },
+  "highlights": [
+    "Run multiple composable extensions inside one T3 Code frontend",
+    "Opaque-origin iframe sandbox and MessagePort SDK for web-only extensions",
+    "Explicit SHA-256 package approvals for native Node workers and MCP tools",
+    "Ships with the zero-dependency Notes scratchpad starter extension"
+  ],
+  "featured": true,
+  "verified": true,
+  "updatedAt": "2026-12-20"
+}

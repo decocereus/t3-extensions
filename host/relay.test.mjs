@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { EventEmitter, once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -7,9 +8,22 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HostError } from "./errors.mjs";
-import { relayCall, share } from "./relay-fixture.mjs";
 import { createRelay } from "./relay.mjs";
 import { readBody } from "./server.mjs";
+
+const hex = (bytes) => randomBytes(bytes).toString("hex");
+const share = () => ({ key: hex(32), scene: hex(16), owner: hex(32) });
+
+async function relayCall({ port, token }, action, body, { signal, headers } = {}) {
+  const response = await fetch(`http://127.0.0.1:${port}/v1/${token}/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+    redirect: "error",
+    signal: signal ?? AbortSignal.timeout(30_000),
+  });
+  return { status: response.status, data: await response.json() };
+}
 
 const reply = (value) => ({ content: [{ type: "text", text: value }] });
 const binding = { libraryId: "0123456789abcdef", projectId: "default", viewId: "studio.main" };

@@ -18,7 +18,10 @@
     "fmt": "node scripts/toolchain.mjs fmt",
     "fmt:check": "node scripts/toolchain.mjs fmt:check",
     "typecheck": "node scripts/toolchain.mjs typecheck",
-    "test": "node --test 'apps/setup/*.test.mjs' 'host/*.test.mjs' 'plugins/studio/server/*.test.mjs' 'plugins/clips/server/*.test.mjs' 'delivery/*.test.mjs'"
+    "registry:build": "node scripts/build-registry.mjs",
+    "site:dev": "npm run dev --prefix site",
+    "site:build": "npm run build --prefix site",
+    "test": "node --test 'apps/setup/*.test.mjs' 'cli/test/*.test.mjs' 'host/*.test.mjs' 'delivery/*.test.mjs'"
   },
   "engines": {
     "node": ">=26"

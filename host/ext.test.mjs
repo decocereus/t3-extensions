@@ -243,14 +243,14 @@ test("Reject unknown commands, options and arguments", async (t) => {
 
 test("Development versions replace each other and never start native code unasked", async (t) => {
   const f = setup(t);
-  const source = extension(join(f.dir, "notes"), "notes");
-  assert.match(await f.cli("dev", source, "--once"), /stay disabled[\s\S]*Installed notes/);
-  const first = await f.find("notes");
+  const source = extension(join(f.dir, "scratch"), "scratch");
+  assert.match(await f.cli("dev", source, "--once"), /stay disabled[\s\S]*Installed scratch/);
+  const first = await f.find("scratch");
   assert.match(first.version, /^1\.0\.0-dev\.h[0-9a-f]{12}$/);
   assert.equal(first.enabled, false);
   assert.equal(JSON.parse(readFileSync(join(source, "plugin.json"), "utf8")).version, "1.0.0");
   await f.cli("dev", source, "--once", "--allow-native");
-  assert.equal((await f.find("notes")).enabled, true);
+  assert.equal((await f.find("scratch")).enabled, true);
 
   // Watch a directory, survive an invalid build, then pick up the next change.
   const controller = new AbortController();
@@ -268,21 +268,21 @@ test("Development versions replace each other and never start native code unaske
     signal: controller.signal,
   });
   try {
-    await until(/Running notes/);
+    await until(/Running scratch/);
     await delay(300);
     writeFiles(source, { "plugin.json": "{" });
     await until(/not valid JSON/);
     lines.length = 0;
-    extension(source, "notes", { name: "Renamed" });
-    await until(/Running notes/);
+    extension(source, "scratch", { name: "Renamed" });
+    await until(/Running scratch/);
   } finally {
     controller.abort();
     await watching;
   }
-  const last = await f.find("notes");
+  const last = await f.find("scratch");
   assert.deepEqual([last.name, last.enabled], ["Renamed", true]);
   assert.notEqual(last.version, first.version);
-  assert.deepEqual(readdirSync(join(f.storeDir, "installed/notes")), [last.version]);
+  assert.deepEqual(readdirSync(join(f.storeDir, "installed/scratch")), [last.version]);
 });
 
 test("Use a running companion, and never write behind one that does not answer", async (t) => {
@@ -338,15 +338,15 @@ test("Use a running companion, and never write behind one that does not answer",
   await assert.rejects(f.cli("disable", "notes"), { status: 426 });
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
-  await assert.rejects(f.cli("disable", "studio"), (error) => {
+  await assert.rejects(f.cli("disable", "notes"), (error) => {
     assert.ok(!error.message.includes(secret));
     return error.code === "STORE_OWNED";
   });
   assert.equal(existsSync(join(f.storeDir, "state.json")), false);
   // A process that has exited no longer owns the store.
   writeFiles(f.storeDir, { "owner.json": { pid: 2 ** 22 + 12345 } });
-  await f.cli("disable", "studio");
-  assert.equal((await f.find("studio")).enabled, false);
+  await f.cli("disable", "notes");
+  assert.equal((await f.find("notes")).enabled, false);
 });
 
 test("The CLI file runs on its own", async () => {

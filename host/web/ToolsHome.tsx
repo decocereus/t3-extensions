@@ -404,8 +404,7 @@ function ToolTile({ tool: { extension, view }, start }: { tool: ResolvedView; st
   const gt = useGT();
   function description() {
     const kind = toolKind(view.id);
-    if (kind === "studio") return gt`Edit a timeline and export a cut.`;
-    if (kind === "clips") return gt`Cut a video into shorter clips.`;
+    if (kind === "notes") return gt`Keep project notes beside your threads.`;
     return gt`Start a thread with ${{ name: extension.name }}.`;
   }
   return (

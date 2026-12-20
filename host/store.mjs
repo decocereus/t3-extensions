@@ -38,8 +38,8 @@ import {
 } from "./package.mjs";
 import { downloadExtension, releaseKey } from "./catalog.mjs";
 
-// Extensions maintained in this repository. Their native code ships with the host.
-const SHIPPED = new Set(["studio", "clips"]);
+// Extensions maintained in this repository. Their code ships with the host.
+const SHIPPED = new Set(["notes"]);
 const HASH = /^[a-f0-9]{64}$/;
 const KEY_LIMIT = 128;
 const VALUE_LIMIT = 16 * 1024;

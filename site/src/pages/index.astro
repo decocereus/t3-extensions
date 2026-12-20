@@ -1,0 +1,290 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { installCommand, registry, trustLabel } from "../lib/registry";
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "T3 Extensions Directory",
+  url: "https://t3extensions.com/",
+  description:
+    "Discover and install custom frontends and composable extensions for T3 Code with npx t3ext.",
+  hasPart: registry.listings.map((item) => ({
+    "@type": "SoftwareApplication",
+    name: item.name,
+    url: `https://t3extensions.com/${item.slug}`,
+    applicationCategory: "DeveloperApplication",
+    description: item.tagline,
+  })),
+};
+---
+
+<Layout
+  title="t3extensions — Custom frontends and extensions for T3 Code"
+  description="Browse community custom frontends and composable extensions for T3 Code. Paste one local path into T3 Code once, then switch frontends or install plugins with npx t3ext."
+  path="/"
+  jsonLd={jsonLd}
+>
+  <section class="hero">
+    <div class="container">
+      <h1>Custom frontends and extensions for T3 Code.</h1>
+      <p class="hero-lead">
+        T3 Code desktop only loads custom frontends from a local build folder or a signed loopback
+        server. Point T3 Code at one managed folder once, then switch community frontends, bring
+        your own bundle URL, or stack composable extensions with <code>npx t3ext</code>.
+      </p>
+
+      <div class="cli-panel" data-cli-panel>
+        <div class="cli-modes" role="tablist" aria-label="CLI quick start">
+          <button
+            type="button"
+            class="cli-mode"
+            role="tab"
+            aria-selected="true"
+            data-cmd="npx t3ext use t3extensions/shell"
+            data-note="Installs a listed frontend into ~/.t3-extensions/active and writes index.html last so T3 reloads cleanly."
+          >
+            Switch frontend
+          </button>
+          <button
+            type="button"
+            class="cli-mode"
+            role="tab"
+            aria-selected="false"
+            data-cmd="npx t3ext use https://example.com/my-frontend-dist.tar.gz"
+            data-note="Bring your own .tar.gz or .zip archive of apps/web/dist, or pass a local build folder."
+          >
+            Bring your own URL
+          </button>
+          <button
+            type="button"
+            class="cli-mode"
+            role="tab"
+            aria-selected="false"
+            data-cmd="npx t3ext add owner/extension"
+            data-note="Installs a composable .t3ext package into ~/.t3-extensions/extensions for the T3 Extensions shell."
+          >
+            Add extension
+          </button>
+          <button
+            type="button"
+            class="cli-mode"
+            role="tab"
+            aria-selected="false"
+            data-cmd="npx t3ext serve"
+            data-note="Serves ~/.t3-extensions/active over http://t3extensions.localhost:5733 with ML-DSA-44 proofs."
+          >
+            Local URL server
+          </button>
+        </div>
+        <div class="cli-command-row">
+          <div class="cli-code">
+            <span class="cli-prompt" aria-hidden="true">$</span>
+            <code data-cli-output>npx t3ext use t3extensions/shell</code>
+          </div>
+          <button
+            type="button"
+            class="copy-btn"
+            data-cli-copy
+            data-copy="npx t3ext use t3extensions/shell"
+            data-copy-label="Copy"
+          >
+            <span data-copy-text>Copy</span>
+          </button>
+        </div>
+        <div class="cli-note" data-cli-note>
+          Installs a listed frontend into <code>~/.t3-extensions/active</code> and writes{" "}
+          <code>index.html</code> last so T3 reloads cleanly.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="directory-heading">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="directory-heading">Directory</h2>
+        <div class="directory-controls">
+          <div class="filter-group" role="group" aria-label="Filter by type">
+            <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">
+              All
+            </button>
+            <button type="button" class="filter-btn" data-filter="frontend" aria-pressed="false">
+              Frontends
+            </button>
+            <button type="button" class="filter-btn" data-filter="extension" aria-pressed="false">
+              Extensions
+            </button>
+          </div>
+          <input
+            type="search"
+            class="search-input"
+            placeholder="Search slug, tag, or author..."
+            aria-label="Search directory"
+            data-search
+          />
+        </div>
+      </div>
+
+      <div class="registry-list" data-registry-list>
+        {
+          registry.listings.map((item) => {
+            const cmd = installCommand(item);
+            const searchBlob = [
+              item.slug,
+              item.name,
+              item.tagline,
+              item.author.name,
+              item.author.handle,
+              ...item.tags,
+            ]
+              .join(" ")
+              .toLowerCase();
+            return (
+              <article
+                class="registry-row"
+                data-kind={item.kind}
+                data-search-text={searchBlob}
+              >
+                <div class="row-main">
+                  <div class="row-title-line">
+                    <a href={`/${item.slug}`} class="row-name">
+                      {item.name}
+                    </a>
+                    <span class="row-slug">{item.slug}</span>
+                    <span class={`pill ${item.kind === "frontend" ? "pill-frontend" : ""}`}>
+                      {item.kind}
+                    </span>
+                    <span
+                      class={`pill ${
+                        item.trust === "web"
+                          ? "pill-web"
+                          : item.trust === "native"
+                            ? "pill-native"
+                            : ""
+                      }`}
+                    >
+                      {trustLabel(item.trust)}
+                    </span>
+                  </div>
+                  <p class="row-tagline">{item.tagline}</p>
+                  <div class="row-meta">
+                    <span>By {item.author.handle}</span>
+                    <span class="tabular">T3 {item.t3Versions.join(", ")}</span>
+                    <span>{item.tags.map((tag) => `#${tag}`).join(" ")}</span>
+                  </div>
+                </div>
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="inline-cmd"
+                    data-copy={cmd}
+                    data-copy-label={cmd}
+                    title="Copy install command"
+                  >
+                    <span data-copy-text>{cmd}</span>
+                  </button>
+                  <div class="row-links">
+                    <a href={`/${item.slug}`}>Details</a>
+                    <a href={item.repo} rel="noopener noreferrer">
+                      Source
+                    </a>
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        }
+        <div class="empty-state" data-empty hidden>
+          No listings match your filter. <a href="/submit" style="color: var(--accent)">Submit yours via GitHub PR</a>.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="split-band">
+    <div class="container split-grid">
+      <div class="split-col">
+        <h2>Why a tiny CLI instead of a public URL</h2>
+        <p>
+          T3 Code desktop blocks public HTTPS origins in <code>View &rarr; Use Custom Frontend</code>.
+          It only accepts a local folder containing <code>index.html</code> or a private-network URL
+          that signs every asset response with ML-DSA-44.
+        </p>
+        <p>
+          <code>npx t3ext</code> bridges that gap. Paste <code>~/.t3-extensions/active</code> into T3
+          Code once, or run <code>npx t3ext serve</code> for <code>http://t3extensions.localhost:5733</code>.
+          Switching frontends later reloads T3 automatically.
+        </p>
+      </div>
+      <div class="split-col">
+        <h2>Frontends vs. composable extensions</h2>
+        <p>
+          A <strong>custom frontend</strong> replaces T3 Code's entire web UI, which lets authors add
+          top-level chrome features like workspace profiles or custom layouts. You can run one custom
+          frontend at a time.
+        </p>
+        <p>
+          <strong>Extensions</strong> run inside the T3 Extensions shell so you can combine multiple
+          sandboxed web panels, local workers, and MCP tools side by side. Built a custom frontend or
+          extension? <a href="/submit" style="color: var(--accent)">List it in two minutes</a>.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const panel = document.querySelector("[data-cli-panel]");
+    if (panel) {
+      const tabs = panel.querySelectorAll<HTMLButtonElement>("[data-cmd]");
+      const output = panel.querySelector<HTMLElement>("[data-cli-output]");
+      const note = panel.querySelector<HTMLElement>("[data-cli-note]");
+      const copyBtn = panel.querySelector<HTMLButtonElement>("[data-cli-copy]");
+
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          tabs.forEach((other) => other.setAttribute("aria-selected", "false"));
+          tab.setAttribute("aria-selected", "true");
+          const cmd = tab.getAttribute("data-cmd") ?? "";
+          const text = tab.getAttribute("data-note") ?? "";
+          if (output) output.textContent = cmd;
+          if (note) note.textContent = text;
+          if (copyBtn) copyBtn.setAttribute("data-copy", cmd);
+        });
+      });
+    }
+
+    const filterBtns = document.querySelectorAll<HTMLButtonElement>("[data-filter]");
+    const searchInput = document.querySelector<HTMLInputElement>("[data-search]");
+    const rows = document.querySelectorAll<HTMLElement>("[data-kind]");
+    const empty = document.querySelector<HTMLElement>("[data-empty]");
+    let activeKind = "all";
+
+    function applyFilter() {
+      const q = (searchInput?.value ?? "").trim().toLowerCase();
+      let visible = 0;
+      rows.forEach((row) => {
+        const kind = row.getAttribute("data-kind") ?? "";
+        const text = row.getAttribute("data-search-text") ?? "";
+        const matchesKind = activeKind === "all" || kind === activeKind;
+        const matchesQuery = !q || text.includes(q);
+        const show = matchesKind && matchesQuery;
+        row.hidden = !show;
+        if (show) visible += 1;
+      });
+      if (empty) empty.hidden = visible > 0;
+    }
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeKind = btn.getAttribute("data-filter") ?? "all";
+        filterBtns.forEach((other) =>
+          other.setAttribute("aria-pressed", String(other === btn)),
+        );
+        applyFilter();
+      });
+    });
+
+    searchInput?.addEventListener("input", applyFilter);
+  </script>
+</Layout>

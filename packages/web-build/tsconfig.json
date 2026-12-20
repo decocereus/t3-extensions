@@ -32,10 +32,8 @@
   "include": [
     "../sdk/**/*.ts",
     "../sdk/**/*.tsx",
-    "../../plugins/studio/web/**/*.ts",
-    "../../plugins/clips/web/**/*.ts",
-    "../../plugins/clips/web/**/*.tsx",
-    "../../plugins/studio/web/**/*.tsx"
+    "../../plugins/notes/web/**/*.ts",
+    "../../plugins/notes/web/**/*.tsx"
   ],
   "exclude": ["**/dist", "**/node_modules"]
 }

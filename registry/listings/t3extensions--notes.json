@@ -1,0 +1,30 @@
+{
+  "$schema": "../schema.json",
+  "slug": "t3extensions/notes",
+  "kind": "extension",
+  "name": "Project Notes",
+  "tagline": "Sandboxed per-project scratchpad that lives beside your T3 Code threads.",
+  "description": "A minimal web-only extension built on @t3/sdk v2. Keeps architecture notes, reusable prompts, and project links scoped to each T3 project with zero native process access and only the storage permission.",
+  "author": {
+    "name": "T3 Extensions",
+    "handle": "@t3extensions",
+    "url": "https://t3extensions.com"
+  },
+  "repo": "https://github.com/decocereus/t3-extensions/tree/main/plugins/notes",
+  "homepage": "https://t3extensions.com/t3extensions/notes",
+  "trust": "web",
+  "t3Versions": ["^0.1.17"],
+  "tags": ["notes", "scratchpad", "web-only", "starter"],
+  "install": {
+    "type": "bundled",
+    "permissions": ["storage"]
+  },
+  "highlights": [
+    "Sandboxed web-only extension with zero native permissions",
+    "Automatically scoped per T3 project with Cmd/Ctrl+S save",
+    "Clean reference template for building your own .t3ext plugin"
+  ],
+  "featured": true,
+  "verified": true,
+  "updatedAt": "2026-12-20"
+}

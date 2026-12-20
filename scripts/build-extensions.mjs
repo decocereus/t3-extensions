@@ -1,4 +1,4 @@
-// Builds the Studio and Clips frontends, or the extensions named on the command line.
+// Builds the bundled starter extension frontend, or the extensions named on the command line.
 //   node scripts/build-extensions.mjs [--check] [id ...]
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -8,7 +8,7 @@ import { ensureToolchain } from "./toolchain.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const plugins = join(root, "plugins");
-const bundled = ["studio", "clips"];
+const bundled = ["notes"];
 
 /**
  * Builds each extension into its own `web/dist`. `check` also type-checks the SDK and bundled pages.

@@ -1,0 +1,102 @@
+---
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout
+  title="Documentation — t3extensions"
+  description="How to install and switch T3 Code custom frontends, serve them over a signed local URL, and build composable .t3ext extensions."
+  path="/docs"
+>
+  <div class="container prose-wrap">
+    <a href="/" class="back-link">&larr; Back to directory</a>
+    <h1>Documentation</h1>
+    <p>
+      <code>t3ext</code> is a zero-dependency Node CLI for installing and switching T3 Code custom
+      frontends and composable <code>.t3ext</code> extensions.
+    </p>
+
+    <h2>One-time T3 Code setup</h2>
+    <ol>
+      <li>
+        Activate any frontend from the directory, a direct HTTPS archive URL, or a local build
+        folder:
+        <pre class="code-block"><code>npx t3ext use &lt;owner/name | https-archive-url | local-dir&gt;</code></pre>
+      </li>
+      <li>
+        In T3 Code desktop, open <strong>View &rarr; Use Custom Frontend&hellip;</strong> (press{" "}
+        <code>Alt</code> on Linux or Windows if the top menu is hidden).
+      </li>
+      <li>
+        Paste the path printed by <code>npx t3ext path</code> (default{" "}
+        <code>~/.t3-extensions/active</code>) and choose <strong>Trust and Use</strong>.
+      </li>
+      <li>
+        Switch frontends anytime by running <code>npx t3ext use &lt;other&gt;</code>. The CLI writes{" "}
+        <code>index.html</code> last so T3 Code's folder watcher reloads once every asset is in
+        place.
+      </li>
+    </ol>
+
+    <h2>Prefer a localhost URL instead of a folder?</h2>
+    <p>
+      Run <code>npx t3ext serve</code> to expose <code>~/.t3-extensions/active</code> at{" "}
+      <code>http://t3extensions.localhost:5733</code> using T3 Code's signed ML-DSA-44{" "}
+      <code>t3code-frontend-v1</code> protocol. Compare the fingerprint printed in your terminal
+      with the prompt inside T3 Code before confirming.
+    </p>
+    <pre class="code-block"><code>npx t3ext serve --port 5733</code></pre>
+
+    <h2>CLI command reference</h2>
+    <table class="meta-table">
+      <tbody>
+        <tr>
+          <th><code>t3ext list</code></th>
+          <td>List all entries from <code>https://t3extensions.com/registry.json</code>. Supports <code>--kind frontend|extension</code> and <code>--json</code>.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext search &lt;q&gt;</code></th>
+          <td>Search listings by slug, name, tag, or author.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext info &lt;slug&gt;</code></th>
+          <td>Inspect trust level, repo URL, compatible T3 versions, and install command.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext use &lt;target&gt;</code></th>
+          <td>Activate a registry slug, HTTPS <code>.tar.gz</code>/<code>.zip</code> bundle URL, or local directory into <code>~/.t3-extensions/active</code>. Pass <code>--sha256 &lt;hex&gt;</code> to verify downloads.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext add &lt;target&gt;</code></th>
+          <td>Install a <code>.t3ext</code> extension from the registry, an HTTPS URL, or a local file.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext remove &lt;id&gt;</code></th>
+          <td>Uninstall a local extension from <code>~/.t3-extensions/extensions</code>.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext serve</code></th>
+          <td>Serve the active frontend locally with ML-DSA-44 proofs at <code>http://t3extensions.localhost:5733</code>.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext status</code></th>
+          <td>Show active frontend, installed extensions, detected T3 version, and storage paths.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext path</code></th>
+          <td>Print the absolute watched folder path for T3 Code.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext reset</code></th>
+          <td>Remove the active custom frontend folder.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Recovery</h2>
+    <p>
+      T3 Code desktop always owns the native menu bar. Choose{" "}
+      <strong>View &rarr; Restore Bundled Frontend</strong> at any time to revert to the official UI
+      without touching your threads, servers, or credentials.
+    </p>
+  </div>
+</Layout>

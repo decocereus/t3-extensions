@@ -1,0 +1,109 @@
+---
+import Layout from "../layouts/Layout.astro";
+
+const frontendTemplate = `{
+  "$schema": "../schema.json",
+  "slug": "yourhandle/your-frontend",
+  "kind": "frontend",
+  "name": "Your Frontend Name",
+  "tagline": "One-sentence summary of what your custom T3 Code frontend adds.",
+  "description": "Explain what changes in T3 Code, which version tag your fork targets, and how to recover.",
+  "author": {
+    "name": "Your Name",
+    "handle": "@yourhandle",
+    "url": "https://x.com/yourhandle"
+  },
+  "repo": "https://github.com/yourhandle/your-t3-frontend",
+  "trust": "frontend",
+  "t3Versions": ["0.1.17-nightly.20261215.6253"],
+  "tags": ["profiles", "layout"],
+  "install": {
+    "type": "github-release",
+    "url": "https://github.com/yourhandle/your-t3-frontend/releases/download/v0.1.0/dist.tar.gz",
+    "sha256": "<64-char-lowercase-sha256-of-dist.tar.gz>"
+  },
+  "highlights": [
+    "Key feature one",
+    "Key feature two"
+  ],
+  "updatedAt": "2026-12-20"
+}`;
+---
+
+<Layout
+  title="Submit a frontend or extension — t3extensions"
+  description="List your T3 Code custom frontend or composable .t3ext extension on t3extensions.com via a single JSON pull request."
+  path="/submit"
+>
+  <div class="container prose-wrap">
+    <a href="/" class="back-link">&larr; Back to directory</a>
+    <h1>Submit a frontend or extension</h1>
+    <p>
+      Listings live as plain JSON files in <code>registry/listings/</code> on GitHub. Every entry
+      must link to a public source repository and include a SHA-256 hash for any downloadable
+      archive so <code>npx t3ext</code> can verify every byte before activating it.
+    </p>
+
+    <h2>Option 1: List a custom T3 Code frontend</h2>
+    <ol>
+      <li>
+        Build your fork's web bundle from a matching T3 release tag with{" "}
+        <code>cd apps/web &amp;&amp; vp build</code>. Leave <code>VITE_HTTP_URL</code> and{" "}
+        <code>VITE_WS_URL</code> unset so the desktop bridge stays intact.
+      </li>
+      <li>
+        Archive <code>apps/web/dist</code> as <code>dist.tar.gz</code> (or <code>dist.zip</code>)
+        and attach it to a public GitHub Release.
+      </li>
+      <li>
+        Compute the checksum with <code>shasum -a 256 dist.tar.gz</code>.
+      </li>
+      <li>
+        Add a JSON file under <code>registry/listings/yourhandle--your-frontend.json</code> and open
+        a pull request.
+      </li>
+    </ol>
+
+    <pre class="code-block"><code>{frontendTemplate}</code></pre>
+
+    <div style="margin-top: 12px">
+      <button
+        type="button"
+        class="copy-btn"
+        data-copy={frontendTemplate}
+        data-copy-label="Copy JSON template"
+      >
+        <span data-copy-text>Copy JSON template</span>
+      </button>
+    </div>
+
+    <h2>Option 2: Share directly with a URL (no PR required)</h2>
+    <p>
+      Want to share a custom frontend right away in a reply on X or Discord? Publish your{" "}
+      <code>dist.tar.gz</code> (or <code>dist.zip</code>) anywhere over HTTPS and share this one-liner:
+    </p>
+    <pre class="code-block"><code>npx t3ext use https://your-host.com/dist.tar.gz --sha256 &lt;hash&gt;</code></pre>
+
+    <h2>Option 3: List a composable .t3ext extension</h2>
+    <p>
+      Pack your extension with <code>npm run ext -- pack ./my-ext --out my-ext.t3ext</code>, attach
+      the <code>.t3ext</code> file to a GitHub release, and submit a listing with{" "}
+      <code>"kind": "extension"</code>, <code>"trust": "web"</code> (or <code>"native"</code>), and
+      your manifest permissions.
+    </p>
+
+    <h2>Open a pull request</h2>
+    <p>
+      Run <code>npm run registry:build</code> locally to validate your JSON file, then submit your PR
+      at{" "}
+      <a
+        href="https://github.com/decocereus/t3-extensions"
+        style="color: var(--accent)"
+        rel="noopener noreferrer"
+      >
+        github.com/decocereus/t3-extensions
+      </a>
+      .
+    </p>
+  </div>
+</Layout>
