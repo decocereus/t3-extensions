@@ -1,5 +1,5 @@
 {
-  "name": "t3ext",
+  "name": "t3extensions",
   "version": "0.1.0",
   "description": "Install and switch custom frontends and composable extensions for T3 Code.",
   "keywords": [
@@ -18,7 +18,8 @@
     "directory": "cli"
   },
   "bin": {
-    "t3ext": "bin/t3ext.mjs"
+    "t3ext": "bin/t3ext.mjs",
+    "t3extensions": "bin/t3ext.mjs"
   },
   "files": [
     "bin/",

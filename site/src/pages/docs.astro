@@ -20,18 +20,18 @@ import Layout from "../layouts/Layout.astro";
       <li>
         Activate any frontend from the directory, a direct HTTPS archive URL, or a local build
         folder:
-        <pre class="code-block"><code>npx t3ext use &lt;owner/name | https-archive-url | local-dir&gt;</code></pre>
+        <pre class="code-block"><code>npx t3extensions use &lt;owner/name | https-archive-url | local-dir&gt;</code></pre>
       </li>
       <li>
         In T3 Code desktop, open <strong>View &rarr; Use Custom Frontend&hellip;</strong> (press{" "}
         <code>Alt</code> on Linux or Windows if the top menu is hidden).
       </li>
       <li>
-        Paste the path printed by <code>npx t3ext path</code> (default{" "}
+        Paste the path printed by <code>npx t3extensions path</code> (default{" "}
         <code>~/.t3-extensions/active</code>) and choose <strong>Trust and Use</strong>.
       </li>
       <li>
-        Switch frontends anytime by running <code>npx t3ext use &lt;other&gt;</code>. The CLI writes{" "}
+        Switch frontends anytime by running <code>npx t3extensions use &lt;other&gt;</code>. The CLI writes{" "}
         <code>index.html</code> last so T3 Code's folder watcher reloads once every asset is in
         place.
       </li>
@@ -39,12 +39,12 @@ import Layout from "../layouts/Layout.astro";
 
     <h2>Prefer a localhost URL instead of a folder?</h2>
     <p>
-      Run <code>npx t3ext serve</code> to expose <code>~/.t3-extensions/active</code> at{" "}
+      Run <code>npx t3extensions serve</code> to expose <code>~/.t3-extensions/active</code> at{" "}
       <code>http://t3extensions.localhost:5733</code> using T3 Code's signed ML-DSA-44{" "}
       <code>t3code-frontend-v1</code> protocol. Compare the fingerprint printed in your terminal
       with the prompt inside T3 Code before confirming.
     </p>
-    <pre class="code-block"><code>npx t3ext serve --port 5733</code></pre>
+    <pre class="code-block"><code>npx t3extensions serve --port 5733</code></pre>
 
     <h2>CLI command reference</h2>
     <table class="meta-table">

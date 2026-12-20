@@ -39,13 +39,13 @@ export const registry = registryData as {
 export function installCommand(item: RegistryListing): string {
   if (item.kind === "extension") {
     return item.install.type === "bundled"
-      ? "npx t3ext use t3extensions/shell"
-      : `npx t3ext add ${item.slug}`;
+      ? "npx t3extensions use t3extensions/shell"
+      : `npx t3extensions add ${item.slug}`;
   }
   if (item.install.type === "source") {
-    return "npx t3ext use t3extensions/shell";
+    return "npx t3extensions use t3extensions/shell";
   }
-  return `npx t3ext use ${item.slug}`;
+  return `npx t3extensions use ${item.slug}`;
 }
 
 export function trustLabel(trust: RegistryListing["trust"]): string {

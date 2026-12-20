@@ -8,7 +8,7 @@ const jsonLd = {
   name: "T3 Extensions Directory",
   url: "https://t3extensions.com/",
   description:
-    "Discover and install custom frontends and composable extensions for T3 Code with npx t3ext.",
+    "Discover and install custom frontends and composable extensions for T3 Code with npx t3extensions.",
   hasPart: registry.listings.map((item) => ({
     "@type": "SoftwareApplication",
     name: item.name,
@@ -21,7 +21,7 @@ const jsonLd = {
 
 <Layout
   title="t3extensions — Custom frontends and extensions for T3 Code"
-  description="Browse community custom frontends and composable extensions for T3 Code. Paste one local path into T3 Code once, then switch frontends or install plugins with npx t3ext."
+  description="Browse community custom frontends and composable extensions for T3 Code. Paste one local path into T3 Code once, then switch frontends or install plugins with npx t3extensions."
   path="/"
   jsonLd={jsonLd}
 >
@@ -31,7 +31,7 @@ const jsonLd = {
       <p class="hero-lead">
         T3 Code desktop only loads custom frontends from a local build folder or a signed loopback
         server. Point T3 Code at one managed folder once, then switch community frontends, bring
-        your own bundle URL, or stack composable extensions with <code>npx t3ext</code>.
+        your own bundle URL, or stack composable extensions with <code>npx t3extensions</code>.
       </p>
 
       <div class="cli-panel" data-cli-panel>
@@ -41,7 +41,7 @@ const jsonLd = {
             class="cli-mode"
             role="tab"
             aria-selected="true"
-            data-cmd="npx t3ext use t3extensions/shell"
+            data-cmd="npx t3extensions use t3extensions/shell"
             data-note="Installs a listed frontend into ~/.t3-extensions/active and writes index.html last so T3 reloads cleanly."
           >
             Switch frontend
@@ -51,7 +51,7 @@ const jsonLd = {
             class="cli-mode"
             role="tab"
             aria-selected="false"
-            data-cmd="npx t3ext use https://example.com/my-frontend-dist.tar.gz"
+            data-cmd="npx t3extensions use https://example.com/my-frontend-dist.tar.gz"
             data-note="Bring your own .tar.gz or .zip archive of apps/web/dist, or pass a local build folder."
           >
             Bring your own URL
@@ -61,7 +61,7 @@ const jsonLd = {
             class="cli-mode"
             role="tab"
             aria-selected="false"
-            data-cmd="npx t3ext add owner/extension"
+            data-cmd="npx t3extensions add owner/extension"
             data-note="Installs a composable .t3ext package into ~/.t3-extensions/extensions for the T3 Extensions shell."
           >
             Add extension
@@ -71,7 +71,7 @@ const jsonLd = {
             class="cli-mode"
             role="tab"
             aria-selected="false"
-            data-cmd="npx t3ext serve"
+            data-cmd="npx t3extensions serve"
             data-note="Serves ~/.t3-extensions/active over http://t3extensions.localhost:5733 with ML-DSA-44 proofs."
           >
             Local URL server
@@ -80,13 +80,13 @@ const jsonLd = {
         <div class="cli-command-row">
           <div class="cli-code">
             <span class="cli-prompt" aria-hidden="true">$</span>
-            <code data-cli-output>npx t3ext use t3extensions/shell</code>
+            <code data-cli-output>npx t3extensions use t3extensions/shell</code>
           </div>
           <button
             type="button"
             class="copy-btn"
             data-cli-copy
-            data-copy="npx t3ext use t3extensions/shell"
+            data-copy="npx t3extensions use t3extensions/shell"
             data-copy-label="Copy"
           >
             <span data-copy-text>Copy</span>
@@ -212,8 +212,8 @@ const jsonLd = {
           that signs every asset response with ML-DSA-44.
         </p>
         <p>
-          <code>npx t3ext</code> bridges that gap. Paste <code>~/.t3-extensions/active</code> into T3
-          Code once, or run <code>npx t3ext serve</code> for <code>http://t3extensions.localhost:5733</code>.
+          <code>npx t3extensions</code> bridges that gap. Paste <code>~/.t3-extensions/active</code> into T3
+          Code once, or run <code>npx t3extensions serve</code> for <code>http://t3extensions.localhost:5733</code>.
           Switching frontends later reloads T3 automatically.
         </p>
       </div>

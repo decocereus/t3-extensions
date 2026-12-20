@@ -62,7 +62,9 @@ export async function runInfo({ slug, json = false, env = process.env, out = con
   out(item.description);
   out("");
   const command =
-    item.kind === "extension" ? `npx t3ext add ${item.slug}` : `npx t3ext use ${item.slug}`;
+    item.kind === "extension"
+      ? `npx t3extensions add ${item.slug}`
+      : `npx t3extensions use ${item.slug}`;
   out(`Install:     ${command}`);
   return item;
 }
@@ -127,7 +129,7 @@ export async function runUse({
       }
       if (listing.kind !== "frontend") {
         throw new Error(
-          `"${target}" is an extension, not a standalone frontend. Run: npx t3ext add ${target}`,
+          `"${target}" is an extension, not a standalone frontend. Run: npx t3extensions add ${target}`,
         );
       }
       const installedT3 = detectT3Version(env);
@@ -178,7 +180,7 @@ export async function runUse({
     out("One-time T3 Code setup:");
     out("  1. Open View -> Use Custom Frontend... in T3 Code");
     out(`  2. Paste ${paths.activeDir} and choose Trust and Use`);
-    out("  3. Future 'npx t3ext use <slug>' calls hot-swap T3 Code automatically.");
+    out("  3. Future 'npx t3extensions use <slug>' calls hot-swap T3 Code automatically.");
     return state.active;
   } finally {
     NodeFS.rmSync(staging, { recursive: true, force: true });
@@ -218,12 +220,12 @@ export async function runAdd({ target, sha256, env = process.env, out = console.
       if (!listing) throw new Error(`Listing "${target}" was not found in ${paths.registryUrl}.`);
       if (listing.kind !== "extension") {
         throw new Error(
-          `"${target}" is a standalone frontend, not an extension. Run: npx t3ext use ${target}`,
+          `"${target}" is a standalone frontend, not an extension. Run: npx t3extensions use ${target}`,
         );
       }
       if (!listing.install?.url) {
         throw new Error(
-          `${listing.slug} is bundled with the T3 Extensions shell or has no .t3ext archive URL yet. Run: npx t3ext use t3extensions/shell`,
+          `${listing.slug} is bundled with the T3 Extensions shell or has no .t3ext archive URL yet. Run: npx t3extensions use t3extensions/shell`,
         );
       }
       const downloaded = await downloadArchive(
@@ -343,7 +345,7 @@ export async function runServe({ port = 5733, env = process.env, out = console.l
   const paths = resolvePaths(env);
   if (!NodeFS.existsSync(NodePath.join(paths.activeDir, "index.html"))) {
     throw new Error(
-      `No active frontend found in ${paths.activeDir}. Run 'npx t3ext use <slug>' first.`,
+      `No active frontend found in ${paths.activeDir}. Run 'npx t3extensions use <slug>' first.`,
     );
   }
   const key = loadOrCreateKey(paths.keysDir);

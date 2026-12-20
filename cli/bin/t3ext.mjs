@@ -12,19 +12,19 @@ import {
 } from "../src/commands.mjs";
 import { resolvePaths } from "../src/paths.mjs";
 
-const HELP = `t3ext - Custom frontends and composable extensions for T3 Code
+const HELP = `t3extensions (alias: t3ext) - Custom frontends and composable extensions for T3 Code
 
 Usage:
-  t3ext list [--kind frontend|extension] [--json]
-  t3ext search <query> [--kind frontend|extension] [--json]
-  t3ext info <owner/name> [--json]
-  t3ext use <owner/name | https-archive-url | local-dir> [--sha256 <hex>]
-  t3ext add <owner/name | https-t3ext-url | local-t3ext> [--sha256 <hex>]
-  t3ext remove <extension-id>
-  t3ext serve [--port 5733]
-  t3ext status [--json]
-  t3ext path
-  t3ext reset
+  npx t3extensions list [--kind frontend|extension] [--json]
+  npx t3extensions search <query> [--kind frontend|extension] [--json]
+  npx t3extensions info <owner/name> [--json]
+  npx t3extensions use <owner/name | https-archive-url | local-dir> [--sha256 <hex>]
+  npx t3extensions add <owner/name | https-t3ext-url | local-t3ext> [--sha256 <hex>]
+  npx t3extensions remove <extension-id>
+  npx t3extensions serve [--port 5733]
+  npx t3extensions status [--json]
+  npx t3extensions path
+  npx t3extensions reset
 
 Environment:
   T3EXT_HOME          Override local storage directory (default: ~/.t3-extensions)

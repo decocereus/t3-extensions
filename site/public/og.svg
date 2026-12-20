@@ -10,5 +10,5 @@
   <text x="96" y="410" fill="#a1a8b6" font-family="system-ui, -apple-system, sans-serif" font-size="26">Discover community frontends, bring your own bundle URL, or stack composable plugins.</text>
   <rect x="96" y="468" width="520" height="58" rx="10" fill="#0c0d10" stroke="#2c313f" stroke-width="1.5"/>
   <text x="122" y="505" fill="#e5a95c" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="24">$</text>
-  <text x="150" y="505" fill="#f3f4f6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="24">npx t3ext use t3extensions/shell</text>
+  <text x="150" y="505" fill="#f3f4f6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="24">npx t3extensions use t3extensions/shell</text>
 </svg>

@@ -41,7 +41,7 @@ const frontendTemplate = `{
     <p>
       Listings live as plain JSON files in <code>registry/listings/</code> on GitHub. Every entry
       must link to a public source repository and include a SHA-256 hash for any downloadable
-      archive so <code>npx t3ext</code> can verify every byte before activating it.
+      archive so <code>npx t3extensions</code> can verify every byte before activating it.
     </p>
 
     <h2>Option 1: List a custom T3 Code frontend</h2>
@@ -82,7 +82,7 @@ const frontendTemplate = `{
       Want to share a custom frontend right away in a reply on X or Discord? Publish your{" "}
       <code>dist.tar.gz</code> (or <code>dist.zip</code>) anywhere over HTTPS and share this one-liner:
     </p>
-    <pre class="code-block"><code>npx t3ext use https://your-host.com/dist.tar.gz --sha256 &lt;hash&gt;</code></pre>
+    <pre class="code-block"><code>npx t3extensions use https://your-host.com/dist.tar.gz --sha256 &lt;hash&gt;</code></pre>
 
     <h2>Option 3: List a composable .t3ext extension</h2>
     <p>

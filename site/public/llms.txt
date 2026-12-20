@@ -1,13 +1,13 @@
 # T3 Extensions (t3extensions.com)
 
-> Community directory and CLI (`npx t3ext`) for T3 Code custom frontends and composable extensions.
+> Community directory and CLI (`npx t3extensions`) for T3 Code custom frontends and composable extensions.
 
 ## How T3 Code Custom Frontends Work
 - T3 Code desktop accepts either a local build folder containing `index.html` or a signed private-network URL (`localhost`, `*.localhost`, `.ts.net`, `.lan`) via View -> Use Custom Frontend.
-- `npx t3ext use <owner/name>` downloads and verifies a prebuilt custom frontend into `~/.t3-extensions/active`, writing `index.html` last so T3 Code reloads automatically.
-- `npx t3ext use <https-archive-url>` lets users install any custom frontend bundle URL directly.
-- `npx t3ext serve` runs a local ML-DSA-44 signed server at `http://t3extensions.localhost:5733` speaking T3 Code's `t3code-frontend-v1` protocol.
-- `npx t3ext add <owner/name>` installs composable `.t3ext` extensions for the T3 Extensions shell.
+- `npx t3extensions use <owner/name>` downloads and verifies a prebuilt custom frontend into `~/.t3-extensions/active`, writing `index.html` last so T3 Code reloads automatically.
+- `npx t3extensions use <https-archive-url>` lets users install any custom frontend bundle URL directly.
+- `npx t3extensions serve` runs a local ML-DSA-44 signed server at `http://t3extensions.localhost:5733` speaking T3 Code's `t3code-frontend-v1` protocol.
+- `npx t3extensions add <owner/name>` installs composable `.t3ext` extensions for the T3 Extensions shell.
 
 ## Links
 - Directory: https://t3extensions.com/
