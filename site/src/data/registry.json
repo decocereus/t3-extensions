@@ -2,41 +2,5 @@
   "schemaVersion": 1,
   "site": "https://t3extensions.com",
   "generatedAt": "2026-12-21",
-  "listings": [
-    {
-      "featured": false,
-      "verified": false,
-      "highlights": [
-        "Classic interface layout fork for T3 Code Nightly",
-        "Includes optional Classic Dark theme and standalone CSS",
-        "SHA-256 verified updater script with --rollback and --uninstall support"
-      ],
-      "slug": "maria/classic",
-      "kind": "frontend",
-      "name": "Classic",
-      "tagline": "Experimental classic interface fork for T3 Code Nightly with matching Classic Dark theme.",
-      "description": "An unofficial, experimental custom frontend fork for the T3 Code Nightly desktop app, distributed via its own llms.txt setup guide and signed SHA-256 updater script with optional Classic Dark theme and scheduled updates.",
-      "author": {
-        "name": "Maria",
-        "handle": "@maria"
-      },
-      "repo": "https://mariasupersecretnewcustomfrontendt3codeexperiment.pages.dev/llms.txt",
-      "trust": "frontend",
-      "t3Versions": [
-        "Nightly"
-      ],
-      "tags": [
-        "classic",
-        "theme",
-        "nightly",
-        "experimental"
-      ],
-      "install": {
-        "type": "llms",
-        "url": "https://mariasupersecretnewcustomfrontendt3codeexperiment.pages.dev/llms.txt"
-      },
-      "screenshots": [],
-      "updatedAt": "2026-12-21"
-    }
-  ]
+  "listings": []
 }
