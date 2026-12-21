@@ -9,6 +9,7 @@ import test from "node:test";
 import { sha256File } from "../src/archive.mjs";
 import {
   runAdd,
+  runDown,
   runInfo,
   runInstall,
   runList,
@@ -16,6 +17,7 @@ import {
   runReset,
   runServe,
   runStatus,
+  runUp,
   runUse,
 } from "../src/commands.mjs";
 
@@ -292,4 +294,35 @@ test("install accepts only directory links or slugs and explains non-downloadabl
   await assert.rejects(runInstall({ target: "demo/source", env }), /Source build only/);
   await assert.rejects(runInstall({ target: "demo/bundled", env }), /Bundled with/);
   assert.deepEqual(NodeFS.readdirSync(home), ["index.json"]);
+});
+
+test("up starts a background signed server, stays idempotent, and down stops it", async (t) => {
+  const dir = tempDir(t);
+  const home = NodePath.join(dir, "home");
+  const localDir = NodePath.join(dir, "dist");
+  NodeFS.mkdirSync(localDir);
+  NodeFS.writeFileSync(NodePath.join(localDir, "index.html"), "<!doctype html><h1>Up</h1>");
+
+  const env = { ...process.env, T3EXT_HOME: home };
+  await runUse({ target: localDir, env, out: () => {} });
+
+  const started = await runUp({ port: 0, env, out: () => {} });
+  t.after(() => runDown({ env, out: () => {} }));
+
+  assert.equal(started.alreadyRunning, false);
+  assert.match(started.url, /^http:\/\/t3extensions\.localhost:\d+$/);
+  assert.match(started.fingerprint, /^[0-9a-f]{4}(?: [0-9a-f]{4}){5}$/);
+
+  const second = await runUp({ port: started.port, env, out: () => {} });
+  assert.equal(second.alreadyRunning, true);
+  assert.equal(second.pid, started.pid);
+
+  const status = runStatus({ env, out: () => {} });
+  assert.equal(status.server.running, true);
+  assert.equal(status.server.url, started.url);
+
+  const stopped = runDown({ env, out: () => {} });
+  assert.equal(stopped.stopped, true);
+  assert.equal(stopped.pid, started.pid);
+  assert.equal(runStatus({ env, out: () => {} }).server.running, false);
 });

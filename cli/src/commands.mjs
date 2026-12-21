@@ -1,6 +1,10 @@
+import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeTimers from "node:timers/promises";
+import * as NodeURL from "node:url";
 import {
   downloadArchive,
   extractArchiveSafely,
@@ -17,7 +21,52 @@ import {
   directorySlug,
   isVersionCompatible,
 } from "./registry.mjs";
-import { createSignedFrontendServer, loadOrCreateKey } from "./serve.mjs";
+import { createSignedFrontendServer, keyFingerprint, loadOrCreateKey } from "./serve.mjs";
+
+const CLI_BIN = NodePath.resolve(
+  NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)),
+  "../bin/t3ext.mjs",
+);
+
+function isPidAlive(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return Boolean(error && typeof error === "object" && "code" in error && error.code === "EPERM");
+  }
+}
+
+function readServerRecord(serverFile) {
+  try {
+    return JSON.parse(NodeFS.readFileSync(serverFile, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+async function probeSignedServer(port) {
+  const nonce = NodeCrypto.randomBytes(16).toString("hex");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1500);
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}/@t3code/desktop-frontend`, {
+      headers: { "x-t3code-desktop-frontend": nonce },
+      signal: controller.signal,
+    });
+    const ok =
+      response.status === 200 &&
+      Boolean(response.headers.get("x-t3code-frontend-key")) &&
+      Boolean(response.headers.get("x-t3code-frontend-proof"));
+    await response.body?.cancel().catch(() => {});
+    return ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const pad = (text, width) => (text.length >= width ? text : text + " ".repeat(width - text.length));
 
@@ -321,12 +370,23 @@ export function runStatus({ json = false, env = process.env, out = console.log }
   const paths = resolvePaths(env);
   const state = readState(paths.stateFile);
   const installedT3 = detectT3Version(env);
+  const record = readServerRecord(paths.serverFile);
+  const serverRunning = Boolean(record && isPidAlive(record.pid));
   const summary = {
     home: paths.home,
     activeDir: paths.activeDir,
     registryUrl: paths.registryUrl,
     t3Version: installedT3,
     active: state.active,
+    server: serverRunning
+      ? {
+          running: true,
+          pid: record.pid,
+          port: record.port,
+          url: record.url,
+          fingerprint: record.fingerprint,
+        }
+      : { running: false },
     extensions: Object.values(state.extensions),
   };
   if (json) {
@@ -337,6 +397,12 @@ export function runStatus({ json = false, env = process.env, out = console.log }
   out(`Active dir:  ${paths.activeDir}`);
   out(`T3 version:  ${installedT3 ?? "not detected"}`);
   out(`Frontend:    ${state.active ? `${state.active.name} (${state.active.slug})` : "none"}`);
+  if (serverRunning) {
+    out(`Server:      ${record.url} (pid ${record.pid})`);
+    out(`Fingerprint: ${record.fingerprint}`);
+  } else {
+    out("Server:      stopped");
+  }
   const extensions = Object.values(state.extensions);
   if (extensions.length === 0) {
     out("Extensions:  none");
@@ -375,8 +441,131 @@ export async function runServe({ port = 5733, env = process.env, out = console.l
   const address = server.address();
   const actualPort = typeof address === "object" && address ? address.port : port;
   const url = `http://t3extensions.localhost:${actualPort}`;
+  writeState(paths.serverFile, { pid: process.pid, port: actualPort, url, fingerprint });
   out(`Serving active frontend at ${url}`);
   out(`Fingerprint: ${fingerprint}`);
   out("Paste this URL into T3 Code -> View -> Use Custom Frontend...");
-  return { server, url, fingerprint };
+  return { server, url, fingerprint, port: actualPort };
+}
+
+export async function runUp({
+  port = 5733,
+  json = false,
+  env = process.env,
+  out = console.log,
+  warn = console.error,
+}) {
+  const paths = resolvePaths(env);
+  if (!NodeFS.existsSync(NodePath.join(paths.activeDir, "index.html"))) {
+    await runUse({
+      target: "t3extensions/shell",
+      env,
+      out: json ? () => {} : out,
+      warn,
+    });
+  }
+
+  const existing = readServerRecord(paths.serverFile);
+  if (
+    existing &&
+    isPidAlive(existing.pid) &&
+    (port === 0 || existing.port === port) &&
+    (await probeSignedServer(existing.port))
+  ) {
+    const state = readState(paths.stateFile);
+    const result = { ...existing, active: state.active, alreadyRunning: true };
+    if (json) {
+      out(JSON.stringify(result, null, 2));
+    } else {
+      out(`URL:         ${existing.url}`);
+      out(`Fingerprint: ${existing.fingerprint}`);
+      if (state.active) out(`Active:      ${state.active.name} (${state.active.slug})`);
+      out("Paste the URL into T3 Code -> View -> Use Custom Frontend -> Trust and Use.");
+    }
+    return result;
+  }
+
+  const key = loadOrCreateKey(paths.keysDir);
+  const expectedFingerprint = keyFingerprint(key);
+  NodeFS.mkdirSync(paths.home, { recursive: true, mode: 0o700 });
+  NodeFS.rmSync(paths.serverFile, { force: true });
+  const logFd = NodeFS.openSync(paths.logFile, "a", 0o600);
+  let child;
+  try {
+    child = NodeChildProcess.spawn(process.execPath, [CLI_BIN, "serve", "--port", String(port)], {
+      detached: true,
+      stdio: ["ignore", logFd, logFd],
+      env,
+    });
+  } finally {
+    NodeFS.closeSync(logFd);
+  }
+  child.unref();
+
+  let record = null;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    await NodeTimers.setTimeout(100);
+    if (!isPidAlive(child.pid)) break;
+    const candidate = readServerRecord(paths.serverFile);
+    if (candidate && candidate.pid === child.pid && (await probeSignedServer(candidate.port))) {
+      record = candidate;
+      break;
+    }
+  }
+
+  if (!record) {
+    if (isPidAlive(child.pid)) {
+      try {
+        process.kill(child.pid, "SIGTERM");
+      } catch {
+        // Ignore race if child already exited.
+      }
+    }
+    const logTail = NodeFS.existsSync(paths.logFile)
+      ? NodeFS.readFileSync(paths.logFile, "utf8").trim().split(/\r?\n/).slice(-5).join("\n")
+      : "";
+    throw new Error(
+      `Could not start the local frontend server on port ${port}.${logTail ? `\n${logTail}` : ""}`,
+    );
+  }
+
+  const state = readState(paths.stateFile);
+  const result = {
+    pid: record.pid,
+    port: record.port,
+    url: record.url,
+    fingerprint: record.fingerprint ?? expectedFingerprint,
+    active: state.active,
+    alreadyRunning: false,
+  };
+  if (json) {
+    out(JSON.stringify(result, null, 2));
+  } else {
+    out(`URL:         ${result.url}`);
+    out(`Fingerprint: ${result.fingerprint}`);
+    if (state.active) out(`Active:      ${state.active.name} (${state.active.slug})`);
+    out("Paste the URL into T3 Code -> View -> Use Custom Frontend -> Trust and Use.");
+  }
+  return result;
+}
+
+export function runDown({ env = process.env, out = console.log }) {
+  const paths = resolvePaths(env);
+  const record = readServerRecord(paths.serverFile);
+  let stopped = false;
+  if (record && isPidAlive(record.pid)) {
+    try {
+      process.kill(record.pid, "SIGTERM");
+      stopped = true;
+    } catch {
+      // Ignore if process already exited.
+    }
+  }
+  NodeFS.rmSync(paths.serverFile, { force: true });
+  out(
+    stopped
+      ? `Stopped local frontend server (pid ${record.pid}).`
+      : "Local frontend server is not running.",
+  );
+  return { stopped, pid: record?.pid ?? null };
 }

@@ -2,6 +2,7 @@
 import { parseArgs } from "node:util";
 import {
   runAdd,
+  runDown,
   runInfo,
   runInstall,
   runList,
@@ -9,6 +10,7 @@ import {
   runReset,
   runServe,
   runStatus,
+  runUp,
   runUse,
 } from "../src/commands.mjs";
 import { resolvePaths } from "../src/paths.mjs";
@@ -16,9 +18,11 @@ import { resolvePaths } from "../src/paths.mjs";
 const HELP = `t3extensions (alias: t3ext) - Custom frontends and composable extensions for T3 Code
 
 Usage:
+  npx t3extensions up [--port 5733] [--json]
+  npx t3extensions down
+  npx t3extensions install <listing-link | owner/name> [--sha256 <hex>]
   npx t3extensions list [--kind frontend|extension] [--json]
   npx t3extensions search <query> [--kind frontend|extension] [--json]
-  npx t3extensions install <listing-link | owner/name> [--sha256 <hex>]
   npx t3extensions info <listing-link | owner/name> [--json]
   npx t3extensions use <owner/name | https-archive-url | local-dir> [--sha256 <hex>]
   npx t3extensions add <owner/name | https-t3ext-url | local-t3ext> [--sha256 <hex>]
@@ -52,6 +56,17 @@ async function main() {
   }
 
   switch (command) {
+    case "up": {
+      const port = values.port ? Number(values.port) : 5733;
+      if (!Number.isInteger(port) || port < 0 || port > 65535) {
+        throw new Error(`Invalid port: ${values.port}`);
+      }
+      await runUp({ port, json: values.json });
+      return;
+    }
+    case "down":
+      runDown({});
+      return;
     case "list":
       await runList({ kind: values.kind, json: values.json });
       return;

@@ -17,6 +17,8 @@ export function resolvePaths(env = process.env) {
     extensionsDir: NodePath.join(home, "extensions"),
     keysDir: NodePath.join(home, "keys"),
     stateFile: NodePath.join(home, "state.json"),
+    serverFile: NodePath.join(home, "server.json"),
+    logFile: NodePath.join(home, "server.log"),
     registryUrl: env.T3EXT_REGISTRY_URL || DEFAULT_REGISTRY_URL,
   };
 }
