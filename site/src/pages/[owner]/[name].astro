@@ -4,7 +4,7 @@ import CopyButton from "../../components/CopyButton.astro";
 import Command from "../../components/Command.astro";
 import ProductPreview from "../../components/ProductPreview.astro";
 import Layout from "../../layouts/Layout.astro";
-import { agentPrompt, installCommand, registry, trustLabel, type RegistryListing } from "../../lib/registry";
+import { agentPrompt, installCommand, registry, type RegistryListing } from "../../lib/registry";
 
 export function getStaticPaths() {
   return registry.listings.map((item) => {
@@ -52,39 +52,28 @@ const jsonLd = {
 
         {item.highlights.length > 0 && (
           <section>
-            <h2>{item.kind === "frontend" ? "What it changes" : "What it does"}</h2>
+            <h2>What it changes</h2>
             <ul class="changes">{item.highlights.map((line) => <li>{line}</li>)}</ul>
           </section>
         )}
 
         <section>
           <h2>Before you install</h2>
-          <p class="note">{item.trust === "frontend"
-            ? "A frontend replaces the whole interface, so it can see everything T3 Code shows you. Read its source, or trust its author, before you install it."
-            : item.trust === "native"
-              ? "Native extensions run code with your account's permissions. Review the source and the package digest before you enable one."
-              : `This extension runs in a sandboxed frame and can only use the permissions it declares${item.install.permissions?.length ? `: ${item.install.permissions.join(", ")}` : ""}.`}</p>
+          <p class="note">A custom frontend replaces the whole T3 Code interface, so it can read conversations, access connected environments, and run commands with your permissions. Review its source repository before trusting it.</p>
         </section>
       </div>
 
       <aside class="side">
-        {cmd ? (
-          <>
-            <span class="label">Install</span>
-            <Command command={cmd} />
-            <div class="prompt"><span>{agentPrompt(item)}</span><CopyButton text={agentPrompt(item)} label="Copy for agent" /></div>
-            <p class="small">{item.kind === "frontend"
-              ? "The first time, choose View → Use Custom Frontend in T3 Code and paste the address the CLI prints. Run npx t3extensions reset to go back."
-              : "In Extensions Shell, choose Extensions → Install local and paste the folder the CLI prints. Review permissions before enabling."}</p>
-          </>
-        ) : item.install.type === "bundled" ? (
-          <p class="small">Included with <a href="/t3extensions/shell"><u>Extensions Shell</u></a>. Open Tools → Notes in the Shell. Nothing else to install.</p>
-        ) : (
-          <p class="small">No prebuilt download yet. Follow the <a href={`${item.repo}#start-from-source`}><u>build instructions</u></a> to try it.</p>
-        )}
+        <span class="label">Install</span>
+        {cmd && <Command command={cmd} />}
+        <div class="prompt"><span>{agentPrompt(item)}</span><CopyButton text={agentPrompt(item)} label="Copy for agent" /></div>
+        <p class="small">
+          {cmd
+            ? "First time only: open View → Use Custom Frontend in T3 Code and paste ~/.t3-extensions/active. Future switches, updates, and rollbacks reload automatically."
+            : "This frontend uses its own hosted agent setup guide. Paste the line above into your T3 Code agent."}
+        </p>
         <dl class="facts">
-          <dt>Type</dt><dd>{item.kind === "frontend" ? "Frontend" : "Extension"}</dd>
-          <dt>Access</dt><dd>{trustLabel(item.trust)}</dd>
+          <dt>Access</dt><dd>Full desktop frontend</dd>
           <dt>Works with</dt><dd>T3 Code {item.t3Versions.map((v) => v.replace(/-nightly.*/, " nightly")).join(", ")}</dd>
           <dt>Source</dt><dd><a href={item.repo}>GitHub <ArrowUpRight /></a></dd>
         </dl>

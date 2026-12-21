@@ -3,9 +3,13 @@ const HASH = /^[a-f0-9]{64}$/;
 const SCREENSHOT = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 function https(value) {
-  if (typeof value !== "string" || !URL.canParse(value)) return false;
-  const url = new URL(value);
-  return url.protocol === "https:" && !url.username && !url.password;
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
 }
 
 function text(value, min, max) {
@@ -19,12 +23,8 @@ export function validateListing(raw, file, { submission = false } = {}) {
 
   check(raw && typeof raw === "object", "Expected a listing.");
   check(typeof raw.slug === "string" && SLUG.test(raw.slug), "Invalid listing slug.");
-  check(["frontend", "extension"].includes(raw.kind), "Choose a frontend or extension.");
-  const frontend = raw.kind === "frontend";
-  check(
-    frontend ? raw.trust === "frontend" : ["web", "native"].includes(raw.trust),
-    "Invalid access level.",
-  );
+  check(raw.kind === "frontend", "Only custom frontends are listed.");
+  check(raw.trust === "frontend", "Invalid access level.");
   check(text(raw.name, 1, 64), "Add a name of up to 64 characters.");
   check(text(raw.tagline, 4, 140), "Use 4–140 characters for the summary.");
   check(text(raw.description, 10, 2000), "Use 10–2,000 characters for the description.");
@@ -49,21 +49,14 @@ export function validateListing(raw, file, { submission = false } = {}) {
     "Invalid tags.",
   );
   const install = raw.install;
-  const types = frontend ? ["url", "github-release"] : ["t3ext"];
-  const example = !submission && install?.type === (frontend ? "source" : "bundled");
-  check(example || types.includes(install?.type), "Invalid package type.");
-  if (!example) {
-    check(https(install.url), "Enter an HTTPS release URL.");
+  check(install && ["url", "github-release", "llms"].includes(install.type), "Invalid package type.");
+  check(https(install.url), "Enter an HTTPS release URL.");
+  if (install.type !== "llms") {
     check(
       typeof install.sha256 === "string" && HASH.test(install.sha256),
       "Enter the release SHA-256.",
     );
   }
-  check(
-    install.permissions === undefined ||
-      (Array.isArray(install.permissions) && install.permissions.every((p) => text(p, 1, 100))),
-    "Invalid permissions.",
-  );
   if (install.builds !== undefined) {
     check(
       install.builds && typeof install.builds === "object" && !Array.isArray(install.builds),
@@ -81,7 +74,7 @@ export function validateListing(raw, file, { submission = false } = {}) {
       );
       if (submission) {
         check(
-          (frontend ? /\.(zip|tgz|tar\.gz)$/i : /\.t3ext$/i).test(new URL(entry.url).pathname),
+          /\.(zip|tgz|tar\.gz)$/i.test(new URL(entry.url).pathname),
           `Build ${ver} must link directly to a release archive.`,
         );
       }
@@ -105,10 +98,12 @@ export function validateListing(raw, file, { submission = false } = {}) {
         raw.author.handle.slice(1).toLowerCase() === raw.slug.split("/")[0],
       "Use your GitHub username as the listing owner.",
     );
-    check(
-      (frontend ? /\.(zip|tgz|tar\.gz)$/i : /\.t3ext$/i).test(new URL(install.url).pathname),
-      "Link directly to the release archive.",
-    );
+    if (install.type !== "llms") {
+      check(
+        /\.(zip|tgz|tar\.gz)$/i.test(new URL(install.url).pathname),
+        "Link directly to the release archive.",
+      );
+    }
     check(!raw.featured && !raw.verified, "Only reviewers can feature or verify listings.");
     check(JSON.stringify(raw).length < 950000, "Use fewer or smaller screenshots.");
   }

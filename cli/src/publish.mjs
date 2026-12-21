@@ -270,7 +270,7 @@ export async function runPublish({
     const listing = {
       $schema: "../schema.json",
       slug: fullSlug,
-      kind,
+      kind: "frontend",
       name: name.trim(),
       tagline: summary.trim(),
       description: (
@@ -283,22 +283,16 @@ export async function runPublish({
         url: `https://github.com/${githubUser}`,
       },
       repo: repoUrl,
-      trust: resolvedTrust,
+      trust: "frontend",
       t3Versions: [t3Version.trim()],
       tags: parsedTags,
       install: {
-        type:
-          kind === "frontend"
-            ? finalUrl.includes("github.com/")
-              ? "github-release"
-              : "url"
-            : "t3ext",
+        type: finalUrl.includes("github.com/") ? "github-release" : "url",
         url: finalUrl,
         sha256: archiveHash,
         builds: {
           [t3Version.trim()]: { url: finalUrl, sha256: archiveHash },
         },
-        ...(parsedPerms.length ? { permissions: parsedPerms } : {}),
       },
       screenshots: encodedScreenshots,
       updatedAt: new Date().toISOString().slice(0, 10),

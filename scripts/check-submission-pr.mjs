@@ -9,7 +9,7 @@ import { validateListing } from "../registry/validate.mjs";
 const MAX_BYTES = 128 * 1024 * 1024;
 const FORBIDDEN = new Set(["studio-connect.json", ".env", ".env.local", ".env.production"]);
 
-function inspectArchive(archiveFile, expectedEntry) {
+function inspectArchive(archiveFile) {
   const lower = archiveFile.toLowerCase();
   const isZip = lower.endsWith(".zip");
   let entries = [];
@@ -32,7 +32,7 @@ function inspectArchive(archiveFile, expectedEntry) {
     entries = list.stdout.split(/\r?\n/).filter(Boolean);
   }
 
-  let hasExpected = false;
+  let hasIndex = false;
   for (const raw of entries) {
     const cleaned = raw.replace(/\\/g, "/").replace(/^\.\//, "");
     if (!cleaned) continue;
@@ -45,15 +45,15 @@ function inspectArchive(archiveFile, expectedEntry) {
     }
     const parts = cleaned.split("/").filter(Boolean);
     if (
-      (parts.length === 1 && parts[0] === expectedEntry) ||
-      (parts.length === 2 && parts[1] === expectedEntry) ||
-      (parts.length === 3 && parts[1] === "dist" && parts[2] === expectedEntry)
+      (parts.length === 1 && parts[0] === "index.html") ||
+      (parts.length === 2 && parts[1] === "index.html") ||
+      (parts.length === 3 && parts[1] === "dist" && parts[2] === "index.html")
     ) {
-      hasExpected = true;
+      hasIndex = true;
     }
   }
-  if (!hasExpected) {
-    throw new Error(`Archive does not contain ${expectedEntry} at root or dist/.`);
+  if (!hasIndex) {
+    throw new Error("Archive does not contain index.html at root or dist/.");
   }
   return entries.length;
 }
@@ -69,9 +69,7 @@ async function main() {
   const diff = NodeChildProcess.spawnSync(
     "git",
     ["diff", "--name-only", `${baseSha}...${headSha}`],
-    {
-      encoding: "utf8",
-    },
+    { encoding: "utf8" },
   );
   if (diff.status !== 0) throw new Error(`git diff failed: ${diff.stderr}`);
   const changed = diff.stdout.split(/\r?\n/).filter(Boolean);
@@ -99,6 +97,20 @@ async function main() {
       const expectedFile = `registry/listings/${owner}--${slugName}.json`;
       if (file !== expectedFile) {
         throw new Error(`${file}: filename must match slug (${expectedFile}).`);
+      }
+
+      if (parsed.install.type === "llms") {
+        const res = await fetch(parsed.install.url, {
+          headers: { "user-agent": "t3extensions-registry-ci/1.0" },
+          redirect: "follow",
+        });
+        if (!res.ok) {
+          throw new Error(
+            `${file}: external llms.txt failed with HTTP ${res.status} (${parsed.install.url}).`,
+          );
+        }
+        console.log(`Verified ${parsed.slug} [llms]: ${parsed.install.url} returned HTTP 200.`);
+        continue;
       }
 
       const targets = [
@@ -139,8 +151,7 @@ async function main() {
         const safeLabel = target.label.replace(/[^a-zA-Z0-9._-]/g, "_");
         const archivePath = NodePath.join(tmp, `${owner}--${slugName}--${safeLabel}${ext}`);
         NodeFS.writeFileSync(archivePath, bytes);
-        const expectedEntry = parsed.kind === "frontend" ? "index.html" : "plugin.json";
-        const fileCount = inspectArchive(archivePath, expectedEntry);
+        const fileCount = inspectArchive(archivePath);
         console.log(
           `Verified ${parsed.slug} [${target.label}]: ${fileCount} files, ${(bytes.byteLength / (1024 * 1024)).toFixed(2)} MB, SHA-256 matched.`,
         );

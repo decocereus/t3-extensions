@@ -9,13 +9,29 @@ export function isSlug(value) {
   return typeof value === "string" && SLUG_PATTERN.test(value);
 }
 
-export function directorySlug(target) {
-  if (isSlug(target)) return target;
-  if (!isHttpUrl(target)) return null;
-  const url = new URL(target);
-  if (url.origin !== "https://t3extensions.com" || url.username || url.password) return null;
-  const slug = url.pathname.slice(1).replace(/\/$/, "");
-  return isSlug(slug) && !/\.(zip|tgz|tar\.gz|t3ext)$/i.test(slug) ? slug : null;
+export function directorySlug(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (isSlug(trimmed)) return trimmed;
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.hostname !== "t3extensions.com" ||
+    parsed.port !== "" ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    parsed.search !== "" ||
+    parsed.hash !== ""
+  ) {
+    return null;
+  }
+  const cleanPath = parsed.pathname.replace(/^\/+|\/+$/g, "").replace(/\/llms\.txt$/, "");
+  return isSlug(cleanPath) ? cleanPath : null;
 }
 
 export function isHttpUrl(value) {
@@ -41,7 +57,7 @@ export async function fetchRegistry(registryUrl) {
     throw new Error(`Invalid registry source: ${registryUrl}`);
   }
   const response = await fetch(registryUrl, {
-    headers: { accept: "application/json", "user-agent": "t3ext-cli/0.1.0" },
+    headers: { accept: "application/json", "user-agent": "t3extensions-cli/0.5.0" },
   });
   if (!response.ok) {
     throw new Error(`Registry request failed with HTTP ${response.status} (${registryUrl}).`);
@@ -60,10 +76,9 @@ export function findListing(registry, slug) {
   return registry.listings.find((item) => item.slug === slug) ?? null;
 }
 
-export function filterListings(registry, { kind, query } = {}) {
+export function filterListings(registry, { query } = {}) {
   const needle = typeof query === "string" ? query.trim().toLowerCase() : "";
   return registry.listings.filter((item) => {
-    if (kind && item.kind !== kind) return false;
     if (!needle) return true;
     const haystack = [
       item.slug,
@@ -72,6 +87,7 @@ export function filterListings(registry, { kind, query } = {}) {
       item.description,
       item.author?.name,
       item.author?.handle,
+      item.author?.twitter,
       ...(item.tags ?? []),
     ]
       .filter(Boolean)

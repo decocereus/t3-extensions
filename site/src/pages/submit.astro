@@ -9,11 +9,11 @@ const slugs = registry.listings.map(item => item.slug);
 const publishPrompt = "Read https://t3extensions.com/publish.md and publish my frontend to t3extensions.";
 ---
 
-<Layout title="Submit a project — t3extensions" description="Preview and submit your T3 Code frontend or extension for review." path="/submit">
+<Layout title="Submit a frontend — t3extensions" description="Publish your custom T3 Code frontend to t3extensions.com via CLI, agent, or GitHub pull request." path="/submit">
   <div class="container submission">
     <section class="page-head">
-      <h1>Submit a frontend or extension</h1>
-      <p>You need a public GitHub repo and one screenshot. The listing goes in as a pull request, and it shows up here once a maintainer merges it.</p>
+      <h1>Submit a custom frontend</h1>
+      <p>You need a public GitHub repo and one screenshot. The listing opens as a pull request and goes live once merged.</p>
     </section>
 
     <div class="tabs" role="tablist" aria-label="How to submit">
@@ -43,19 +43,11 @@ const publishPrompt = "Read https://t3extensions.com/publish.md and publish my f
     <form id="listing" data-slugs={JSON.stringify(slugs)}>
       <div class="fields">
         <fieldset>
-          <legend>Project</legend>
-          <label>Type
-            <select name="kind">
-              <option value="frontend">Custom frontend</option>
-              <option value="web">Web extension</option>
-              <option value="native">Native extension</option>
-            </select>
-          </label>
+          <legend>Frontend</legend>
           <label>Name<input name="project" required maxlength="64" placeholder="Workspace Switcher" /></label>
-          <label>Summary<textarea name="summary" rows="2" required minlength="10" maxlength="140" placeholder="What can someone do with your project?"></textarea></label>
+          <label>Summary<textarea name="summary" rows="2" required minlength="10" maxlength="140" placeholder="What does your custom frontend change in T3 Code?"></textarea></label>
           <label>Source repository<input name="repo" type="url" required placeholder="https://github.com/owner/project" /></label>
           <label>Tested T3 Code version<input name="version" required maxlength="100" placeholder="0.1.17" /></label>
-          <label hidden id="access">Permissions<input name="permissions" placeholder="storage, clipboard" /><small>List permissions from plugin.json, separated by commas.</small></label>
         </fieldset>
         <fieldset>
           <legend>Screenshots</legend>

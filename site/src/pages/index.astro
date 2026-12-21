@@ -9,7 +9,7 @@ import { registry, setupPrompt } from "../lib/registry";
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "CollectionPage",
-  name: "T3 Extensions Directory",
+  name: "T3 Code Custom Frontends Directory",
   url: "https://t3extensions.com/",
   hasPart: registry.listings.map((item) => ({
     "@type": "SoftwareApplication",
@@ -20,104 +20,96 @@ const jsonLd = {
   })),
 };
 
-const listings = [...registry.listings].sort((a, b) => Number(!!b.install.url) - Number(!!a.install.url));
+const listings = registry.listings;
 ---
 
 <Layout
-  title="Frontends and extensions for T3 Code — t3extensions"
-  description="Browse community frontends and extensions for T3 Code. See what each one changes, check what it can access and switch with one command."
+  title="Custom frontends for T3 Code — t3extensions"
+  description="Browse community custom frontends for T3 Code. Point T3 Code at one folder once, then switch or update frontends with one command or a link to your agent."
   jsonLd={jsonLd}
 >
   <div class="container">
     <section class="intro" aria-labelledby="title">
-      <h1 id="title">Frontends and extensions for T3&nbsp;Code</h1>
-      <p>Made by the community. Set up the CLI once, then switch frontends with one command or a link to your agent. Go back to stock any time.</p>
+      <h1 id="title">Custom frontends for T3&nbsp;Code</h1>
+      <p>Made by the community. Install any frontend into one watched folder with a single command or a link to your agent. Go back to stock any time.</p>
       <div class="row">
-        <Command command="npx t3extensions up" />
+        <Command command="npx t3extensions install owner/name" />
         <CopyButton text={setupPrompt} label="Copy agent setup" visible />
       </div>
     </section>
 
-    <div class="controls">
-      <div class="filters" role="group" aria-label="Filter by type">
-        <button type="button" data-filter="all" aria-pressed="true">All</button>
-        <button type="button" data-filter="frontend" aria-pressed="false">Frontends</button>
-        <button type="button" data-filter="extension" aria-pressed="false">Extensions</button>
-      </div>
-      <label class="search">
-        <Search aria-hidden="true" />
-        <input type="search" placeholder="Search" aria-label="Search directory" aria-keyshortcuts="/" />
-        <kbd aria-hidden="true">/</kbd>
-      </label>
-    </div>
+    {listings.length > 0 ? (
+      <>
+        <div class="controls">
+          <label class="search">
+            <Search aria-hidden="true" />
+            <input type="search" placeholder="Search frontends" aria-label="Search directory" aria-keyshortcuts="/" />
+            <kbd aria-hidden="true">/</kbd>
+          </label>
+        </div>
 
-    <div class="results">
-      {listings.map((item) => {
-        const terms = [item.name, item.slug, item.tagline, item.author.name, item.author.handle,
-          item.author.twitter, item.kind, ...item.tags].join(" ").toLowerCase();
-        const by = item.author.twitter || item.author.handle;
-        const kind = item.install.type === "bundled" ? "included with the Shell" : item.kind;
-        return (
-          <a class="tile" href={`/${item.slug}`} data-kind={item.kind} data-search={terms}>
-            <div class="shot"><ProductPreview item={item} compact /></div>
-            <div class="cap"><b>{item.name}</b></div>
-            <div class="by">{by} · {kind}</div>
-          </a>
-        );
-      })}
-    </div>
-    <p class="sr-only" role="status" data-count></p>
-    <div class="empty" hidden>
-      No matching listings. <button type="button" data-reset>Clear filters</button>
-    </div>
+        <div class="results">
+          {listings.map((item) => {
+            const terms = [item.name, item.slug, item.tagline, item.author.name, item.author.handle,
+              item.author.twitter, ...item.tags].join(" ").toLowerCase();
+            const by = item.author.twitter || item.author.handle;
+            return (
+              <a class="tile" href={`/${item.slug}`} data-search={terms}>
+                <div class="shot"><ProductPreview item={item} compact /></div>
+                <div class="cap"><b>{item.name}</b></div>
+                <div class="by">{by} · T3 {item.t3Versions[0]}</div>
+              </a>
+            );
+          })}
+        </div>
+        <p class="sr-only" role="status" data-count></p>
+        <div class="empty" hidden>
+          No matching frontends. <button type="button" data-reset>Clear search</button>
+        </div>
+      </>
+    ) : (
+      <div class="empty">
+        No community frontends listed yet. Built one for T3 Code?{" "}
+        <a href="/submit"><u>Submit the first listing</u></a>.
+      </div>
+    )}
 
     <section class="cta">
-      <div><b>Made one?</b><p>Publish it from your terminal, or ask your agent to.</p></div>
-      <a class="btn" href="/submit">How to submit</a>
+      <div><b>Made a custom frontend?</b><p>Publish it from your terminal in one command, or ask your agent to.</p></div>
+      <a class="btn" href="/submit">Submit yours</a>
     </section>
   </div>
 </Layout>
 
 <script>
-  const filters = document.querySelectorAll<HTMLButtonElement>("[data-filter]");
-  const rows = document.querySelectorAll<HTMLAnchorElement>("[data-kind]");
-  const input = document.querySelector<HTMLInputElement>(".search input")!;
-  const empty = document.querySelector<HTMLElement>(".empty")!;
-  const count = document.querySelector<HTMLElement>("[data-count]")!;
-  let kind = "all";
+  const rows = document.querySelectorAll<HTMLAnchorElement>("[data-search]");
+  const input = document.querySelector<HTMLInputElement>(".search input");
+  const empty = document.querySelector<HTMLElement>(".empty");
+  const count = document.querySelector<HTMLElement>("[data-count]");
 
-  function update() {
-    const query = input.value.trim().toLowerCase();
-    let matches = 0;
-    for (const row of rows) {
-      row.hidden = (kind !== "all" && row.dataset.kind !== kind) || !row.dataset.search!.includes(query);
-      if (!row.hidden) matches++;
+  if (input && rows.length > 0) {
+    function update() {
+      const query = input!.value.trim().toLowerCase();
+      let matches = 0;
+      for (const row of rows) {
+        row.hidden = !row.dataset.search!.includes(query);
+        if (!row.hidden) matches++;
+      }
+      if (empty) empty.hidden = matches > 0;
+      if (count) count.textContent = `${matches} ${matches === 1 ? "frontend" : "frontends"}`;
     }
-    empty.hidden = matches > 0;
-    count.textContent = `${matches} ${matches === 1 ? "listing" : "listings"}`;
-  }
 
-  function filter(value: string) {
-    kind = value;
-    for (const button of filters) {
-      button.setAttribute("aria-pressed", String(button.dataset.filter === kind));
-    }
-    update();
+    input.addEventListener("input", update);
+    window.addEventListener("pageshow", update);
+    document.querySelector("[data-reset]")?.addEventListener("click", () => {
+      input.value = "";
+      update();
+      input.focus();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.target === input) return;
+      event.preventDefault();
+      input.focus();
+    });
   }
-
-  for (const button of filters) {
-    button.addEventListener("click", () => filter(button.dataset.filter!));
-  }
-  input.addEventListener("input", update);
-  window.addEventListener("pageshow", update);
-  document.querySelector("[data-reset]")!.addEventListener("click", () => {
-    input.value = "";
-    filter("all");
-    input.focus();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.target === input) return;
-    event.preventDefault();
-    input.focus();
-  });
 </script>

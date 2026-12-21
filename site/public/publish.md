@@ -1,55 +1,45 @@
-# Publish a T3 Code Frontend or Extension to t3extensions.com
+# Publish a Custom T3 Code Frontend to t3extensions.com
 
-Read this guide when an author asks you to publish their custom T3 Code frontend or `.t3ext` extension to `https://t3extensions.com`.
+Read this guide when an author asks you to list their custom T3 Code frontend on `https://t3extensions.com`.
 
 ## Prerequisites
 
-- `node` 22+ and `npm`
-- GitHub CLI (`gh`) signed in as the author's GitHub account (`gh auth status`)
-- A public GitHub repository with the source code
-- At least one screenshot (PNG, JPEG, or WebP) of the frontend or extension
+- Node.js 18+ and npm
+- GitHub CLI (`gh`) signed in as the author (`gh auth status`)
+- A public GitHub repository with the frontend source code
+- At least one screenshot (WebP or JPEG under 650 KB, or an `https://` image URL)
 
 ## 1. Build the frontend (skip if already built)
 
-For a custom T3 Code frontend fork, build from a matching T3 release tag with backend URLs unset so the desktop bridge stays intact:
+Build from a matching `pingdotgg/t3code` release tag with backend URLs unset so the desktop bridge stays intact:
 
 ```sh
 cd apps/web && VITE_HTTP_URL= VITE_WS_URL= vp build
 ```
 
-Confirm `apps/web/dist/index.html` exists and remove any private files (never include `studio-connect.json` or `.env`).
+Confirm `apps/web/dist/index.html` exists and remove any private files (`studio-connect.json`, `.env`).
 
 ## 2. Publish with one CLI command
-
-Run `npx --yes t3extensions@latest publish` pointing at the built `dist` folder (or `.tar.gz`/`.zip`/`.t3ext` archive):
 
 ```sh
 npx --yes t3extensions@latest publish ./apps/web/dist \
   --name "Your Frontend Name" \
-  --summary "Short description of what it adds (10-140 chars)." \
+  --summary "One-sentence summary of what it changes." \
   --t3-version "0.1.17" \
-  --screenshot ./preview.png \
-  --tags "layout,productivity"
+  --screenshot ./preview.webp \
+  --tags "layout,profiles"
 ```
 
-Add `--dry-run` first if you want to inspect the generated listing JSON before creating a GitHub Release and opening a PR.
+Add `--dry-run` first to preview the generated listing without creating a release or PR.
 
-What `publish` does automatically:
+What `publish` does:
+1. Validates `index.html`, blocks symlinks and private files, packs `dist.tar.gz`, and computes its SHA-256.
+2. Uploads `dist.tar.gz` to a GitHub Release on your repo via `gh`.
+3. Forks `decocereus/t3-extensions` (if needed) and opens a PR adding `registry/listings/<github-user>--<name>.json`. Re-running for a newer `--t3-version` keeps older builds in `install.builds`.
 
-1. Validates `index.html`, rejects symlinks and private files, packs `dist.tar.gz`, and computes its SHA-256.
-2. Creates a GitHub Release on the author's repo and uploads `dist.tar.gz`.
-3. Validates the listing JSON against `registry/schema.json`.
-4. Forks `decocereus/t3-extensions` (if needed) and opens a pull request adding `registry/listings/<github-user>--<name>.json`.
+## 3. After merge
 
-## 3. What happens next
-
-1. Automated CI checks the PR: verifies PR author owns the listing, downloads the release archive to verify its SHA-256 and archive safety, and builds the site.
-2. A reviewer inspects the linked source repository diff against upstream T3 Code and merges the PR.
-3. Merging to `main` triggers an automatic Vercel deploy. Within a minute, both pages go live:
-   - Directory page: `https://t3extensions.com/<owner>/<name>`
-   - Agent setup link to share on X: `https://t3extensions.com/<owner>/<name>/llms.txt`
-
-Share this line with users once merged:
+Automated CI checks the PR, a reviewer inspects the repo diff and merges, and Vercel auto-deploys within a minute. Share this single line with users:
 
 ```text
 Set up https://t3extensions.com/<owner>/<name>/llms.txt for me.

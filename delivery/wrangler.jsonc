@@ -1,8 +1,0 @@
-{
-  "name": "t3-extensions-releases",
-  "main": "worker.mjs",
-  "compatibility_date": "2026-08-01",
-  "workers_dev": true,
-  "preview_urls": false,
-  "r2_buckets": [{ "binding": "RELEASES", "bucket_name": "t3-extensions-releases" }]
-}

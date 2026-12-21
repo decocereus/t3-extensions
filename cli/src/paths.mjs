@@ -14,12 +14,7 @@ export function resolvePaths(env = process.env) {
     home,
     activeDir: NodePath.join(home, "active"),
     previousDir: NodePath.join(home, "previous"),
-    cacheDir: NodePath.join(home, "cache"),
-    extensionsDir: NodePath.join(home, "extensions"),
-    keysDir: NodePath.join(home, "keys"),
     stateFile: NodePath.join(home, "state.json"),
-    serverFile: NodePath.join(home, "server.json"),
-    logFile: NodePath.join(home, "server.log"),
     registryUrl: env.T3EXT_REGISTRY_URL || DEFAULT_REGISTRY_URL,
   };
 }
@@ -29,7 +24,7 @@ export function readState(stateFile) {
     return JSON.parse(NodeFS.readFileSync(stateFile, "utf8"));
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
-      return { active: null, extensions: {} };
+      return { active: null, previous: null };
     }
     throw new Error(`Could not read state file ${stateFile}.`, { cause: error });
   }

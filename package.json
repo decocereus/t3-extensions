@@ -3,27 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "upstream": "node scripts/upstream.mjs",
-    "check": "node scripts/check.mjs",
-    "build": "node scripts/build.mjs",
-    "start": "node host/server.mjs",
-    "ext": "node scripts/ext.mjs",
-    "release:watch": "node delivery/release-agent.mjs install",
-    "release:stop": "node delivery/release-agent.mjs stop",
-    "release:status": "node delivery/release-agent.mjs status",
-    "release:local": "node delivery/local-release.mjs",
-    "extensions:build": "node scripts/build-extensions.mjs",
-    "plugins": "node scripts/plugins.mjs",
-    "lint": "node scripts/toolchain.mjs lint",
-    "fmt": "node scripts/toolchain.mjs fmt",
-    "fmt:check": "node scripts/toolchain.mjs fmt:check",
-    "typecheck": "node scripts/toolchain.mjs typecheck",
     "registry:build": "node scripts/build-registry.mjs",
     "site:dev": "npm run dev --prefix site",
     "site:build": "npm run build --prefix site",
-    "test": "node --test 'apps/setup/*.test.mjs' 'cli/test/*.test.mjs' 'registry/*.test.mjs' 'host/*.test.mjs' 'delivery/*.test.mjs'"
+    "test": "node --test 'cli/test/*.test.mjs' 'registry/*.test.mjs'"
   },
   "engines": {
-    "node": ">=26"
+    "node": ">=18"
   }
 }

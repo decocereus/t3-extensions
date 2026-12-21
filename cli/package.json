@@ -1,11 +1,10 @@
 {
   "name": "t3extensions",
-  "version": "0.4.0",
-  "description": "Install and switch custom frontends and composable extensions for T3 Code.",
+  "version": "0.5.0",
+  "description": "Install, switch, update, and publish custom frontends for T3 Code.",
   "keywords": [
     "cli",
     "custom-frontend",
-    "extensions",
     "t3-code",
     "t3code",
     "t3extensions"
@@ -18,8 +17,8 @@
     "directory": "cli"
   },
   "bin": {
-    "t3ext": "bin/t3ext.mjs",
-    "t3extensions": "bin/t3ext.mjs"
+    "t3extensions": "bin/t3ext.mjs",
+    "t3ext": "bin/t3ext.mjs"
   },
   "files": [
     "bin/",
@@ -28,6 +27,6 @@
   ],
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=18"
   }
 }

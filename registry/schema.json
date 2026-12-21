@@ -25,8 +25,7 @@
       "description": "Unique identifier formatted as owner/name."
     },
     "kind": {
-      "enum": ["frontend", "extension"],
-      "description": "frontend = full T3 Code custom frontend build; extension = composable .t3ext plugin for the T3 Extensions shell."
+      "const": "frontend"
     },
     "name": { "type": "string", "minLength": 1, "maxLength": 64 },
     "tagline": { "type": "string", "minLength": 4, "maxLength": 140 },
@@ -37,16 +36,15 @@
       "required": ["name", "handle"],
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "twitter": { "type": "string", "pattern": "^@[A-Za-z0-9_]{1,15}$" },
         "handle": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "twitter": { "type": "string", "pattern": "^@[A-Za-z0-9_]{1,15}$" },
         "url": { "type": "string", "format": "uri" }
       }
     },
     "repo": { "type": "string", "pattern": "^https://" },
     "homepage": { "type": "string", "pattern": "^https://" },
     "trust": {
-      "enum": ["frontend", "web", "native"],
-      "description": "frontend = full T3 desktop UI permissions; web = sandboxed iframe; native = local Node worker with user permissions."
+      "const": "frontend"
     },
     "t3Versions": {
       "type": "array",
@@ -62,19 +60,14 @@
     "install": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type"],
+      "required": ["type", "url"],
       "properties": {
-        "type": { "enum": ["github-release", "url", "t3ext", "bundled", "source"] },
+        "type": { "enum": ["github-release", "url", "llms"] },
         "url": { "type": "string", "pattern": "^https://" },
         "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "permissions": {
-          "type": "array",
-          "items": { "type": "string" }
-        },
         "builds": {
           "type": "object",
           "maxProperties": 32,
-          "description": "Optional per-T3-version build map so install and update match the user's installed T3 Code version.",
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,

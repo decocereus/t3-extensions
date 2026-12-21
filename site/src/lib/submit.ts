@@ -26,16 +26,11 @@ function refresh() {
   review.hidden = false;
   receipt.textContent = "";
   error.textContent = "";
-  const frontend = value("kind") === "frontend";
-  document.querySelector<HTMLElement>("#access")!.hidden = frontend;
-  document.querySelector("#archive-hint")!.textContent = frontend
-    ? "Link directly to a public .zip or .tar.gz build. Exclude credentials and private connection files."
-    : "Link directly to the public .t3ext package.";
-  document.querySelector("#preview-title")!.textContent = value("project") || "Your project";
+  document.querySelector("#preview-title")!.textContent = value("project") || "Your frontend";
   document.querySelector("#preview-text")!.textContent =
-    value("summary") || "A short description of your project.";
+    value("summary") || "A short description of your custom frontend.";
   document.querySelector("#preview-credit")!.textContent =
-    `${frontend ? "Frontend" : "Extension"} · by @${username("twitter") || username("github") || "you"}`;
+    `Frontend · by @${username("twitter") || username("github") || "you"}`;
   const first = pictures.querySelector("img");
   cover.hidden = !first;
   if (first) cover.src = first.src;
@@ -137,10 +132,9 @@ function listing() {
   const slug = github.toLowerCase() + "/" + id;
   if (!id) throw new Error("Include a letter or number in your project name.");
   if (slugs.has(slug)) throw new Error("That project already exists. Choose another name.");
-  const frontend = value("kind") === "frontend";
   const url = value("url");
-  if (!(frontend ? /\.(zip|tgz|tar\.gz)$/i : /\.t3ext$/i).test(new URL(url).pathname)) {
-    throw new Error(frontend ? "Link to the .zip or .tar.gz file." : "Link to the .t3ext file.");
+  if (!/\.(zip|tgz|tar\.gz)$/i.test(new URL(url).pathname)) {
+    throw new Error("Link directly to a .zip or .tar.gz archive.");
   }
   const screenshots = Array.from(pictures.children, (row, i) => ({
     src: row.querySelector("img")!.src,
@@ -149,7 +143,7 @@ function listing() {
   const result: RegistryListing = {
     slug,
     name,
-    kind: frontend ? "frontend" : "extension",
+    kind: "frontend",
     tagline: value("summary"),
     description: value("summary"),
     repo: value("repo"),
@@ -160,18 +154,12 @@ function listing() {
       ...(twitter && { twitter: "@" + twitter }),
     },
     t3Versions: [value("version")],
-    trust: value("kind") as RegistryListing["trust"],
-    tags: [frontend ? "frontend" : value("kind")],
+    trust: "frontend",
+    tags: ["frontend"],
     install: {
-      type: frontend ? "url" : "t3ext",
+      type: url.includes("github.com/") ? "github-release" : "url",
       url,
       sha256: value("hash").toLowerCase(),
-      permissions: frontend
-        ? ["full-frontend"]
-        : value("permissions")
-            .split(",")
-            .map((p) => p.trim())
-            .filter(Boolean),
     },
     screenshots,
     highlights: [],
