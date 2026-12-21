@@ -15,6 +15,10 @@
     "integration/release-public.pem",
     "docs/architecture.html",
     "delivery/wrangler.jsonc",
-    "packaging/**"
+    "packaging/**",
+    "site/.astro/**",
+    "site/package-lock.json",
+    "site/src/pages/**",
+    "site/src/layouts/**"
   ]
 }

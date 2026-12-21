@@ -1,0 +1,15 @@
+---
+import { Terminal } from "@lucide/astro";
+import CopyButton from "./CopyButton.astro";
+
+interface Props {
+  command: string;
+}
+const { command } = Astro.props;
+---
+
+<div class="command">
+  <Terminal aria-hidden="true" />
+  <code>{command}</code>
+  <CopyButton text={command} />
+</div>

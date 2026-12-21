@@ -2,11 +2,10 @@
 // the companion are fakes here. connected-editor-e2e.test.mjs runs the same code against real ones.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseStudioBrief, stripToolContext, studioShot, viewNote } from "./web/contextNote.ts";
 import { createToolContexts } from "./web/contextShares.ts";
-import { STUDIO_TOOLS, readLibrary, resolveCall, toolState } from "./web/contextStudio.ts";
+import { readLibrary, resolveCall, toolState } from "./web/contextStudio.ts";
 
 const SCENE = "0123456789abcdef0123456789abcdef";
 const THREAD = "local:thread-1";
@@ -460,17 +459,7 @@ test("the companion's library is read without names or paths", async () => {
   );
 });
 
-test("the shared tools match Studio's MCP tools", async () => {
-  const tools = JSON.parse(
-    await readFile(new URL("../plugins/studio/server/tools.json", import.meta.url)),
-  );
-  assert.deepEqual(Object.keys(STUDIO_TOOLS).sort(), tools.map(({ name }) => name).sort());
-  for (const { name, inputSchema } of tools) {
-    const own = Object.keys(inputSchema.properties)
-      .filter((key) => key !== "scene")
-      .sort();
-    assert.deepEqual(Object.keys(STUDIO_TOOLS[name]).sort(), own, name);
-  }
+test("resolveCall rejects unknown or inherited tool names", () => {
   assert.throws(
     () => resolveCall({ name: "constructor", arguments: { scene: "x" } }, "x", SCENE),
     /does not share/,

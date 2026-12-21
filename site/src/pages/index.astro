@@ -1,0 +1,121 @@
+---
+import { ArrowUpRight, Blocks, PanelsTopLeft, Search } from "@lucide/astro";
+import CopyButton from "../components/CopyButton.astro";
+import Layout from "../layouts/Layout.astro";
+import ProductPreview from "../components/ProductPreview.astro";
+import { registry, setupPrompt } from "../lib/registry";
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "T3 Extensions Directory",
+  url: "https://t3extensions.com/",
+  hasPart: registry.listings.map((item) => ({
+    "@type": "SoftwareApplication",
+    name: item.name,
+    url: `https://t3extensions.com/${item.slug}`,
+    applicationCategory: "DeveloperApplication",
+    description: item.tagline,
+  })),
+};
+
+const listings = [...registry.listings].sort((a, b) => Number(!!b.install.url) - Number(!!a.install.url));
+---
+
+<Layout
+  title="Extensions for T3 Code — t3extensions"
+  description="Browse community frontends and extensions for T3 Code. Preview tools, review permissions and find setup instructions."
+  jsonLd={jsonLd}
+>
+  <section class="container directory" aria-labelledby="title">
+    <div class="intro">
+      <div>
+        <h1 id="title">Extensions for T3 Code</h1>
+        <p class="lead">Set up the CLI once. Then send your agent a frontend link.</p>
+      </div>
+      <CopyButton text={setupPrompt} label="Copy agent setup" visible />
+    </div>
+    <div class="controls">
+      <div class="filters" role="group" aria-label="Filter by type">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="frontend" aria-pressed="false">Frontends</button>
+        <button type="button" data-filter="extension" aria-pressed="false">Extensions</button>
+      </div>
+      <label class="search">
+        <Search aria-hidden="true" />
+        <input type="search" placeholder="Search" aria-label="Search directory" aria-keyshortcuts="/" />
+        <kbd aria-hidden="true">/</kbd>
+      </label>
+    </div>
+
+    <div class="results">
+      {listings.map((item) => {
+        const Icon = item.kind === "frontend" ? PanelsTopLeft : Blocks;
+        const terms = [item.name, item.slug, item.tagline, item.author.name, item.author.handle,
+          item.author.twitter, item.kind, ...item.tags].join(" ").toLowerCase();
+        return (
+          <a class="card" href={`/${item.slug}`} data-kind={item.kind} data-search={terms}>
+            <ProductPreview item={item} compact />
+            <div class="caption">
+              <h2>{item.name}<ArrowUpRight /></h2>
+              <p>{item.tagline}</p>
+              <div class="byline"><Icon />{item.kind === "frontend" ? "Frontend" : "Extension"}
+                <span>·</span>
+                {item.install.type === "source" ? "Source only" : item.install.type === "bundled" ? "Included with Shell" : `by ${item.author.twitter || item.author.handle}`}
+              </div>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+    <p class="sr-only" role="status" data-count></p>
+    <div class="empty" hidden>
+      No matching listings. <button type="button" data-reset>Clear filters</button>
+    </div>
+    <p class="setup">Prefer the CLI? <a href="/docs">Read the setup guide <ArrowUpRight /></a></p>
+  </section>
+</Layout>
+
+<script>
+  const filters = document.querySelectorAll<HTMLButtonElement>("[data-filter]");
+  const rows = document.querySelectorAll<HTMLAnchorElement>("[data-kind]");
+  const input = document.querySelector<HTMLInputElement>(".search input")!;
+  const empty = document.querySelector<HTMLElement>(".empty")!;
+  const count = document.querySelector<HTMLElement>("[data-count]")!;
+  let kind = "all";
+
+  function update() {
+    const query = input.value.trim().toLowerCase();
+    let matches = 0;
+    for (const row of rows) {
+      row.hidden = (kind !== "all" && row.dataset.kind !== kind) || !row.dataset.search!.includes(query);
+      if (!row.hidden) matches++;
+    }
+    empty.hidden = matches > 0;
+    count.textContent = `${matches} ${matches === 1 ? "listing" : "listings"}`;
+  }
+
+  function filter(value: string) {
+    kind = value;
+    for (const button of filters) {
+      button.setAttribute("aria-pressed", String(button.dataset.filter === kind));
+    }
+    update();
+  }
+
+  for (const button of filters) {
+    button.addEventListener("click", () => filter(button.dataset.filter!));
+  }
+  input.addEventListener("input", update);
+  window.addEventListener("pageshow", update);
+  document.querySelector("[data-reset]")!.addEventListener("click", () => {
+    input.value = "";
+    filter("all");
+    input.focus();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.target === input) return;
+    event.preventDefault();
+    input.focus();
+  });
+</script>

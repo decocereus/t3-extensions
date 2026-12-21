@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { cp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { claimStore } from "./owner.mjs";
@@ -182,90 +182,6 @@ test("Running and unfinished work blocks changes, and draining waits for it", as
   assert.deepEqual([disabled.enabled, disabled.status], [false, "disabled"]);
   assert.equal((await fetch(view.entryUrl)).status, 403);
   assert.deepEqual(sockets(), []);
-});
-
-test("Paid jobs in any project resume once after a restart, and unclear ones are never sent again", async (t) => {
-  const source = join(here, "..", "plugins", "studio");
-  const key = (digit) => digit.repeat(8) + "-0000-4000-8000-000000000000";
-  let base;
-  const previous = process.env.PATH;
-  t.after(() => void (process.env.PATH = previous));
-  const f = await companion(t, [], {
-    async prepare({ dir, root, library }) {
-      base = dir;
-      await mkdir(join(root, "plugins"), { recursive: true });
-      for (const name of ["plugin.json", "server", "shared"])
-        await cp(join(source, name), join(root, "plugins/studio", name), {
-          recursive: true,
-          filter: (path) => !path.endsWith(".test.mjs"),
-        });
-      await mkdir(join(root, "plugins/studio/web/dist"), { recursive: true });
-      await writeFile(join(root, "plugins/studio/web/dist/index.html"), "<!doctype html>");
-      await writeFile(join(root, "plugins.json"), '["studio"]');
-      // A stand-in for the paid provider's command line. It only copies a local video.
-      await mkdir(join(dir, "bin"));
-      execFileSync("ffmpeg", [
-        "-v",
-        "error",
-        "-f",
-        "lavfi",
-        "-i",
-        "color=blue:s=160x90:d=0.4",
-        "-c:v",
-        "libx264",
-        join(dir, "result.mp4"),
-      ]);
-      const script = `#!/bin/sh
-echo "$@" >> '${dir}/calls'
-while [ ! -e '${dir}/finish' ]; do sleep 0.05; done
-while [ $# -gt 0 ]; do [ "$1" = "-o" ] && cp '${dir}/result.mp4' "$2"; shift; done
-`;
-      await writeFile(join(dir, "bin/sume"), script, { mode: 0o755 });
-      process.env.PATH = join(dir, "bin") + ":" + previous;
-      for (const [digit, status] of [
-        ["a", "waiting"],
-        ["b", "submitting"],
-      ]) {
-        const path = join(library, "Projects", key(digit));
-        await mkdir(path, { recursive: true });
-        await writeFile(join(path, "project.json"), JSON.stringify({ name: "Project " + digit }));
-        const job = { key: key(digit), name: "Shot.mp4", status };
-        if (status === "waiting") job.id = "job_aaaabbbb";
-        await writeFile(join(path, "job.json"), JSON.stringify(job));
-      }
-    },
-  });
-  const job = async (digit) =>
-    JSON.parse(await readFile(join(f.library, "Projects", key(digit), "job.json"), "utf8"));
-  const calls = async () => (await readFile(join(base, "calls"), "utf8")).trim().split("\n");
-  // The helper seeds nothing, so enable the bundled Studio like a first run does.
-  let { ok, call, summary } = await f.open();
-  const { digest } = await summary("studio");
-  await ok("POST", "extensions/studio/enable", { digest, allowNative: true });
-  await eventually(t, async () => assert.equal((await calls()).length, 1));
-  assert.match((await calls())[0], /^jobs wait job_aaaabbbb /);
-  assert.equal((await job("b")).status, "interrupted");
-  assert.equal((await summary("studio")).pendingJobs, 2);
-  for (const path of ["disable", "reload"]) {
-    const { status, data } = await call("POST", "extensions/studio/" + path, {});
-    assert.deepEqual([status, data.code], [409, "EXTENSION_BUSY"], path);
-  }
-  await f.close();
-  assert.equal((await job("a")).status, "waiting");
-
-  await writeFile(join(base, "finish"), "");
-  ({ ok, call, summary } = await f.open());
-  await eventually(t, async () => assert.equal((await job("a")).status, "complete"));
-  // One wait for each companion run. Nothing was submitted.
-  assert.equal((await calls()).length, 2);
-  assert.ok((await calls()).every((line) => line.startsWith("jobs wait job_aaaabbbb ")));
-  await eventually(t, async () => assert.equal((await summary("studio")).pendingJobs, 1));
-  // The unclear job still blocks until someone archives it.
-  assert.equal((await call("POST", "extensions/studio/disable", {})).status, 409);
-  const archive = `project/${key("b")}/plugins/studio/archive`;
-  assert.equal((await call("POST", archive, { key: key("b") })).status, 200);
-  await ok("POST", "extensions/studio/disable", {});
-  assert.equal((await calls()).length, 2);
 });
 
 test("Only one companion owns a store, and a killed one leaves no worker behind", async (t) => {

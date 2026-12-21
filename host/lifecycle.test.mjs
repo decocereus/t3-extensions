@@ -176,21 +176,21 @@ test("Unfinished work blocks every change, and draining can wait for it", async 
 });
 
 test("Reload reads a bundled extension again and keeps its approval rules", async (t) => {
-  const f = setup(t, { builtins: ["notes", "studio"], enabled: ["notes", "studio"] });
-  for (const id of ["notes", "studio"])
+  const f = setup(t, { builtins: ["custom", "notes"], enabled: ["custom", "notes"] });
+  for (const id of ["custom", "notes"])
     writeFiles(join(f.root, "plugins", id), { "server/extra.mjs": "export {}" });
-  const before = f.find("studio").digest;
-  await f.lifecycle.approveMcp({ id: "studio", approved: true, digest: before });
-  const studio = await f.lifecycle.reload({ id: "studio" });
-  assert.notEqual(studio.digest, before);
-  assert.deepEqual([studio.enabled, studio.mcpApproved], [true, false]);
-  await assert.rejects(f.lifecycle.reload({ id: "notes" }), { status: 403 });
-  assert.equal(f.find().enabled, false);
-  await f.lifecycle.enable({ id: "notes", digest: f.find().digest, allowNative: true });
-  assert.equal(f.find().enabled, true);
-  await assert.rejects(f.lifecycle.uninstall({ id: "notes" }), { code: "BUILTIN" });
-  await f.lifecycle.disable({ id: "notes" });
-  await assert.rejects(f.lifecycle.reload({ id: "notes" }), { code: "EXTENSION_DISABLED" });
+  const before = f.find("notes").digest;
+  await f.lifecycle.approveMcp({ id: "notes", approved: true, digest: before });
+  const notes = await f.lifecycle.reload({ id: "notes" });
+  assert.notEqual(notes.digest, before);
+  assert.deepEqual([notes.enabled, notes.mcpApproved], [true, false]);
+  await assert.rejects(f.lifecycle.reload({ id: "custom" }), { status: 403 });
+  assert.equal(f.find("custom").enabled, false);
+  await f.lifecycle.enable({ id: "custom", digest: f.find("custom").digest, allowNative: true });
+  assert.equal(f.find("custom").enabled, true);
+  await assert.rejects(f.lifecycle.uninstall({ id: "custom" }), { code: "BUILTIN" });
+  await f.lifecycle.disable({ id: "custom" });
+  await assert.rejects(f.lifecycle.reload({ id: "custom" }), { code: "EXTENSION_DISABLED" });
 });
 
 test("MCP approval is separate, exact and revocable", async (t) => {

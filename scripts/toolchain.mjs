@@ -42,12 +42,12 @@ if (process.argv[1] && import.meta.url === NodeURL.pathToFileURL(process.argv[1]
       ? rest
       : [
           "apps",
+          "cli",
           "delivery",
           "host",
           "packages/sdk",
           "packages/web-build/build.mjs",
-          "plugins/studio",
-          "plugins/clips",
+          "plugins/notes",
           "scripts",
         ];
     runBin("oxlint", ["-c", ".oxlintrc.json", ...targets]);

@@ -89,17 +89,16 @@ test("Install pinned local Git plugins disabled, reject duplicate installation a
     "scripts/ext.mjs",
     "scripts/ext-init.mjs",
     "scripts/plugins.mjs",
-    "plugins/studio",
-    "plugins/clips",
+    "plugins/notes",
   ])
     await cp(join(root, file), join(fixture, file), { recursive: true });
   await writeFile(join(fixture, "plugins.json"), "[]");
-  const plugin = join(dir, "notes");
+  const plugin = join(dir, "scratch");
   await mkdir(join(plugin, "web"), { recursive: true });
   await mkdir(join(plugin, "server"));
   await writeFile(
     join(plugin, "plugin.json"),
-    JSON.stringify({ id: "notes", name: "Notes", api: 1, version: "1.0.0" }),
+    JSON.stringify({ id: "scratch", name: "Scratch", api: 1, version: "1.0.0" }),
   );
   for (const name of ["web/index.tsx", "server/index.mjs"])
     await writeFile(join(plugin, name), 'throw Error("installer must not execute me")');
@@ -127,15 +126,15 @@ test("Install pinned local Git plugins disabled, reject duplicate installation a
     });
   assert.throws(() => cli("install", plugin, "main"));
   cli("install", plugin, sha);
-  assert.match(cli("list"), /disabled\s+notes/);
+  assert.match(cli("list"), /disabled\s+scratch/);
   assert.throws(() => cli("install", plugin, sha));
-  assert.throws(() => cli("enable", "notes"), /Approve this version first/);
-  cli("enable", "notes", "--allow-native");
-  assert.match(cli("list"), /enabled\s+notes/);
+  assert.throws(() => cli("enable", "scratch"), /Approve this version first/);
+  cli("enable", "scratch", "--allow-native");
+  assert.match(cli("list"), /enabled\s+scratch/);
   // Approval covers these exact files.
-  await writeFile(join(fixture, "plugins/notes/server/index.mjs"), "export const changed = 1");
-  assert.match(cli("list"), /disabled\s+notes[\s\S]*notes: This extension changed/);
-  cli("enable", "notes", "--allow-native");
-  cli("disable", "notes");
-  assert.match(cli("list"), /disabled\s+notes/);
+  await writeFile(join(fixture, "plugins/scratch/server/index.mjs"), "export const changed = 1");
+  assert.match(cli("list"), /disabled\s+scratch[\s\S]*scratch: This extension changed/);
+  cli("enable", "scratch", "--allow-native");
+  cli("disable", "scratch");
+  assert.match(cli("list"), /disabled\s+scratch/);
 });

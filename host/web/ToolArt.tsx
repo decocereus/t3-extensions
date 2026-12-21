@@ -1,87 +1,20 @@
-import { Blocks, Clapperboard, Scissors } from "lucide-react";
+import { Blocks, StickyNote } from "lucide-react";
 import styles from "./toolArt.module.css";
 
-export type ToolKind = "studio" | "clips" | "generic";
-
-type WaveBar = {
-  x: number;
-  y: number;
-  height: number;
-};
-
-const round = (value: number) => Math.round(value * 100) / 100;
-
-function waveLevel(index: number): number {
-  const envelope =
-    0.56 + 0.28 * Math.cos(index * 0.078 - 0.72) + 0.14 * Math.sin(index * 0.23 - 0.35);
-  const detail = 0.62 + 0.24 * Math.sin(index * 1.43 + 0.2) + 0.14 * Math.cos(index * 2.57 - 0.8);
-  return Math.max(0.08, Math.min(0.94, envelope * detail));
-}
-
-function buildWaveBars(
-  startX: number,
-  count: number,
-  centerY: number,
-  amplitude: number,
-  step: number,
-): WaveBar[] {
-  const bars: WaveBar[] = [];
-  for (let index = 0; index < count; index += 1) {
-    const height = round(waveLevel(index) * amplitude);
-    bars.push({
-      x: round(startX + index * step),
-      y: round(centerY - height / 2),
-      height,
-    });
-  }
-  return bars;
-}
-
-function buildRulerPath(): string {
-  const segments: string[] = [];
-  for (let index = 0; index < 48; index += 1) {
-    const x = index * 6;
-    segments.push(`M${x} 10V${index % 5 === 0 ? 16 : 13}`);
-  }
-  return segments.join("");
-}
-
-function buildThumbnailsPath(): string {
-  const segments: string[] = [];
-  for (let index = 0; index < 5; index += 1) {
-    segments.push(`M${55 + index * 19} 45l9-15 4 7 3-4 10 12Z`);
-  }
-  return segments.join("");
-}
-
-const RULER_PATH = buildRulerPath();
-const STUDIO_THUMBNAILS_PATH = buildThumbnailsPath();
-const STUDIO_WAVE_BARS = [
-  ...buildWaveBars(17, 81, 60.5, 16, 2.18),
-  ...buildWaveBars(202, 33, 60.5, 16, 2.18),
-];
-const CLIPS_WAVE_BARS = buildWaveBars(-2, 101, 45, 46, 2.75);
+export type ToolKind = "notes" | "generic";
 
 export function toolKind(viewId: string): ToolKind {
-  if (viewId === "studio.main") return "studio";
-  if (viewId === "clips.main") return "clips";
+  if (viewId === "notes.main") return "notes";
   return "generic";
 }
 
 export function ToolGlyph({ viewId, size }: { viewId: string; size?: number | undefined }) {
   const kind = toolKind(viewId);
-  if (kind === "studio") {
+  if (kind === "notes") {
     return size === undefined ? (
-      <Clapperboard aria-hidden="true" />
+      <StickyNote aria-hidden="true" />
     ) : (
-      <Clapperboard aria-hidden="true" size={size} />
-    );
-  }
-  if (kind === "clips") {
-    return size === undefined ? (
-      <Scissors aria-hidden="true" />
-    ) : (
-      <Scissors aria-hidden="true" size={size} />
+      <StickyNote aria-hidden="true" size={size} />
     );
   }
   return size === undefined ? (
@@ -91,50 +24,17 @@ export function ToolGlyph({ viewId, size }: { viewId: string; size?: number | un
   );
 }
 
-function StudioDiagram() {
+function NotesDiagram() {
   return (
     <>
-      <path d={RULER_PATH} stroke="currentColor" strokeWidth={0.8} opacity={0.34} />
-      <rect x={-12} y={23} width={62} height={24} rx={4} fill="currentColor" opacity={0.17} />
-      <rect x={53} y={23} width={100} height={24} rx={4} fill="currentColor" opacity={0.87} />
-      <rect x={156} y={23} width={78} height={24} rx={4} fill="currentColor" opacity={0.36} />
-      <rect x={237} y={23} width={45} height={24} rx={4} fill="currentColor" opacity={0.16} />
-      <path d={STUDIO_THUMBNAILS_PATH} fill="var(--art-surface)" opacity={0.48} />
-      <rect x={12} y={51} width={182} height={19} rx={4} fill="currentColor" opacity={0.14} />
-      <rect x={197} y={51} width={98} height={19} rx={4} fill="currentColor" opacity={0.13} />
-      <g fill="currentColor" opacity={0.85}>
-        {STUDIO_WAVE_BARS.map((bar) => (
-          <rect key={bar.x} x={bar.x} y={bar.y} width={1.4} height={bar.height} rx={0.545} />
-        ))}
-      </g>
-      <path d="M118 13V80" stroke="var(--art-ink)" strokeWidth={1.5} />
-      <path d="M113 7h10v7l-5 5-5-5Z" fill="var(--art-ink)" />
-    </>
-  );
-}
-
-function ClipsDiagram() {
-  return (
-    <>
-      <path d={RULER_PATH} stroke="currentColor" strokeWidth={0.8} opacity={0.34} />
-      <g fill="currentColor" opacity={0.85}>
-        {CLIPS_WAVE_BARS.map((bar) => (
-          <rect key={bar.x} x={bar.x} y={bar.y} width={1.76} height={bar.height} rx={0.6875} />
-        ))}
-      </g>
-      <rect x={81} y={19} width={111} height={53} rx={3} fill="currentColor" opacity={0.19} />
-      <rect x={78} y={19} width={6} height={53} rx={2} fill="currentColor" />
-      <path d="M81 40V50" stroke="var(--art-surface)" strokeWidth={1.6} />
-      <rect x={189} y={19} width={6} height={53} rx={2} fill="currentColor" />
-      <path d="M192 40V50" stroke="var(--art-surface)" strokeWidth={1.6} />
-      <path d="M82 19H192M82 72H192" stroke="currentColor" strokeWidth={1.4} />
-      <path d="M147 16V82" stroke="var(--art-ink)" strokeWidth={1.25} strokeDasharray="3 2" />
-      <circle cx={147} cy={27} r={10} fill="var(--art-ink)" />
-      <g stroke="var(--art-surface)" strokeWidth={1.25} fill="none">
-        <circle cx={144} cy={24} r={2} />
-        <circle cx={144} cy={30} r={2} />
-        <path d="m145 25 7 7m-7-3 7-7" />
-      </g>
+      <path d="M0 15H270" stroke="currentColor" strokeWidth={0.8} opacity={0.2} />
+      <rect x={16} y={9} width={38} height={3.5} rx={1.75} fill="currentColor" opacity={0.44} />
+      <rect x={218} y={8} width={36} height={5} rx={2.5} fill="var(--art-ink)" opacity={0.8} />
+      <rect x={16} y={24} width={238} height={52} rx={5} fill="currentColor" opacity={0.14} />
+      <rect x={28} y={34} width={144} height={4.5} rx={2.25} fill="currentColor" opacity={0.62} />
+      <rect x={28} y={45} width={196} height={3.5} rx={1.75} fill="currentColor" opacity={0.34} />
+      <rect x={28} y={55} width={162} height={3.5} rx={1.75} fill="currentColor" opacity={0.28} />
+      <rect x={28} y={65} width={92} height={3.5} rx={1.75} fill="currentColor" opacity={0.22} />
     </>
   );
 }
@@ -182,8 +82,7 @@ export function ToolArt({ viewId }: { viewId: string }) {
         preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
       >
-        {kind === "studio" && <StudioDiagram />}
-        {kind === "clips" && <ClipsDiagram />}
+        {kind === "notes" && <NotesDiagram />}
         {kind === "generic" && <GenericDiagram />}
       </svg>
     </div>

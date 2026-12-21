@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#fff"/>
+  <g fill="#161618" font-family="system-ui, sans-serif">
+    <text x="88" y="110" font-size="36" letter-spacing="-1.5" font-weight="700">t3<tspan font-weight="500">extensions</tspan></text>
+    <text x="88" y="320" font-size="94" letter-spacing="-4" font-weight="600">Extension directory</text>
+    <text x="90" y="398" fill="#626267" font-size="35">Community frontends and extensions for T3 Code.</text>
+  </g>
+  <linearGradient id="line">
+    <stop stop-color="#32abff"/><stop offset=".35" stop-color="#376afa"/>
+    <stop offset=".7" stop-color="#ed6c96"/><stop offset="1" stop-color="#ffae21"/>
+  </linearGradient>
+  <g fill="none" stroke="url(#line)" stroke-width="2">
+    <path d="M0 470C280 760 440 340 740 535S1020 470 1200 520"/>
+    <path d="M0 490C280 720 440 360 740 535S1020 450 1200 540"/>
+    <path d="M0 510C280 680 440 380 740 535S1020 430 1200 560"/>
+    <path d="M0 530C280 640 440 400 740 535S1020 410 1200 580"/>
+  </g>
+</svg>

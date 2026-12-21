@@ -1,0 +1,109 @@
+---
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "../styles/global.css";
+
+import { ArrowUpRight, Moon, Sun, SquareTerminal } from "@lucide/astro";
+
+interface Props {
+  title: string;
+  description: string;
+  path?: string;
+  jsonLd?: Record<string, unknown>;
+}
+
+const { title, description, path = "/", jsonLd } = Astro.props;
+const canonical = new URL(path, "https://t3extensions.com").href;
+const ogImage = "https://t3extensions.com/og.svg";
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <script is:inline>
+      try {
+        if (localStorage.getItem("t3extensions-theme") === "light") {
+          document.documentElement.dataset.theme = "light";
+        }
+      } catch {
+        // The theme switch still works for this page when storage is disabled.
+      }
+    </script>
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="t3extensions" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replaceAll("<", "\\u003c")} />}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <div class="container header-inner">
+        <a class="brand" href="/">
+          <svg class="mark" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path d="M1 6a2 2 0 0 1 2-2h12v11H1zM17 4h12a2 2 0 0 1 2 2v9H17zM1 17h14v11H3a2 2 0 0 1-2-2zm21-1h4v5h5v4h-5v5h-4v-5h-5v-4h5z"/>
+          </svg>
+          t3extensions
+        </a>
+        <nav aria-label="Primary">
+          <a class="nav-directory" href="/" aria-current={path === "/" ? "page" : undefined}>Directory</a>
+          <a href="/docs" aria-current={path === "/docs" ? "page" : undefined}>Docs</a>
+          <a class="icon-link npm" href="https://www.npmjs.com/package/t3extensions" aria-label="CLI on npm" title="CLI on npm">
+            <SquareTerminal />
+          </a>
+          <button type="button" id="theme" class="icon-link" aria-label="Dark mode">
+            <Sun aria-hidden="true" />
+            <Moon aria-hidden="true" />
+          </button>
+          <a href="/submit" class="submit" aria-current={path === "/submit" ? "page" : undefined}>
+            Submit <ArrowUpRight aria-hidden="true" />
+          </a>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer>
+      <div class="container footer-inner">
+        <span>Independent community project</span>
+        <div class="footer-links">
+          <a href="/registry.json">registry.json</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="https://www.npmjs.com/package/t3extensions">npm <ArrowUpRight aria-hidden="true" /></a>
+        </div>
+      </div>
+    </footer>
+    <script>
+      const root = document.documentElement;
+      const theme = document.querySelector<HTMLButtonElement>("#theme")!;
+      theme.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
+      theme.addEventListener("click", () => {
+        const dark = root.dataset.theme !== "dark";
+        root.dataset.theme = dark ? "dark" : "light";
+        theme.setAttribute("aria-pressed", String(dark));
+        try {
+          localStorage.setItem("t3extensions-theme", root.dataset.theme);
+        } catch {
+          // Private browsing can block persistence.
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -75,15 +75,18 @@ test("A read-only store writes nothing", (t) => {
 });
 
 test("Native approval covers exact files, and shipped tools stay trusted across updates", (t) => {
-  const f = setup(t, { seeds: ["notes", "studio"], builtins: ["notes", "studio"] });
+  const f = setup(t, { seeds: ["custom", "notes"], builtins: ["custom", "notes"] });
   const before = f.open().list();
-  for (const id of ["notes", "studio"])
+  for (const id of ["custom", "notes"])
     appendFileSync(join(f.root, "plugins", id, "server/index.mjs"), "\n// changed");
-  const [notes, studio] = f.open().list();
-  assert.notEqual(notes.digest, before[0].digest);
-  assert.deepEqual([notes.enabled, notes.nativeApproved, notes.status], [false, false, "failed"]);
-  assert.match(notes.error, /changed/);
-  assert.deepEqual([studio.enabled, studio.nativeApproved], [true, true]);
+  const [custom, notes] = f.open().list();
+  assert.notEqual(custom.digest, before[0].digest);
+  assert.deepEqual(
+    [custom.enabled, custom.nativeApproved, custom.status],
+    [false, false, "failed"],
+  );
+  assert.match(custom.error, /changed/);
+  assert.deepEqual([notes.enabled, notes.nativeApproved], [true, true]);
 });
 
 test("A bundled view appears after its web entry is built", (t) => {

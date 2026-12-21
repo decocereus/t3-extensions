@@ -1,0 +1,104 @@
+---
+import { ArrowLeft } from "@lucide/astro";
+import CopyButton from "../components/CopyButton.astro";
+import { setupPrompt } from "../lib/registry";
+import Command from "../components/Command.astro";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout
+  title="Documentation — t3extensions"
+  description="How to install and switch T3 Code custom frontends, serve them over a signed local URL, and build composable .t3ext extensions."
+  path="/docs"
+>
+  <div class="container prose-wrap">
+    <a href="/" class="back-link"><ArrowLeft /> Back to directory</a>
+    <h1>Set up T3 Extensions</h1>
+    <p>Use the CLI with your coding agent or run it yourself. You need T3 Code desktop and Node.js 22 or newer with npm.</p>
+    <h2>With an agent</h2>
+    <ol>
+      <li>Copy these instructions and paste them into your agent.</li>
+      <li>Choose a frontend in the <a href="/">directory</a> and send the agent its link. You can also use <strong>Copy for agent</strong> on the listing to get both in one step.</li>
+      <li>Review the source and permissions. When the agent gives you a folder, select <strong>View → Use Custom Frontend</strong> in T3 Code and paste the path. Only trust builds you’ve reviewed.</li>
+    </ol>
+    <CopyButton text={setupPrompt} label="Copy agent setup" visible />
+    <details class="prompt"><summary>Read the instructions</summary><pre class="code-block">{setupPrompt}</pre></details>
+    <h2>With the CLI</h2>
+    <p>Run the CLI directly with <code>npx</code>. List available projects, then use the command on a downloadable listing. Replace <code>owner/frontend</code> with its slug.</p>
+    <Command command="npx t3extensions list" />
+    <Command command="npx t3extensions use owner/frontend" />
+    <p>If <code>npx t3extensions --help</code> lists <code>install</code>, you can pass the copied listing link directly. Version 0.1.0 uses the slug shown above.</p>
+    <pre class="code-block"><code>npx t3extensions install https://t3extensions.com/owner/frontend</code></pre>
+    <p>Paste this folder into <strong>View → Use Custom Frontend</strong> once. Future switches update the same folder.</p>
+    <Command command="npx t3extensions path" />
+    <p>You can also supply a local build folder or an HTTPS archive with a known checksum.</p>
+    <pre class="code-block"><code>npx t3extensions use https://example.com/dist.tar.gz --sha256 &lt;hash&gt;</code></pre>
+
+    <h2>Prefer a localhost URL instead of a folder?</h2>
+    <p>
+      Run <code>npx t3extensions serve</code> to expose <code>~/.t3-extensions/active</code> at{" "}
+      <code>http://t3extensions.localhost:5733</code> using T3 Code's signed ML-DSA-44{" "}
+      <code>t3code-frontend-v1</code> protocol. Compare the fingerprint printed in your terminal
+      with the prompt inside T3 Code before confirming.
+    </p>
+    <Command command="npx t3extensions serve --port 5733" />
+
+    <h2>Add an extension</h2>
+    <p>Extensions are optional add-ons for the <a href="/t3extensions/shell">Extensions Shell</a> frontend. The Shell is available as a <a href="https://github.com/decocereus/t3-extensions#start-from-source">source build</a>. Project Notes comes with it as an example. Neither is needed to switch frontends. For a downloadable <code>.t3ext</code> package, replace <code>owner/extension</code> with its slug. In the Shell, choose <strong>Extensions → Install local</strong> and paste the folder printed by the CLI.</p>
+    <Command command="npx t3extensions add owner/extension" />
+
+    <h2>CLI command reference</h2>
+    <p>Use <code>npx t3extensions</code> in place of <code>t3ext</code> without a global installation.</p>
+    <table class="meta-table">
+      <tbody>
+        <tr>
+          <th><code>t3ext list</code></th>
+          <td>List all entries from <code>https://t3extensions.com/registry.json</code>. Supports <code>--kind frontend|extension</code> and <code>--json</code>.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext search &lt;q&gt;</code></th>
+          <td>Search listings by slug, name, tag, or author.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext info &lt;slug&gt;</code></th>
+          <td>Inspect trust level, repo URL, compatible T3 versions, and install command.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext use &lt;target&gt;</code></th>
+          <td>Activate a registry slug, HTTPS <code>.tar.gz</code>/<code>.zip</code> bundle URL, or local directory into <code>~/.t3-extensions/active</code>. Pass <code>--sha256 &lt;hex&gt;</code> to verify downloads.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext add &lt;target&gt;</code></th>
+          <td>Install a <code>.t3ext</code> extension from the registry, an HTTPS URL, or a local file.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext remove &lt;id&gt;</code></th>
+          <td>Uninstall a local extension from <code>~/.t3-extensions/extensions</code>.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext serve</code></th>
+          <td>Serve the active frontend locally with ML-DSA-44 proofs at <code>http://t3extensions.localhost:5733</code>.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext status</code></th>
+          <td>Show active frontend, installed extensions, detected T3 version, and storage paths.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext path</code></th>
+          <td>Print the absolute watched folder path for T3 Code.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext reset</code></th>
+          <td>Remove the active custom frontend folder.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Recovery</h2>
+    <p>
+      T3 Code desktop always owns the native menu bar. Choose{" "}
+      <strong>View &rarr; Restore Bundled Frontend</strong> at any time to revert to the official UI
+      without touching your threads, servers, or credentials.
+    </p>
+  </div>
+</Layout>
