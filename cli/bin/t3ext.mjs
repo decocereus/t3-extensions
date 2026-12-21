@@ -8,9 +8,11 @@ import {
   runList,
   runRemove,
   runReset,
+  runRollback,
   runServe,
   runStatus,
   runUp,
+  runUpdate,
   runUse,
 } from "../src/commands.mjs";
 import { runPublish } from "../src/publish.mjs";
@@ -19,9 +21,11 @@ import { resolvePaths } from "../src/paths.mjs";
 const HELP = `t3extensions (alias: t3ext) - Custom frontends and composable extensions for T3 Code
 
 Usage:
-  npx t3extensions up [--port 5733] [--json]
+  npx t3extensions up [--port 5733] [--auto-update] [--json]
   npx t3extensions down
   npx t3extensions install <listing-link | owner/name> [--sha256 <hex>]
+  npx t3extensions update [--check] [--force] [--json]
+  npx t3extensions rollback [--json]
   npx t3extensions publish <dist-dir | archive> --name <name> --summary <text> --t3-version <ver> --screenshot <webp|jpg|url> [--dry-run]
   npx t3extensions list [--kind frontend|extension] [--json]
   npx t3extensions search <query> [--kind frontend|extension] [--json]
@@ -29,7 +33,7 @@ Usage:
   npx t3extensions use <owner/name | https-archive-url | local-dir> [--sha256 <hex>]
   npx t3extensions add <owner/name | https-t3ext-url | local-t3ext> [--sha256 <hex>]
   npx t3extensions remove <extension-id>
-  npx t3extensions serve [--port 5733]
+  npx t3extensions serve [--port 5733] [--auto-update]
   npx t3extensions status [--json]
   npx t3extensions path
   npx t3extensions reset
@@ -48,6 +52,10 @@ async function main() {
       kind: { type: "string" },
       sha256: { type: "string" },
       port: { type: "string" },
+      check: { type: "boolean", default: false },
+      force: { type: "boolean", default: false },
+      "auto-update": { type: "boolean", default: false },
+      "check-interval": { type: "string" },
       name: { type: "string" },
       slug: { type: "string" },
       summary: { type: "string" },
@@ -79,11 +87,25 @@ async function main() {
       if (!Number.isInteger(port) || port < 0 || port > 65535) {
         throw new Error(`Invalid port: ${values.port}`);
       }
-      await runUp({ port, json: values.json });
+      const checkIntervalMs = values["check-interval"]
+        ? Number(values["check-interval"]) * 60 * 1000
+        : undefined;
+      await runUp({
+        port,
+        autoUpdate: values["auto-update"],
+        checkIntervalMs,
+        json: values.json,
+      });
       return;
     }
     case "down":
       runDown({});
+      return;
+    case "update":
+      await runUpdate({ check: values.check, force: values.force, json: values.json });
+      return;
+    case "rollback":
+      runRollback({ json: values.json });
       return;
     case "publish":
       await runPublish({
@@ -143,7 +165,14 @@ async function main() {
       if (!Number.isInteger(port) || port < 0 || port > 65535) {
         throw new Error(`Invalid port: ${values.port}`);
       }
-      const { server } = await runServe({ port });
+      const checkIntervalMs = values["check-interval"]
+        ? Number(values["check-interval"]) * 60 * 1000
+        : undefined;
+      const { server } = await runServe({
+        port,
+        autoUpdate: values["auto-update"],
+        checkIntervalMs,
+      });
       const stop = () => server.close(() => process.exit(0));
       process.on("SIGINT", stop);
       process.on("SIGTERM", stop);

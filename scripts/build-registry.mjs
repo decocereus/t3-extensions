@@ -150,6 +150,11 @@ function buildListingLlms(item) {
     `Show the user the source URL (${item.repo}) and tested T3 version (${item.t3Versions.join(", ")}), then ask:`,
     "",
     `1. Install ${item.name} (${item.slug})? Stop unless the answer is an explicit yes.`,
+    ...(isFrontend
+      ? [
+          "2. Keep it up to date automatically? (Optional: runs `npx --yes t3extensions@latest up --auto-update` to check every 6 hours for compatible builds; off by default.)",
+        ]
+      : []),
     "",
     "## 2. Install",
     "",
@@ -179,7 +184,7 @@ function buildListingLlms(item) {
       ? [
           "## 3. Connect to T3 Code (one-time step)",
           "",
-          "Start the signed local frontend server so the user gets one local URL:",
+          "Start the signed local frontend server so the user gets one local URL (add `--auto-update` only if they opted in above):",
           "",
           "```sh",
           "npx --yes t3extensions@latest up",
@@ -200,8 +205,10 @@ function buildListingLlms(item) {
           "In Extensions Shell, open **Extensions -> Install local**, paste the folder printed by the CLI, review permissions, and enable it.",
         ]),
     "",
-    "## 4. Recovery",
+    "## 4. Updates and recovery",
     "",
+    "- Check or apply updates manually: `npx --yes t3extensions@latest update` (or `--check` first)",
+    "- Roll back to the previous frontend: `npx --yes t3extensions@latest rollback`",
     "- Return to built-in T3 Code UI: **View -> Restore Bundled Frontend**",
     "- Stop the local server: `npx --yes t3extensions@latest down`",
     "- Clear the active frontend: `npx --yes t3extensions@latest reset`",

@@ -115,3 +115,26 @@ export function isVersionCompatible(t3Versions, installedVersion) {
     return false;
   });
 }
+
+export function selectBuild(listing, installedVersion) {
+  const builds = listing?.install?.builds;
+  if (installedVersion && builds && typeof builds === "object") {
+    const clean = installedVersion.replace(/^v/, "");
+    for (const [ver, entry] of Object.entries(builds)) {
+      if (ver.replace(/^v/, "") === clean && entry?.url && entry?.sha256) {
+        return {
+          url: entry.url,
+          sha256: entry.sha256,
+          matchedVersion: ver,
+          exact: true,
+        };
+      }
+    }
+  }
+  return {
+    url: listing?.install?.url ?? null,
+    sha256: listing?.install?.sha256 ?? null,
+    matchedVersion: listing?.t3Versions?.[0] ?? null,
+    exact: false,
+  };
+}

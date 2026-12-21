@@ -1,6 +1,6 @@
 {
   "name": "t3extensions",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Install and switch custom frontends and composable extensions for T3 Code.",
   "keywords": [
     "cli",

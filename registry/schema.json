@@ -70,6 +70,20 @@
         "permissions": {
           "type": "array",
           "items": { "type": "string" }
+        },
+        "builds": {
+          "type": "object",
+          "maxProperties": 32,
+          "description": "Optional per-T3-version build map so install and update match the user's installed T3 Code version.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url", "sha256"],
+            "properties": {
+              "url": { "type": "string", "pattern": "^https://" },
+              "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+            }
+          }
         }
       }
     },

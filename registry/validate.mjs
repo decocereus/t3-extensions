@@ -64,6 +64,29 @@ export function validateListing(raw, file, { submission = false } = {}) {
       (Array.isArray(install.permissions) && install.permissions.every((p) => text(p, 1, 100))),
     "Invalid permissions.",
   );
+  if (install.builds !== undefined) {
+    check(
+      install.builds && typeof install.builds === "object" && !Array.isArray(install.builds),
+      "Invalid builds map.",
+    );
+    const buildEntries = Object.entries(install.builds);
+    check(buildEntries.length <= 32, "At most 32 per-version builds are allowed.");
+    for (const [ver, entry] of buildEntries) {
+      check(text(ver, 1, 100), "Invalid version key in install.builds.");
+      check(entry && typeof entry === "object" && !Array.isArray(entry), "Invalid build entry.");
+      check(https(entry.url), `Invalid HTTPS URL for build ${ver}.`);
+      check(
+        typeof entry.sha256 === "string" && HASH.test(entry.sha256),
+        `Invalid SHA-256 for build ${ver}.`,
+      );
+      if (submission) {
+        check(
+          (frontend ? /\.(zip|tgz|tar\.gz)$/i : /\.t3ext$/i).test(new URL(entry.url).pathname),
+          `Build ${ver} must link directly to a release archive.`,
+        );
+      }
+    }
+  }
   check(/^\d{4}-\d{2}-\d{2}$/.test(raw.updatedAt), "Invalid update date.");
   const screenshots = raw.screenshots ?? [];
   check(Array.isArray(screenshots) && screenshots.length <= 4, "Use up to four screenshots.");

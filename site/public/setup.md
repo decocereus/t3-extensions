@@ -39,10 +39,14 @@ node -v && npm -v
 
 ## 3. Start the local server and hand the user one URL
 
-Start the signed local frontend server in the background:
+Ask whether the user wants automatic update checks (off by default because every update changes frontend code). Then start the signed local frontend server in the background:
 
 ```sh
+# Manual updates (default):
 npx --yes t3extensions@latest up
+
+# Or with opt-in background update checks (every 6 hours, compatible builds only):
+npx --yes t3extensions@latest up --auto-update
 ```
 
 This starts a local ML-DSA-44 signed server at `http://t3extensions.localhost:5733` (speaking T3 Code's `t3code-frontend-v1` protocol) serving `~/.t3-extensions/active`, and prints the exact URL and fingerprint.
@@ -96,7 +100,9 @@ T3 Code desktop only loads custom frontends from a local folder or a signed priv
 
 5. To list it in the public directory at `https://t3extensions.com` so users can browse and install by `owner/name`, submit it at `https://t3extensions.com/submit`.
 
-## Recovery
+## Updates and recovery
 
+- Check or install an update manually: `npx --yes t3extensions@latest update` (add `--check` to inspect without changing files).
+- Roll back to the previous frontend: `npx --yes t3extensions@latest rollback`.
 - In T3 Code: **View -> Restore Bundled Frontend** always returns to the official UI immediately.
 - In the terminal: `npx --yes t3extensions@latest down` stops the local server, and `npx --yes t3extensions@latest reset` clears the active frontend folder.

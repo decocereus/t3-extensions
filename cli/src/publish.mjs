@@ -295,6 +295,9 @@ export async function runPublish({
             : "t3ext",
         url: finalUrl,
         sha256: archiveHash,
+        builds: {
+          [t3Version.trim()]: { url: finalUrl, sha256: archiveHash },
+        },
         ...(parsedPerms.length ? { permissions: parsedPerms } : {}),
       },
       screenshots: encodedScreenshots,
@@ -302,7 +305,6 @@ export async function runPublish({
     };
 
     const listingFilename = `${owner}--${itemName}.json`;
-    const listingJson = JSON.stringify(listing, null, 2) + "\n";
 
     if (dryRun) {
       out(`Dry run succeeded for ${fullSlug}`);
@@ -334,7 +336,24 @@ export async function runPublish({
 
     const destFile = NodePath.join(forkDir, "registry/listings", listingFilename);
     NodeFS.mkdirSync(NodePath.dirname(destFile), { recursive: true });
-    NodeFS.writeFileSync(destFile, listingJson);
+    if (NodeFS.existsSync(destFile)) {
+      const prev = JSON.parse(NodeFS.readFileSync(destFile, "utf8"));
+      const mergedBuilds = { ...prev.install?.builds };
+      if (prev.install?.url && prev.install?.sha256 && prev.t3Versions?.[0]) {
+        mergedBuilds[prev.t3Versions[0]] ??= {
+          url: prev.install.url,
+          sha256: prev.install.sha256,
+        };
+      }
+      mergedBuilds[t3Version.trim()] = { url: finalUrl, sha256: archiveHash };
+      const entries = Object.entries(mergedBuilds).slice(-32);
+      listing.install.builds = Object.fromEntries(entries);
+      listing.t3Versions = [
+        t3Version.trim(),
+        ...(prev.t3Versions ?? []).filter((v) => v !== t3Version.trim()),
+      ].slice(0, 32);
+    }
+    NodeFS.writeFileSync(destFile, JSON.stringify(listing, null, 2) + "\n");
 
     runCmd("git", ["add", `registry/listings/${listingFilename}`], { cwd: forkDir });
     runCmd("git", ["commit", "-m", `feat(registry): submit ${fullSlug}`], { cwd: forkDir });

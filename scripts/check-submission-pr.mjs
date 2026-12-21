@@ -101,34 +101,50 @@ async function main() {
         throw new Error(`${file}: filename must match slug (${expectedFile}).`);
       }
 
-      const response = await fetch(parsed.install.url, {
-        headers: { "user-agent": "t3extensions-registry-ci/1.0" },
-        redirect: "follow",
-      });
-      if (!response.ok) {
-        throw new Error(
-          `${file}: download failed with HTTP ${response.status} (${parsed.install.url}).`,
-        );
-      }
-      const bytes = Buffer.from(await response.arrayBuffer());
-      if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) {
-        throw new Error(`${file}: archive size (${bytes.byteLength} bytes) is out of bounds.`);
-      }
-      const actualHash = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
-      if (actualHash !== parsed.install.sha256) {
-        throw new Error(
-          `${file}: SHA-256 mismatch.\nDeclared: ${parsed.install.sha256}\nActual:   ${actualHash}`,
-        );
-      }
+      const targets = [
+        { label: "default", url: parsed.install.url, sha256: parsed.install.sha256 },
+        ...Object.entries(parsed.install.builds ?? {}).map(([ver, entry]) => ({
+          label: ver,
+          url: entry.url,
+          sha256: entry.sha256,
+        })),
+      ];
+      const seenUrls = new Set();
+      for (const target of targets) {
+        if (seenUrls.has(`${target.url}#${target.sha256}`)) continue;
+        seenUrls.add(`${target.url}#${target.sha256}`);
+        const response = await fetch(target.url, {
+          headers: { "user-agent": "t3extensions-registry-ci/1.0" },
+          redirect: "follow",
+        });
+        if (!response.ok) {
+          throw new Error(
+            `${file} (${target.label}): download failed with HTTP ${response.status} (${target.url}).`,
+          );
+        }
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) {
+          throw new Error(
+            `${file} (${target.label}): archive size (${bytes.byteLength} bytes) is out of bounds.`,
+          );
+        }
+        const actualHash = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
+        if (actualHash !== target.sha256) {
+          throw new Error(
+            `${file} (${target.label}): SHA-256 mismatch.\nDeclared: ${target.sha256}\nActual:   ${actualHash}`,
+          );
+        }
 
-      const ext = parsed.install.url.toLowerCase().endsWith(".zip") ? ".zip" : ".tar.gz";
-      const archivePath = NodePath.join(tmp, `${owner}--${slugName}${ext}`);
-      NodeFS.writeFileSync(archivePath, bytes);
-      const expectedEntry = parsed.kind === "frontend" ? "index.html" : "plugin.json";
-      const fileCount = inspectArchive(archivePath, expectedEntry);
-      console.log(
-        `Verified ${parsed.slug}: ${fileCount} files, ${(bytes.byteLength / (1024 * 1024)).toFixed(2)} MB, SHA-256 matched.`,
-      );
+        const ext = target.url.toLowerCase().endsWith(".zip") ? ".zip" : ".tar.gz";
+        const safeLabel = target.label.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const archivePath = NodePath.join(tmp, `${owner}--${slugName}--${safeLabel}${ext}`);
+        NodeFS.writeFileSync(archivePath, bytes);
+        const expectedEntry = parsed.kind === "frontend" ? "index.html" : "plugin.json";
+        const fileCount = inspectArchive(archivePath, expectedEntry);
+        console.log(
+          `Verified ${parsed.slug} [${target.label}]: ${fileCount} files, ${(bytes.byteLength / (1024 * 1024)).toFixed(2)} MB, SHA-256 matched.`,
+        );
+      }
     }
   } finally {
     NodeFS.rmSync(tmp, { recursive: true, force: true });

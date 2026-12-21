@@ -194,3 +194,42 @@ export function installFrontendDirectory(sourceDir, activeDir, metadata) {
   NodeFS.copyFileSync(indexSrc, NodePath.join(activeDir, "index.html"));
   return receipt;
 }
+
+export function backupActiveToPrevious(activeDir, previousDir) {
+  if (!NodeFS.existsSync(NodePath.join(activeDir, "index.html"))) return false;
+  const stage = `${previousDir}.${process.pid}.${Date.now()}.tmp`;
+  NodeFS.rmSync(stage, { recursive: true, force: true });
+  NodeFS.mkdirSync(stage, { recursive: true, mode: 0o755 });
+  try {
+    NodeFS.cpSync(activeDir, stage, {
+      recursive: true,
+      filter: (src) => NodePath.basename(src) !== "studio-connect.json",
+    });
+    NodeFS.rmSync(previousDir, { recursive: true, force: true });
+    NodeFS.renameSync(stage, previousDir);
+    return true;
+  } finally {
+    NodeFS.rmSync(stage, { recursive: true, force: true });
+  }
+}
+
+export function restorePreviousToActive(previousDir, activeDir) {
+  const prevIndex = NodePath.join(previousDir, "index.html");
+  if (!NodeFS.existsSync(prevIndex)) {
+    throw new Error("No previous frontend backup is available to roll back to.");
+  }
+  const files = buildFileManifest(previousDir);
+  NodeFS.mkdirSync(activeDir, { recursive: true, mode: 0o755 });
+  for (const name of NodeFS.readdirSync(activeDir)) {
+    if (name === "index.html" || name === "studio-connect.json") continue;
+    NodeFS.rmSync(NodePath.join(activeDir, name), { recursive: true, force: true });
+  }
+  for (const rel of Object.keys(files)) {
+    if (rel === "index.html") continue;
+    const target = NodePath.join(activeDir, rel);
+    NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
+    NodeFS.copyFileSync(NodePath.join(previousDir, rel), target);
+  }
+  NodeFS.copyFileSync(prevIndex, NodePath.join(activeDir, "index.html"));
+  return Object.keys(files).length;
+}

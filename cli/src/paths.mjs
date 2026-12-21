@@ -13,6 +13,7 @@ export function resolvePaths(env = process.env) {
   return {
     home,
     activeDir: NodePath.join(home, "active"),
+    previousDir: NodePath.join(home, "previous"),
     cacheDir: NodePath.join(home, "cache"),
     extensionsDir: NodePath.join(home, "extensions"),
     keysDir: NodePath.join(home, "keys"),

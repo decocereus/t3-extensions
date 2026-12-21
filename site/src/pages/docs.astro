@@ -53,11 +53,23 @@ npx t3extensions use https://example.com/dist.tar.gz --sha256 &lt;hash&gt;</code
       <tbody>
         <tr>
           <th><code>t3ext up</code></th>
-          <td>Start the signed local server in the background at <code>http://t3extensions.localhost:5733</code> (installs <code>t3extensions/shell</code> first if no frontend is active).</td>
+          <td>Start the signed local server in the background at <code>http://t3extensions.localhost:5733</code> (installs <code>t3extensions/shell</code> first if no frontend is active). Pass <code>--auto-update</code> to opt into periodic compatible update checks.</td>
         </tr>
         <tr>
           <th><code>t3ext down</code></th>
           <td>Stop the background local frontend server.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext update</code></th>
+          <td>Check (<code>--check</code>) or install the latest compatible build for the active frontend, backing up the current build for rollback.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext rollback</code></th>
+          <td>Restore the previous frontend backup and trigger T3 Code to reload.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext publish &lt;dir&gt;</code></th>
+          <td>Pack a custom frontend, upload a GitHub Release, and open a submission PR on <code>decocereus/t3-extensions</code>. Re-running for a newer T3 version preserves older builds in <code>install.builds</code>.</td>
         </tr>
         <tr>
           <th><code>t3ext install &lt;target&gt;</code></th>

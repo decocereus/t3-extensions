@@ -36,8 +36,10 @@ npx --yes t3extensions@latest install https://t3extensions.com/t3extensions/shel
 If the user does not have Extensions Shell active yet, install it with `npx --yes t3extensions@latest install https://t3extensions.com/t3extensions/shell` and run `npx --yes t3extensions@latest up`.
 In Extensions Shell, open **Extensions -> Install local**, paste the folder printed by the CLI, review permissions, and enable it.
 
-## 4. Recovery
+## 4. Updates and recovery
 
+- Check or apply updates manually: `npx --yes t3extensions@latest update` (or `--check` first)
+- Roll back to the previous frontend: `npx --yes t3extensions@latest rollback`
 - Return to built-in T3 Code UI: **View -> Restore Bundled Frontend**
 - Stop the local server: `npx --yes t3extensions@latest down`
 - Clear the active frontend: `npx --yes t3extensions@latest reset`
