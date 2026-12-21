@@ -1,31 +1,28 @@
-# t3ext
+# t3extensions
 
-Install and switch custom frontends and composable `.t3ext` extensions for T3 Code.
-
-## Usage
+Use Node.js 22 or newer with npm. Pick a project at https://t3extensions.com and copy its listing link.
 
 ```sh
-# Browse listings from https://t3extensions.com/registry.json
 npx t3extensions list
 npx t3extensions search profiles
-npx t3extensions info t3extensions/shell
+npx t3extensions info https://t3extensions.com/owner/name
+npx t3extensions install https://t3extensions.com/owner/name
+```
 
-# Activate a listed frontend, a direct HTTPS archive URL, or a local build folder
-npx t3extensions use t3extensions/shell
+Replace the sample link with a listing that has a downloadable release. The CLI chooses `use` for a frontend and `add` for an extension. For CLI 0.1.0, use the slug commands below.
+
+For a frontend, open **View → Use Custom Frontend** in T3 Code desktop once and paste the folder printed by the CLI. Review the code before trusting it. Switching later updates the same folder. For an extension, take the folder printed by `add` to **Extensions → Install local** in the Shell and review permissions. Source and bundled examples have no separate download.
+
+```sh
+npx t3extensions use owner/frontend
 npx t3extensions use https://example.com/dist.tar.gz --sha256 <hex>
 npx t3extensions use ./apps/web/dist
-
-# Print the watched folder path for T3 Code -> View -> Use Custom Frontend...
 npx t3extensions path
-
-# Or serve the active frontend over a signed localhost URL
 npx t3extensions serve --port 5733
-
-# Install or remove composable .t3ext extensions
 npx t3extensions add owner/extension
 npx t3extensions remove extension-id
-
-# Inspect or reset state
 npx t3extensions status
 npx t3extensions reset
 ```
+
+Select **View → Restore Bundled Frontend** to return to the built-in T3 Code interface.

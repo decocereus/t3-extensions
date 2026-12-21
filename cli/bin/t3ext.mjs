@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import {
   runAdd,
   runInfo,
+  runInstall,
   runList,
   runRemove,
   runReset,
@@ -17,7 +18,8 @@ const HELP = `t3extensions (alias: t3ext) - Custom frontends and composable exte
 Usage:
   npx t3extensions list [--kind frontend|extension] [--json]
   npx t3extensions search <query> [--kind frontend|extension] [--json]
-  npx t3extensions info <owner/name> [--json]
+  npx t3extensions install <listing-link | owner/name> [--sha256 <hex>]
+  npx t3extensions info <listing-link | owner/name> [--json]
   npx t3extensions use <owner/name | https-archive-url | local-dir> [--sha256 <hex>]
   npx t3extensions add <owner/name | https-t3ext-url | local-t3ext> [--sha256 <hex>]
   npx t3extensions remove <extension-id>
@@ -55,6 +57,9 @@ async function main() {
       return;
     case "search":
       await runList({ kind: values.kind, query: rest.join(" "), json: values.json });
+      return;
+    case "install":
+      await runInstall({ target: rest[0], sha256: values.sha256 });
       return;
     case "info":
       if (!rest[0]) throw new Error("Usage: t3ext info <owner/name>");

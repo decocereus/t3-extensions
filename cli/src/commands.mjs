@@ -14,7 +14,7 @@ import {
   filterListings,
   findListing,
   isHttpUrl,
-  isSlug,
+  directorySlug,
   isVersionCompatible,
 } from "./registry.mjs";
 import { createSignedFrontendServer, loadOrCreateKey } from "./serve.mjs";
@@ -42,11 +42,36 @@ export async function runList({ kind, query, json = false, env = process.env, ou
   return items;
 }
 
-export async function runInfo({ slug, json = false, env = process.env, out = console.log }) {
-  const paths = resolvePaths(env);
+async function lookup(target, paths) {
+  const slug = directorySlug(target);
+  if (!slug) throw new Error("Expected an owner/name slug or a t3extensions.com listing link.");
   const registry = await fetchRegistry(paths.registryUrl);
   const item = findListing(registry, slug);
   if (!item) throw new Error(`Listing "${slug}" was not found in ${paths.registryUrl}.`);
+  return item;
+}
+
+function availability(item) {
+  if (item.install?.type === "bundled")
+    return "Bundled with Extensions Shell. Open Tools in the Shell.";
+  if (!item.install?.url || item.install.type === "source") {
+    return `Source build only. See ${item.repo} for build instructions.`;
+  }
+  if (!/^[a-f0-9]{64}$/.test(item.install.sha256 ?? ""))
+    return "No valid release checksum was published.";
+  return null;
+}
+
+export async function runInstall({ target, env = process.env, ...options }) {
+  const listing = await lookup(target, resolvePaths(env));
+  if (listing.kind !== "frontend" && listing.kind !== "extension")
+    throw new Error("Unknown listing kind.");
+  const run = listing.kind === "frontend" ? runUse : runAdd;
+  return run({ ...options, target, listing, env });
+}
+
+export async function runInfo({ slug, json = false, env = process.env, out = console.log }) {
+  const item = await lookup(slug, resolvePaths(env));
   if (json) {
     out(JSON.stringify(item, null, 2));
     return item;
@@ -61,16 +86,13 @@ export async function runInfo({ slug, json = false, env = process.env, out = con
   out("");
   out(item.description);
   out("");
-  const command =
-    item.kind === "extension"
-      ? `npx t3extensions add ${item.slug}`
-      : `npx t3extensions use ${item.slug}`;
-  out(`Install:     ${command}`);
+  out(`Install:     ${availability(item) ?? `npx t3extensions install ${item.slug}`}`);
   return item;
 }
 
 export async function runUse({
   target,
+  listing,
   sha256,
   env = process.env,
   out = console.log,
@@ -84,7 +106,7 @@ export async function runUse({
     let metadata;
 
     const resolvedLocal = NodePath.resolve(target);
-    if (!isHttpUrl(target) && NodeFS.existsSync(resolvedLocal)) {
+    if (!listing && !isHttpUrl(target) && NodeFS.existsSync(resolvedLocal)) {
       const stat = NodeFS.statSync(resolvedLocal);
       if (stat.isDirectory()) {
         sourceDir = resolvedLocal;
@@ -106,27 +128,10 @@ export async function runUse({
           kind: "frontend",
         };
       }
-    } else if (isHttpUrl(target)) {
-      const ext = target.toLowerCase().endsWith(".zip") ? ".zip" : ".tar.gz";
-      const downloaded = await downloadArchive(
-        target,
-        NodePath.join(staging, "bundle" + ext),
-        sha256,
-      );
-      sourceDir = extractArchiveSafely(downloaded.file, NodePath.join(staging, "unpacked"));
-      metadata = {
-        slug: "url/" + downloaded.sha256.slice(0, 12),
-        name: new URL(target).hostname,
-        source: target,
-        sha256: downloaded.sha256,
-        kind: "frontend",
-      };
-    } else if (isSlug(target)) {
-      const registry = await fetchRegistry(paths.registryUrl);
-      const listing = findListing(registry, target);
-      if (!listing) {
-        throw new Error(`Listing "${target}" was not found in ${paths.registryUrl}.`);
-      }
+    } else if (directorySlug(target)) {
+      listing ??= await lookup(target, paths);
+      const reason = availability(listing);
+      if (reason) throw new Error(reason);
       if (listing.kind !== "frontend") {
         throw new Error(
           `"${target}" is an extension, not a standalone frontend. Run: npx t3extensions add ${target}`,
@@ -139,12 +144,7 @@ export async function runUse({
         );
       }
       const bundleUrl = listing.install?.url;
-      if (!bundleUrl) {
-        throw new Error(
-          `${listing.slug} does not publish a direct download URL yet. Check ${listing.repo} for build instructions.`,
-        );
-      }
-      const ext = bundleUrl.toLowerCase().endsWith(".zip") ? ".zip" : ".tar.gz";
+      const ext = new URL(bundleUrl).pathname.toLowerCase().endsWith(".zip") ? ".zip" : ".tar.gz";
       const downloaded = await downloadArchive(
         bundleUrl,
         NodePath.join(staging, "bundle" + ext),
@@ -156,6 +156,21 @@ export async function runUse({
         name: listing.name,
         source: bundleUrl,
         repo: listing.repo,
+        sha256: downloaded.sha256,
+        kind: "frontend",
+      };
+    } else if (isHttpUrl(target)) {
+      const ext = new URL(target).pathname.toLowerCase().endsWith(".zip") ? ".zip" : ".tar.gz";
+      const downloaded = await downloadArchive(
+        target,
+        NodePath.join(staging, "bundle" + ext),
+        sha256,
+      );
+      sourceDir = extractArchiveSafely(downloaded.file, NodePath.join(staging, "unpacked"));
+      metadata = {
+        slug: "url/" + downloaded.sha256.slice(0, 12),
+        name: new URL(target).hostname,
+        source: target,
         sha256: downloaded.sha256,
         kind: "frontend",
       };
@@ -187,7 +202,7 @@ export async function runUse({
   }
 }
 
-export async function runAdd({ target, sha256, env = process.env, out = console.log }) {
+export async function runAdd({ target, listing, sha256, env = process.env, out = console.log }) {
   if (!target) throw new Error("Usage: t3ext add <slug | .t3ext-url | .t3ext-file>");
   const paths = resolvePaths(env);
   const staging = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3ext-pkg-"));
@@ -198,34 +213,20 @@ export async function runAdd({ target, sha256, env = process.env, out = console.
     let listingSlug = null;
 
     const resolvedLocal = NodePath.resolve(target);
-    if (!isHttpUrl(target) && NodeFS.existsSync(resolvedLocal)) {
+    if (!listing && !isHttpUrl(target) && NodeFS.existsSync(resolvedLocal)) {
       archivePath = resolvedLocal;
       hash = sha256File(resolvedLocal);
       if (sha256 && hash !== sha256.toLowerCase()) {
         throw new Error(`SHA-256 mismatch for ${resolvedLocal}.`);
       }
       source = resolvedLocal;
-    } else if (isHttpUrl(target)) {
-      const downloaded = await downloadArchive(
-        target,
-        NodePath.join(staging, "extension.t3ext"),
-        sha256,
-      );
-      archivePath = downloaded.file;
-      hash = downloaded.sha256;
-      source = target;
-    } else if (isSlug(target)) {
-      const registry = await fetchRegistry(paths.registryUrl);
-      const listing = findListing(registry, target);
-      if (!listing) throw new Error(`Listing "${target}" was not found in ${paths.registryUrl}.`);
+    } else if (directorySlug(target)) {
+      listing ??= await lookup(target, paths);
+      const reason = availability(listing);
+      if (reason) throw new Error(reason);
       if (listing.kind !== "extension") {
         throw new Error(
           `"${target}" is a standalone frontend, not an extension. Run: npx t3extensions use ${target}`,
-        );
-      }
-      if (!listing.install?.url) {
-        throw new Error(
-          `${listing.slug} is bundled with the T3 Extensions shell or has no .t3ext archive URL yet. Run: npx t3extensions use t3extensions/shell`,
         );
       }
       const downloaded = await downloadArchive(
@@ -237,6 +238,15 @@ export async function runAdd({ target, sha256, env = process.env, out = console.
       hash = downloaded.sha256;
       source = listing.install.url;
       listingSlug = listing.slug;
+    } else if (isHttpUrl(target)) {
+      const downloaded = await downloadArchive(
+        target,
+        NodePath.join(staging, "extension.t3ext"),
+        sha256,
+      );
+      archivePath = downloaded.file;
+      hash = downloaded.sha256;
+      source = target;
     } else {
       throw new Error(`Unrecognized extension target "${target}".`);
     }
@@ -247,7 +257,12 @@ export async function runAdd({ target, sha256, env = process.env, out = console.
       throw new Error("Extension package is missing plugin.json at its root.");
     }
     const manifest = JSON.parse(NodeFS.readFileSync(manifestPath, "utf8"));
-    if (!manifest.id || !manifest.version) {
+    if (
+      typeof manifest.id !== "string" ||
+      !/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/.test(manifest.id) ||
+      typeof manifest.version !== "string" ||
+      !/^[0-9][a-zA-Z0-9.+-]*$/.test(manifest.version)
+    ) {
       throw new Error("Extension plugin.json must include id and version.");
     }
 
@@ -279,6 +294,9 @@ export async function runAdd({ target, sha256, env = process.env, out = console.
       out(`Permissions: ${manifest.permissions.join(", ")}`);
     }
     out(`Stored at:   ${destDir}`);
+    out(
+      "In Extensions Shell, choose Extensions → Install local and paste this folder. Review permissions before enabling.",
+    );
     return state.extensions[manifest.id];
   } finally {
     NodeFS.rmSync(staging, { recursive: true, force: true });

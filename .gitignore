@@ -38,3 +38,5 @@ receipt-*.json
 site/.astro/
 site/dist/
 site/node_modules/
+
+site/public/listing-images/

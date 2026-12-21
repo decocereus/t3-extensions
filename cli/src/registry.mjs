@@ -9,6 +9,15 @@ export function isSlug(value) {
   return typeof value === "string" && SLUG_PATTERN.test(value);
 }
 
+export function directorySlug(target) {
+  if (isSlug(target)) return target;
+  if (!isHttpUrl(target)) return null;
+  const url = new URL(target);
+  if (url.origin !== "https://t3extensions.com" || url.username || url.password) return null;
+  const slug = url.pathname.slice(1).replace(/\/$/, "");
+  return isSlug(slug) && !/\.(zip|tgz|tar\.gz|t3ext)$/i.test(slug) ? slug : null;
+}
+
 export function isHttpUrl(value) {
   if (typeof value !== "string") return false;
   try {

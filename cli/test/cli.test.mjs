@@ -10,6 +10,7 @@ import { sha256File } from "../src/archive.mjs";
 import {
   runAdd,
   runInfo,
+  runInstall,
   runList,
   runRemove,
   runReset,
@@ -114,6 +115,16 @@ test("list, search, info, use (registry + direct URL + local dir), status, and r
   assert.equal(
     NodeFS.readFileSync(NodePath.join(home, "active/assets/app.js"), "utf8"),
     "console.log('profiles');",
+  );
+
+  const page = "https://t3extensions.com/demo/profiles/?ref=directory#preview";
+  assert.equal((await runInfo({ env, slug: page, out })).slug, "demo/profiles");
+  assert.equal((await runInstall({ env, target: page, out })).sha256, bundleHash);
+  assert.equal((await runUse({ env, target: page, out })).slug, "demo/profiles");
+  await assert.rejects(runAdd({ env, target: page, out }), /standalone frontend/);
+  await assert.rejects(
+    runInstall({ env, target: page, sha256: "a".repeat(64), out }),
+    /SHA-256 mismatch/,
   );
 
   // Reject bad SHA-256 on bring-your-own URL
@@ -249,4 +260,36 @@ test("serve speaks T3 Code signed t3code-frontend-v1 ML-DSA-44 protocol", async 
   // Reject requests without T3's challenge header
   const rejected = await fetch(`http://127.0.0.1:${port}/`);
   assert.equal(rejected.status, 403);
+});
+
+test("install accepts only directory links or slugs and explains non-downloadable examples", async (t) => {
+  const home = tempDir(t);
+  const file = NodePath.join(home, "index.json");
+  NodeFS.writeFileSync(
+    file,
+    JSON.stringify({
+      listings: [
+        {
+          slug: "demo/source",
+          kind: "frontend",
+          install: { type: "source" },
+          repo: "https://example.com/source",
+        },
+        { slug: "demo/bundled", kind: "extension", install: { type: "bundled" } },
+      ],
+    }),
+  );
+  const env = { T3EXT_HOME: home, T3EXT_REGISTRY_URL: file };
+  for (const target of [
+    "https://unrelated.test/demo/source",
+    "https://t3extensions.com/demo/source/more",
+    "http://t3extensions.com/demo/source",
+    "https://t3extensions.com/submit",
+    "https://example.com@t3extensions.com/demo/source",
+  ]) {
+    await assert.rejects(runInstall({ target, env }), /listing link/);
+  }
+  await assert.rejects(runInstall({ target: "demo/source", env }), /Source build only/);
+  await assert.rejects(runInstall({ target: "demo/bundled", env }), /Bundled with/);
+  assert.deepEqual(NodeFS.readdirSync(home), ["index.json"]);
 });

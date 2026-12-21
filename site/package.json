@@ -9,6 +9,9 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.4.0",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@lucide/astro": "^0.577.0",
     "astro": "^5.12.0"
   }
 }

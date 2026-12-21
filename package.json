@@ -21,7 +21,7 @@
     "registry:build": "node scripts/build-registry.mjs",
     "site:dev": "npm run dev --prefix site",
     "site:build": "npm run build --prefix site",
-    "test": "node --test 'apps/setup/*.test.mjs' 'cli/test/*.test.mjs' 'host/*.test.mjs' 'delivery/*.test.mjs'"
+    "test": "node --test 'apps/setup/*.test.mjs' 'cli/test/*.test.mjs' 'registry/*.test.mjs' 'host/*.test.mjs' 'delivery/*.test.mjs'"
   },
   "engines": {
     "node": ">=26"

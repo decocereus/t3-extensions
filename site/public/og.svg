@@ -1,14 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
-  <rect width="1200" height="630" fill="#0c0d10"/>
-  <rect x="48" y="48" width="1104" height="534" rx="16" fill="#13151a" stroke="#242833" stroke-width="2"/>
-  <rect x="96" y="104" width="44" height="44" rx="10" fill="#0c0d10" stroke="#2c313f" stroke-width="1.5"/>
-  <path d="M108 119h20M118 119v15" stroke="#f3f4f6" stroke-width="3" stroke-linecap="round"/>
-  <rect x="124" y="129" width="6" height="6" rx="1.5" fill="#e5a95c"/>
-  <text x="158" y="135" fill="#f3f4f6" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" letter-spacing="-0.02em">t3extensions.com</text>
-  <text x="96" y="268" fill="#f3f4f6" font-family="system-ui, -apple-system, sans-serif" font-size="60" font-weight="600" letter-spacing="-0.03em">Custom frontends and</text>
-  <text x="96" y="340" fill="#f3f4f6" font-family="system-ui, -apple-system, sans-serif" font-size="60" font-weight="600" letter-spacing="-0.03em">extensions for T3 Code.</text>
-  <text x="96" y="410" fill="#a1a8b6" font-family="system-ui, -apple-system, sans-serif" font-size="26">Discover community frontends, bring your own bundle URL, or stack composable plugins.</text>
-  <rect x="96" y="468" width="520" height="58" rx="10" fill="#0c0d10" stroke="#2c313f" stroke-width="1.5"/>
-  <text x="122" y="505" fill="#e5a95c" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="24">$</text>
-  <text x="150" y="505" fill="#f3f4f6" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="24">npx t3extensions use t3extensions/shell</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#fff"/>
+  <g fill="#161618" font-family="system-ui, sans-serif">
+    <text x="88" y="110" font-size="36" letter-spacing="-1.5" font-weight="700">t3<tspan font-weight="500">extensions</tspan></text>
+    <text x="88" y="320" font-size="94" letter-spacing="-4" font-weight="600">Extension directory</text>
+    <text x="90" y="398" fill="#626267" font-size="35">Community frontends and extensions for T3 Code.</text>
+  </g>
+  <linearGradient id="line">
+    <stop stop-color="#32abff"/><stop offset=".35" stop-color="#376afa"/>
+    <stop offset=".7" stop-color="#ed6c96"/><stop offset="1" stop-color="#ffae21"/>
+  </linearGradient>
+  <g fill="none" stroke="url(#line)" stroke-width="2">
+    <path d="M0 470C280 760 440 340 740 535S1020 470 1200 520"/>
+    <path d="M0 490C280 720 440 360 740 535S1020 450 1200 540"/>
+    <path d="M0 510C280 680 440 380 740 535S1020 430 1200 560"/>
+    <path d="M0 530C280 640 440 400 740 535S1020 410 1200 580"/>
+  </g>
 </svg>

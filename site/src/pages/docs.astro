@@ -1,4 +1,8 @@
 ---
+import { ArrowLeft } from "@lucide/astro";
+import CopyButton from "../components/CopyButton.astro";
+import { setupPrompt } from "../lib/registry";
+import Command from "../components/Command.astro";
 import Layout from "../layouts/Layout.astro";
 ---
 
@@ -8,34 +12,27 @@ import Layout from "../layouts/Layout.astro";
   path="/docs"
 >
   <div class="container prose-wrap">
-    <a href="/" class="back-link">&larr; Back to directory</a>
-    <h1>Documentation</h1>
-    <p>
-      <code>t3ext</code> is a zero-dependency Node CLI for installing and switching T3 Code custom
-      frontends and composable <code>.t3ext</code> extensions.
-    </p>
-
-    <h2>One-time T3 Code setup</h2>
+    <a href="/" class="back-link"><ArrowLeft /> Back to directory</a>
+    <h1>Set up T3 Extensions</h1>
+    <p>Use the CLI with your coding agent or run it yourself. You need T3 Code desktop and Node.js 22 or newer with npm.</p>
+    <h2>With an agent</h2>
     <ol>
-      <li>
-        Activate any frontend from the directory, a direct HTTPS archive URL, or a local build
-        folder:
-        <pre class="code-block"><code>npx t3extensions use &lt;owner/name | https-archive-url | local-dir&gt;</code></pre>
-      </li>
-      <li>
-        In T3 Code desktop, open <strong>View &rarr; Use Custom Frontend&hellip;</strong> (press{" "}
-        <code>Alt</code> on Linux or Windows if the top menu is hidden).
-      </li>
-      <li>
-        Paste the path printed by <code>npx t3extensions path</code> (default{" "}
-        <code>~/.t3-extensions/active</code>) and choose <strong>Trust and Use</strong>.
-      </li>
-      <li>
-        Switch frontends anytime by running <code>npx t3extensions use &lt;other&gt;</code>. The CLI writes{" "}
-        <code>index.html</code> last so T3 Code's folder watcher reloads once every asset is in
-        place.
-      </li>
+      <li>Copy these instructions and paste them into your agent.</li>
+      <li>Choose a frontend in the <a href="/">directory</a> and send the agent its link. You can also use <strong>Copy for agent</strong> on the listing to get both in one step.</li>
+      <li>Review the source and permissions. When the agent gives you a folder, select <strong>View → Use Custom Frontend</strong> in T3 Code and paste the path. Only trust builds you’ve reviewed.</li>
     </ol>
+    <CopyButton text={setupPrompt} label="Copy agent setup" visible />
+    <details class="prompt"><summary>Read the instructions</summary><pre class="code-block">{setupPrompt}</pre></details>
+    <h2>With the CLI</h2>
+    <p>Run the CLI directly with <code>npx</code>. List available projects, then use the command on a downloadable listing. Replace <code>owner/frontend</code> with its slug.</p>
+    <Command command="npx t3extensions list" />
+    <Command command="npx t3extensions use owner/frontend" />
+    <p>If <code>npx t3extensions --help</code> lists <code>install</code>, you can pass the copied listing link directly. Version 0.1.0 uses the slug shown above.</p>
+    <pre class="code-block"><code>npx t3extensions install https://t3extensions.com/owner/frontend</code></pre>
+    <p>Paste this folder into <strong>View → Use Custom Frontend</strong> once. Future switches update the same folder.</p>
+    <Command command="npx t3extensions path" />
+    <p>You can also supply a local build folder or an HTTPS archive with a known checksum.</p>
+    <pre class="code-block"><code>npx t3extensions use https://example.com/dist.tar.gz --sha256 &lt;hash&gt;</code></pre>
 
     <h2>Prefer a localhost URL instead of a folder?</h2>
     <p>
@@ -44,9 +41,14 @@ import Layout from "../layouts/Layout.astro";
       <code>t3code-frontend-v1</code> protocol. Compare the fingerprint printed in your terminal
       with the prompt inside T3 Code before confirming.
     </p>
-    <pre class="code-block"><code>npx t3extensions serve --port 5733</code></pre>
+    <Command command="npx t3extensions serve --port 5733" />
+
+    <h2>Add an extension</h2>
+    <p>Extensions are optional add-ons for the <a href="/t3extensions/shell">Extensions Shell</a> frontend. The Shell is available as a <a href="https://github.com/decocereus/t3-extensions#start-from-source">source build</a>. Project Notes comes with it as an example. Neither is needed to switch frontends. For a downloadable <code>.t3ext</code> package, replace <code>owner/extension</code> with its slug. In the Shell, choose <strong>Extensions → Install local</strong> and paste the folder printed by the CLI.</p>
+    <Command command="npx t3extensions add owner/extension" />
 
     <h2>CLI command reference</h2>
+    <p>Use <code>npx t3extensions</code> in place of <code>t3ext</code> without a global installation.</p>
     <table class="meta-table">
       <tbody>
         <tr>

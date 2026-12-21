@@ -2,9 +2,9 @@
   "$schema": "../schema.json",
   "slug": "t3extensions/shell",
   "kind": "frontend",
-  "name": "T3 Extensions Shell",
-  "tagline": "Composable extension host for T3 Code with Tools, Extensions manager, and sandboxed SDK.",
-  "description": "Replaces T3 Code's bundled UI with the minimal T3 Extensions host shell. Adds Tools and Extensions entries to the native sidebar so you can install, approve, and run multiple sandboxed web views, native workers, and MCP tools together without choosing a single frontend fork.",
+  "name": "Extensions Shell",
+  "tagline": "Run multiple extensions side by side in one workspace.",
+  "description": "An optional frontend that adds Tools and Extensions to the sidebar. It hosts .t3ext packages. The CLI can switch between other frontends without it.",
   "author": {
     "name": "T3 Extensions",
     "handle": "@t3extensions",
@@ -27,5 +27,5 @@
   ],
   "featured": true,
   "verified": true,
-  "updatedAt": "2026-12-20"
+  "updatedAt": "2026-12-21"
 }

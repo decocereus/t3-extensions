@@ -1,5 +1,9 @@
 ---
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "../styles/global.css";
+
+import { ArrowUpRight, Moon, Sun, SquareTerminal } from "@lucide/astro";
 
 interface Props {
   title: string;
@@ -14,7 +18,7 @@ const ogImage = "https://t3extensions.com/og.svg";
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -23,12 +27,15 @@ const ogImage = "https://t3extensions.com/og.svg";
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-    />
+    <script is:inline>
+      try {
+        if (localStorage.getItem("t3extensions-theme") === "light") {
+          document.documentElement.dataset.theme = "light";
+        }
+      } catch {
+        // The theme switch still works for this page when storage is disabled.
+      }
+    </script>
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="t3extensions" />
@@ -42,76 +49,59 @@ const ogImage = "https://t3extensions.com/og.svg";
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
 
-    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replaceAll("<", "\\u003c")} />}
   </head>
   <body>
-    <header class="site-header">
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
       <div class="container header-inner">
-        <a href="/" class="brand">
-          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <rect width="32" height="32" rx="7" fill="#12141a" stroke="#2c313f" />
-            <path
-              d="M9 11h14M16 11v11"
-              stroke="#f3f4f6"
-              stroke-width="2.2"
-              stroke-linecap="round"
-            />
-            <rect x="20" y="18" width="4" height="4" rx="1" fill="#e5a95c" />
+        <a class="brand" href="/">
+          <svg class="mark" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path d="M1 6a2 2 0 0 1 2-2h12v11H1zM17 4h12a2 2 0 0 1 2 2v9H17zM1 17h14v11H3a2 2 0 0 1-2-2zm21-1h4v5h5v4h-5v5h-4v-5h-5v-4h5z"/>
           </svg>
-          <span>t3extensions</span>
+          t3extensions
         </a>
-        <nav class="nav" aria-label="Primary">
-          <a href="/" aria-current={path === "/" ? "page" : undefined}>Directory</a>
-          <a href="/docs" aria-current={path.startsWith("/docs") ? "page" : undefined}>Docs</a>
-          <a
-            href="/submit"
-            class="nav-cta"
-            aria-current={path.startsWith("/submit") ? "page" : undefined}
-          >
-            Submit
+        <nav aria-label="Primary">
+          <a class="nav-directory" href="/" aria-current={path === "/" ? "page" : undefined}>Directory</a>
+          <a href="/docs" aria-current={path === "/docs" ? "page" : undefined}>Docs</a>
+          <a class="icon-link npm" href="https://www.npmjs.com/package/t3extensions" aria-label="CLI on npm" title="CLI on npm">
+            <SquareTerminal />
+          </a>
+          <button type="button" id="theme" class="icon-link" aria-label="Dark mode">
+            <Sun aria-hidden="true" />
+            <Moon aria-hidden="true" />
+          </button>
+          <a href="/submit" class="submit" aria-current={path === "/submit" ? "page" : undefined}>
+            Submit <ArrowUpRight aria-hidden="true" />
           </a>
         </nav>
       </div>
     </header>
-
-    <main>
+    <main id="main">
       <slot />
     </main>
-
-    <footer class="site-footer">
+    <footer>
       <div class="container footer-inner">
-        <span>Independent community directory for T3 Code custom frontends and extensions.</span>
+        <span>Independent community project</span>
         <div class="footer-links">
           <a href="/registry.json">registry.json</a>
           <a href="/llms.txt">llms.txt</a>
-          <a href="https://github.com/decocereus/t3-extensions" rel="noopener noreferrer">GitHub</a>
+          <a href="https://www.npmjs.com/package/t3extensions">npm <ArrowUpRight aria-hidden="true" /></a>
         </div>
       </div>
     </footer>
-
     <script>
-      document.addEventListener("click", async (event) => {
-        const target = event.target instanceof Element ? event.target.closest("[data-copy]") : null;
-        if (!target) return;
-        const text = target.getAttribute("data-copy");
-        if (!text) return;
+      const root = document.documentElement;
+      const theme = document.querySelector<HTMLButtonElement>("#theme")!;
+      theme.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
+      theme.addEventListener("click", () => {
+        const dark = root.dataset.theme !== "dark";
+        root.dataset.theme = dark ? "dark" : "light";
+        theme.setAttribute("aria-pressed", String(dark));
         try {
-          await navigator.clipboard.writeText(text);
-          const original = target.getAttribute("data-copy-label") ?? target.textContent;
-          if (!target.getAttribute("data-copy-label") && original) {
-            target.setAttribute("data-copy-label", original);
-          }
-          target.setAttribute("data-copied", "true");
-          const label = target.querySelector("[data-copy-text]");
-          if (label) label.textContent = "Copied";
-          else target.textContent = "Copied";
-          window.setTimeout(() => {
-            target.removeAttribute("data-copied");
-            if (label && original) label.textContent = original;
-            else if (original) target.textContent = original;
-          }, 1600);
+          localStorage.setItem("t3extensions-theme", root.dataset.theme);
         } catch {
-          // Clipboard access denied in an insecure context; leave text selectable.
+          // Private browsing can block persistence.
         }
       });
     </script>

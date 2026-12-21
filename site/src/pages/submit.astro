@@ -1,109 +1,112 @@
 ---
+import { ArrowLeft, ArrowRight, ImagePlus, ArrowUpRight, Download } from "@lucide/astro";
 import Layout from "../layouts/Layout.astro";
+import { registry } from "../lib/registry";
 
-const frontendTemplate = `{
-  "$schema": "../schema.json",
-  "slug": "yourhandle/your-frontend",
-  "kind": "frontend",
-  "name": "Your Frontend Name",
-  "tagline": "One-sentence summary of what your custom T3 Code frontend adds.",
-  "description": "Explain what changes in T3 Code, which version tag your fork targets, and how to recover.",
-  "author": {
-    "name": "Your Name",
-    "handle": "@yourhandle",
-    "url": "https://x.com/yourhandle"
-  },
-  "repo": "https://github.com/yourhandle/your-t3-frontend",
-  "trust": "frontend",
-  "t3Versions": ["0.1.17-nightly.20261215.6253"],
-  "tags": ["profiles", "layout"],
-  "install": {
-    "type": "github-release",
-    "url": "https://github.com/yourhandle/your-t3-frontend/releases/download/v0.1.0/dist.tar.gz",
-    "sha256": "<64-char-lowercase-sha256-of-dist.tar.gz>"
-  },
-  "highlights": [
-    "Key feature one",
-    "Key feature two"
-  ],
-  "updatedAt": "2026-12-20"
-}`;
+const slugs = registry.listings.map(item => item.slug);
 ---
 
-<Layout
-  title="Submit a frontend or extension — t3extensions"
-  description="List your T3 Code custom frontend or composable .t3ext extension on t3extensions.com via a single JSON pull request."
-  path="/submit"
->
-  <div class="container prose-wrap">
-    <a href="/" class="back-link">&larr; Back to directory</a>
-    <h1>Submit a frontend or extension</h1>
-    <p>
-      Listings live as plain JSON files in <code>registry/listings/</code> on GitHub. Every entry
-      must link to a public source repository and include a SHA-256 hash for any downloadable
-      archive so <code>npx t3extensions</code> can verify every byte before activating it.
-    </p>
-
-    <h2>Option 1: List a custom T3 Code frontend</h2>
-    <ol>
-      <li>
-        Build your fork's web bundle from a matching T3 release tag with{" "}
-        <code>cd apps/web &amp;&amp; vp build</code>. Leave <code>VITE_HTTP_URL</code> and{" "}
-        <code>VITE_WS_URL</code> unset so the desktop bridge stays intact.
-      </li>
-      <li>
-        Archive <code>apps/web/dist</code> as <code>dist.tar.gz</code> (or <code>dist.zip</code>)
-        and attach it to a public GitHub Release.
-      </li>
-      <li>
-        Compute the checksum with <code>shasum -a 256 dist.tar.gz</code>.
-      </li>
-      <li>
-        Add a JSON file under <code>registry/listings/yourhandle--your-frontend.json</code> and open
-        a pull request.
-      </li>
-    </ol>
-
-    <pre class="code-block"><code>{frontendTemplate}</code></pre>
-
-    <div style="margin-top: 12px">
-      <button
-        type="button"
-        class="copy-btn"
-        data-copy={frontendTemplate}
-        data-copy-label="Copy JSON template"
-      >
-        <span data-copy-text>Copy JSON template</span>
-      </button>
-    </div>
-
-    <h2>Option 2: Share directly with a URL (no PR required)</h2>
-    <p>
-      Want to share a custom frontend right away in a reply on X or Discord? Publish your{" "}
-      <code>dist.tar.gz</code> (or <code>dist.zip</code>) anywhere over HTTPS and share this one-liner:
-    </p>
-    <pre class="code-block"><code>npx t3extensions use https://your-host.com/dist.tar.gz --sha256 &lt;hash&gt;</code></pre>
-
-    <h2>Option 3: List a composable .t3ext extension</h2>
-    <p>
-      Pack your extension with <code>npm run ext -- pack ./my-ext --out my-ext.t3ext</code>, attach
-      the <code>.t3ext</code> file to a GitHub release, and submit a listing with{" "}
-      <code>"kind": "extension"</code>, <code>"trust": "web"</code> (or <code>"native"</code>), and
-      your manifest permissions.
-    </p>
-
-    <h2>Open a pull request</h2>
-    <p>
-      Run <code>npm run registry:build</code> locally to validate your JSON file, then submit your PR
-      at{" "}
-      <a
-        href="https://github.com/decocereus/t3-extensions"
-        style="color: var(--accent)"
-        rel="noopener noreferrer"
-      >
-        github.com/decocereus/t3-extensions
-      </a>
-      .
-    </p>
+<Layout title="Submit a project — t3extensions" description="Preview and submit your T3 Code frontend or extension for review." path="/submit">
+  <div class="container submission">
+    <a class="back-link" href="/"><ArrowLeft /> Directory</a>
+    <h1>Submit a project</h1>
+    <p class="lead">Preview your listing here, then propose it in a public GitHub pull request.</p>
+    <form id="listing" data-slugs={JSON.stringify(slugs)}>
+      <div class="fields">
+        <fieldset>
+          <legend>Project</legend>
+          <label>Type
+            <select name="kind">
+              <option value="frontend">Custom frontend</option>
+              <option value="web">Web extension</option>
+              <option value="native">Native extension</option>
+            </select>
+          </label>
+          <label>Name<input name="project" required maxlength="64" placeholder="Workspace Switcher" /></label>
+          <label>Summary<textarea name="summary" rows="2" required minlength="10" maxlength="140" placeholder="What can someone do with your project?"></textarea></label>
+          <label>Source repository<input name="repo" type="url" required placeholder="https://github.com/owner/project" /></label>
+          <label>Tested T3 Code version<input name="version" required maxlength="100" placeholder="0.1.17" /></label>
+          <label hidden id="access">Permissions<input name="permissions" placeholder="storage, clipboard" /><small>List permissions from plugin.json, separated by commas.</small></label>
+        </fieldset>
+        <fieldset>
+          <legend>Screenshots</legend>
+          <label class="upload"><ImagePlus /> Choose images
+            <input name="images" type="file" accept="image/png,image/jpeg,image/webp" multiple />
+          </label>
+          <small>Up to four PNG, JPEG or WebP images, 16 MB each. The first is your cover. Remove any private information.</small>
+          <div id="images"></div>
+          <p role="alert" id="image-error"></p>
+        </fieldset>
+        <fieldset>
+          <legend>Creator</legend>
+          <label>GitHub username<input name="github" required maxlength="40" autocomplete="username" placeholder="@alex" /><small>Use the account that will open the pull request.</small></label>
+          <label>Twitter / X handle (optional)<input name="twitter" maxlength="16" placeholder="@alexbuilds" /></label>
+        </fieldset>
+        <fieldset>
+          <legend>Release</legend>
+          <label>Download URL<input type="url" name="url" required placeholder="https://…/dist.tar.gz" />
+            <small id="archive-hint">Link to a public .zip or .tar.gz build. Exclude credentials and private connection files.</small>
+          </label>
+          <label>SHA-256<input name="hash" required pattern="[a-fA-F0-9]{64}" placeholder="Paste a checksum or choose a file below" /></label>
+          <label class="upload">Calculate from a local file<input name="archive" type="file" accept=".zip,.tgz,.gz,.t3ext" /></label>
+          <small>The archive stays on your device. Only its checksum goes into the listing.</small>
+        </fieldset>
+        <p role="alert" id="error"></p>
+        <button type="submit" class="btn primary" id="review">Review listing <ArrowRight /></button>
+        <div hidden id="handoff">
+          <h2>Open a pull request</h2>
+          <p id="destination"></p>
+          <p>Copy the JSON, open GitHub and paste it into the file editor. The filename is filled in for you. Propose the file and create a pull request.</p>
+          <div class="actions">
+            <button type="button" id="copy-listing" class="btn primary">Copy JSON</button>
+            <a class="btn" id="open-github" target="_blank" rel="noopener noreferrer">Open GitHub <ArrowUpRight /></a>
+            <a class="btn" id="download"><Download /> Download</a>
+          </div>
+          <small>Your screenshots and creator details will be public. The archive stays on your device.</small>
+          <p role="status" id="receipt"></p>
+        </div>
+      </div>
+      <aside>
+        <h2>Directory preview</h2>
+        <div class="card">
+          <div class="cover"><ImagePlus /><img alt="Cover preview" hidden /></div>
+          <div class="caption">
+            <h2><span id="preview-title">Your project</span><ArrowUpRight /></h2>
+            <p id="preview-text">A short description of your project.</p>
+            <div class="byline" id="preview-credit">Frontend · by @you</div>
+          </div>
+        </div>
+      </aside>
+    </form>
+    <noscript>Enable JavaScript to validate your listing and preview screenshots locally.</noscript>
   </div>
 </Layout>
+<script>
+  import "../lib/submit";
+</script>
+
+<style>
+  .submission { padding-block:24px 70px; }
+  form {display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:clamp(35px,7vw,110px);align-items:start;margin-top:46px}
+  fieldset{border:none;min-width:0;margin:0 0 30px;padding:0 0 28px;border-bottom:1px solid var(--line)}
+  legend, aside>h2,#handoff h2{padding:0;font-size:20px;font-weight:540;letter-spacing:-.03em;line-height:1.4}
+  label{display:grid;gap:7px;margin-top:18px;font-weight:500;font-size:14px}
+  input,select,textarea{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid var(--edge);background:var(--soft);border-radius:8px;padding:10px 12px;color:var(--ink);font:400 16px/1.45 "Geist Variable",sans-serif}
+  textarea{resize:vertical}
+  small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+  .upload{position:relative;display:flex;align-items:center;justify-content:center;border:1px dashed var(--edge);border-radius:8px;cursor:pointer;padding:14px;margin-bottom:9px}
+  .upload:focus-within{outline:2px solid var(--focus)}
+  .upload input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  aside{position:sticky;top:26px}
+  aside>h2{margin-bottom:18px}
+  .cover{display:grid;place-items:center;aspect-ratio:16/9;background:var(--soft);color:var(--muted);border-bottom:1px solid var(--line);position:relative}
+  .cover img{width:100%;height:100%;object-fit:cover;position:absolute}
+  :global(#images > div){display:flex;align-items:center;margin-top:12px;gap:10px}
+  :global(#images img){width:76px;height:54px;border-radius:5px;object-fit:cover}
+  :global(#images input){flex:1;min-width:0;background:var(--soft);border:1px solid var(--edge);border-radius:6px;padding:10px;font-size:15px}
+  [role="alert"]:not(:empty){color:var(--ink);margin:14px 0;font-size:14px}
+  button:disabled{opacity:.6;cursor:progress}
+  #handoff{display:grid;gap:14px;margin-top:20px;overflow-wrap:anywhere;font-size:14px}
+  .actions{flex-wrap:wrap}
+  @media(max-width:750px){form{display:flex;flex-direction:column;margin-top:30px}.fields,aside{width:100%}aside{position:static;order:-1}.card{max-width:420px}}
+</style>
