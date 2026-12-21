@@ -18,4 +18,4 @@
 - Submit a frontend: https://t3extensions.com/submit
 
 ## Current Listings
-- No community frontends listed yet. Submit one at https://t3extensions.com/submit.
+- [Classic](https://t3extensions.com/maria/classic) (agent guide: https://t3extensions.com/maria/classic/llms.txt): Experimental classic interface fork for T3 Code Nightly with matching Classic Dark theme.
