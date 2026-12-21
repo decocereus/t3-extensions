@@ -1,9 +1,9 @@
 ---
-import "@fontsource-variable/geist";
+import "@fontsource-variable/inter";
 import "@fontsource-variable/geist-mono";
 import "../styles/global.css";
 
-import { ArrowUpRight, Moon, Sun, SquareTerminal } from "@lucide/astro";
+import { Moon, Sun } from "@lucide/astro";
 
 interface Props {
   title: string;
@@ -18,7 +18,7 @@ const ogImage = "https://t3extensions.com/og.svg";
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -28,13 +28,14 @@ const ogImage = "https://t3extensions.com/og.svg";
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <script is:inline>
+      let saved = null;
       try {
-        if (localStorage.getItem("t3extensions-theme") === "light") {
-          document.documentElement.dataset.theme = "light";
-        }
+        saved = localStorage.getItem("t3extensions-theme");
       } catch {
-        // The theme switch still works for this page when storage is disabled.
+        // Storage can be blocked; fall back to the system setting.
       }
+      const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
     </script>
 
     <meta property="og:type" content="website" />
@@ -61,20 +62,13 @@ const ogImage = "https://t3extensions.com/og.svg";
           </svg>
           t3extensions
         </a>
-        <nav aria-label="Primary">
-          <a class="nav-directory" href="/" aria-current={path === "/" ? "page" : undefined}>Directory</a>
-          <a href="/docs" aria-current={path === "/docs" ? "page" : undefined}>Docs</a>
-          <a class="icon-link npm" href="https://www.npmjs.com/package/t3extensions" aria-label="CLI on npm" title="CLI on npm">
-            <SquareTerminal />
-          </a>
-          <button type="button" id="theme" class="icon-link" aria-label="Dark mode">
-            <Sun aria-hidden="true" />
-            <Moon aria-hidden="true" />
-          </button>
-          <a href="/submit" class="submit" aria-current={path === "/submit" ? "page" : undefined}>
-            Submit <ArrowUpRight aria-hidden="true" />
-          </a>
-        </nav>
+        <a class="navlink" href="/docs" aria-current={path === "/docs" ? "page" : undefined}>Docs</a>
+        <a class="navlink" href="https://github.com/decocereus/t3-extensions">GitHub</a>
+        <button type="button" id="theme" class="iconbtn" aria-label="Dark mode">
+          <Moon aria-hidden="true" />
+          <Sun aria-hidden="true" />
+        </button>
+        <a href="/submit" class="btn primary" aria-current={path === "/submit" ? "page" : undefined}>Submit</a>
       </div>
     </header>
     <main id="main">
@@ -82,11 +76,11 @@ const ogImage = "https://t3extensions.com/og.svg";
     </main>
     <footer>
       <div class="container footer-inner">
-        <span>Independent community project</span>
+        <span>Unofficial community project. Not affiliated with T3 Tools, Inc.</span>
         <div class="footer-links">
           <a href="/registry.json">registry.json</a>
           <a href="/llms.txt">llms.txt</a>
-          <a href="https://www.npmjs.com/package/t3extensions">npm <ArrowUpRight aria-hidden="true" /></a>
+          <a href="https://www.npmjs.com/package/t3extensions">npm</a>
         </div>
       </div>
     </footer>

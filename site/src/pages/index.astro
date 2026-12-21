@@ -1,5 +1,6 @@
 ---
-import { ArrowUpRight, Blocks, PanelsTopLeft, Search } from "@lucide/astro";
+import { Search } from "@lucide/astro";
+import Command from "../components/Command.astro";
 import CopyButton from "../components/CopyButton.astro";
 import Layout from "../layouts/Layout.astro";
 import ProductPreview from "../components/ProductPreview.astro";
@@ -23,18 +24,20 @@ const listings = [...registry.listings].sort((a, b) => Number(!!b.install.url) -
 ---
 
 <Layout
-  title="Extensions for T3 Code — t3extensions"
-  description="Browse community frontends and extensions for T3 Code. Preview tools, review permissions and find setup instructions."
+  title="Frontends and extensions for T3 Code — t3extensions"
+  description="Browse community frontends and extensions for T3 Code. See what each one changes, check what it can access and switch with one command."
   jsonLd={jsonLd}
 >
-  <section class="container directory" aria-labelledby="title">
-    <div class="intro">
-      <div>
-        <h1 id="title">Extensions for T3 Code</h1>
-        <p class="lead">Set up the CLI once. Then send your agent a frontend link.</p>
+  <div class="container">
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title">Frontends and extensions for T3&nbsp;Code</h1>
+      <p>Made by the community. Set up the CLI once, then switch frontends with one command or a link to your agent. Go back to stock any time.</p>
+      <div class="row">
+        <Command command="npx t3extensions up" />
+        <CopyButton text={setupPrompt} label="Copy agent setup" visible />
       </div>
-      <CopyButton text={setupPrompt} label="Copy agent setup" visible />
-    </div>
+    </section>
+
     <div class="controls">
       <div class="filters" role="group" aria-label="Filter by type">
         <button type="button" data-filter="all" aria-pressed="true">All</button>
@@ -50,20 +53,15 @@ const listings = [...registry.listings].sort((a, b) => Number(!!b.install.url) -
 
     <div class="results">
       {listings.map((item) => {
-        const Icon = item.kind === "frontend" ? PanelsTopLeft : Blocks;
         const terms = [item.name, item.slug, item.tagline, item.author.name, item.author.handle,
           item.author.twitter, item.kind, ...item.tags].join(" ").toLowerCase();
+        const by = item.author.twitter || item.author.handle;
+        const kind = item.install.type === "bundled" ? "included with the Shell" : item.kind;
         return (
-          <a class="card" href={`/${item.slug}`} data-kind={item.kind} data-search={terms}>
-            <ProductPreview item={item} compact />
-            <div class="caption">
-              <h2>{item.name}<ArrowUpRight /></h2>
-              <p>{item.tagline}</p>
-              <div class="byline"><Icon />{item.kind === "frontend" ? "Frontend" : "Extension"}
-                <span>·</span>
-                {item.install.type === "source" ? "Source only" : item.install.type === "bundled" ? "Included with Shell" : `by ${item.author.twitter || item.author.handle}`}
-              </div>
-            </div>
+          <a class="tile" href={`/${item.slug}`} data-kind={item.kind} data-search={terms}>
+            <div class="shot"><ProductPreview item={item} compact /></div>
+            <div class="cap"><b>{item.name}</b></div>
+            <div class="by">{by} · {kind}</div>
           </a>
         );
       })}
@@ -72,8 +70,12 @@ const listings = [...registry.listings].sort((a, b) => Number(!!b.install.url) -
     <div class="empty" hidden>
       No matching listings. <button type="button" data-reset>Clear filters</button>
     </div>
-    <p class="setup">Prefer the CLI? <a href="/docs">Read the setup guide <ArrowUpRight /></a></p>
-  </section>
+
+    <section class="cta">
+      <div><b>Made one?</b><p>Publish it from your terminal, or ask your agent to.</p></div>
+      <a class="btn" href="/submit">How to submit</a>
+    </section>
+  </div>
 </Layout>
 
 <script>

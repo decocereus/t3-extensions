@@ -1,21 +1,45 @@
 ---
-import { ArrowLeft, ArrowRight, ImagePlus, ArrowUpRight, Download } from "@lucide/astro";
+import { ArrowRight, ImagePlus, ArrowUpRight, Download } from "@lucide/astro";
+import Command from "../components/Command.astro";
+import CopyButton from "../components/CopyButton.astro";
 import Layout from "../layouts/Layout.astro";
 import { registry } from "../lib/registry";
 
 const slugs = registry.listings.map(item => item.slug);
+const publishPrompt = "Read https://t3extensions.com/publish.md and publish my frontend to t3extensions.";
 ---
 
 <Layout title="Submit a project — t3extensions" description="Preview and submit your T3 Code frontend or extension for review." path="/submit">
   <div class="container submission">
-    <a class="back-link" href="/"><ArrowLeft /> Directory</a>
-    <h1>Submit a project</h1>
-    <p class="lead">
-      Fastest path: tell your coding agent{" "}
-      <code>Read https://t3extensions.com/publish.md and publish my frontend.</code> or run{" "}
-      <code>npx t3extensions publish ./apps/web/dist</code> to pack, release, and open a PR
-      automatically. Prefer the browser? Use the form below.
-    </p>
+    <section class="page-head">
+      <h1>Submit a frontend or extension</h1>
+      <p>You need a public GitHub repo and one screenshot. The listing goes in as a pull request, and it shows up here once a maintainer merges it.</p>
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="How to submit">
+      <button type="button" role="tab" aria-selected="true" aria-controls="by-agent" id="tab-agent">Ask your agent</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="by-cli" id="tab-cli">CLI</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="by-web" id="tab-web">Website</button>
+    </div>
+
+    <section class="panel short" role="tabpanel" id="by-agent" aria-labelledby="tab-agent">
+      <p>Paste this into Claude Code, Codex or any agent working in your project's repo.</p>
+      <div class="big-prompt"><span>{publishPrompt}</span><CopyButton text={publishPrompt} label="Copy prompt" /></div>
+      <p class="muted">It follows <a href="/publish.md"><u>publish.md</u></a>: builds your frontend, packs it, creates a GitHub Release and opens the pull request with <code>gh</code>.</p>
+    </section>
+
+    <section class="panel short" role="tabpanel" id="by-cli" aria-labelledby="tab-cli" hidden>
+      <p>Run this from your project's folder. It needs <code>gh</code> signed in as you.</p>
+      <Command command="npx t3extensions publish ./apps/web/dist" />
+      <pre class="code-block"><code>npx t3extensions publish ./apps/web/dist \
+  --name "Your Frontend" \
+  --summary "What it adds, in one sentence." \
+  --t3-version "0.1.17" \
+  --screenshot ./preview.webp</code></pre>
+      <p class="muted">It checks <code>index.html</code>, packs the build, works out the SHA-256, creates a GitHub Release and opens the pull request. Add <code>--dry-run</code> to see the listing first.</p>
+    </section>
+
+    <section class="panel" role="tabpanel" id="by-web" aria-labelledby="tab-web" hidden>
     <form id="listing" data-slugs={JSON.stringify(slugs)}>
       <div class="fields">
         <fieldset>
@@ -83,35 +107,52 @@ const slugs = registry.listings.map(item => item.slug);
         </div>
       </aside>
     </form>
+    </section>
     <noscript>Enable JavaScript to validate your listing and preview screenshots locally.</noscript>
   </div>
 </Layout>
 <script>
   import "../lib/submit";
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]')];
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => {
+      for (const other of tabs) {
+        other.setAttribute("aria-selected", String(other === tab));
+        document.getElementById(other.getAttribute("aria-controls")!)!.hidden = other !== tab;
+      }
+    });
+  }
 </script>
 
 <style>
-  .submission { padding-block:24px 70px; }
-  form {display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:clamp(35px,7vw,110px);align-items:start;margin-top:46px}
-  fieldset{border:none;min-width:0;margin:0 0 30px;padding:0 0 28px;border-bottom:1px solid var(--line)}
-  legend, aside>h2,#handoff h2{padding:0;font-size:20px;font-weight:540;letter-spacing:-.03em;line-height:1.4}
-  label{display:grid;gap:7px;margin-top:18px;font-weight:500;font-size:14px}
-  input,select,textarea{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid var(--edge);background:var(--soft);border-radius:8px;padding:10px 12px;color:var(--ink);font:400 16px/1.45 "Geist Variable",sans-serif}
-  textarea{resize:vertical}
-  small{display:block;color:var(--muted);font-size:13px;font-weight:400}
-  .upload{position:relative;display:flex;align-items:center;justify-content:center;border:1px dashed var(--edge);border-radius:8px;cursor:pointer;padding:14px;margin-bottom:9px}
-  .upload:focus-within{outline:2px solid var(--focus)}
-  .upload input{position:absolute;inset:0;opacity:0;cursor:pointer}
-  aside{position:sticky;top:26px}
-  aside>h2{margin-bottom:18px}
-  .cover{display:grid;place-items:center;aspect-ratio:16/9;background:var(--soft);color:var(--muted);border-bottom:1px solid var(--line);position:relative}
-  .cover img{width:100%;height:100%;object-fit:cover;position:absolute}
-  :global(#images > div){display:flex;align-items:center;margin-top:12px;gap:10px}
-  :global(#images img){width:76px;height:54px;border-radius:5px;object-fit:cover}
-  :global(#images input){flex:1;min-width:0;background:var(--soft);border:1px solid var(--edge);border-radius:6px;padding:10px;font-size:15px}
-  [role="alert"]:not(:empty){color:var(--ink);margin:14px 0;font-size:14px}
-  button:disabled{opacity:.6;cursor:progress}
-  #handoff{display:grid;gap:14px;margin-top:20px;overflow-wrap:anywhere;font-size:14px}
-  .actions{flex-wrap:wrap}
-  @media(max-width:750px){form{display:flex;flex-direction:column;margin-top:30px}.fields,aside{width:100%}aside{position:static;order:-1}.card{max-width:420px}}
+  .submission { padding-bottom: 40px; }
+  .panel.short { max-width: 720px; }
+  form { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 64px; align-items: start; }
+  fieldset { min-width: 0; margin: 0 0 28px; padding: 0 0 28px; border: 0; border-bottom: 1px solid var(--border); }
+  legend, aside > h2, #handoff h2 { padding: 0; font-size: 15px; font-weight: 600; }
+  label { display: grid; gap: 6px; margin-top: 16px; font-size: 13px; font-weight: 500; }
+  input, select, textarea { width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: 400 14px/1.45 var(--sans); }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  textarea { resize: vertical; }
+  small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
+  .upload { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; padding: 16px; border: 1px dashed var(--input); border-radius: var(--radius); color: var(--muted); cursor: pointer; }
+  .upload:focus-within { outline: 2px solid var(--primary); }
+  .upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  aside { position: sticky; top: 24px; }
+  aside > h2 { margin-bottom: 14px; color: var(--muted); font-weight: 500; font-size: 13px; }
+  .card { display: block; }
+  .cover { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--sunken); color: var(--faint); }
+  .cover img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+  .caption { margin-top: 12px; }
+  .caption h2 { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; }
+  .caption h2 :global(svg) { display: none; }
+  .caption p { margin-top: 2px; color: var(--muted); font-size: 13.5px; }
+  .byline { margin-top: 6px; color: var(--muted); font-size: 13px; }
+  :global(#images > div) { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  :global(#images img) { width: 76px; height: 48px; border-radius: 5px; object-fit: cover; border: 1px solid var(--border); }
+  [role="alert"]:not(:empty) { margin: 12px 0; color: var(--fg); font-size: 13.5px; }
+  button:disabled { opacity: 0.6; cursor: progress; }
+  #handoff { display: grid; gap: 12px; margin-top: 20px; font-size: 14px; overflow-wrap: anywhere; }
+  #handoff .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  @media (max-width: 860px) { form { display: flex; flex-direction: column; gap: 32px; } aside { position: static; order: -1; width: 100%; max-width: 420px; } }
 </style>
