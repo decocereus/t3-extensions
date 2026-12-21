@@ -8,6 +8,11 @@
       "source": "/setup",
       "destination": "/setup.md",
       "permanent": false
+    },
+    {
+      "source": "/publish",
+      "destination": "/publish.md",
+      "permanent": false
     }
   ],
   "headers": [
@@ -19,9 +24,17 @@
       ]
     },
     {
-      "source": "/setup.md",
+      "source": "/(setup|publish).md",
       "headers": [
         { "key": "Content-Type", "value": "text/markdown; charset=utf-8" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Cache-Control", "value": "public, max-age=300" }
+      ]
+    },
+    {
+      "source": "/(.*)/llms.txt",
+      "headers": [
+        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
         { "key": "Access-Control-Allow-Origin", "value": "*" },
         { "key": "Cache-Control", "value": "public, max-age=300" }
       ]
@@ -30,6 +43,7 @@
       "source": "/llms.txt",
       "headers": [
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
         { "key": "Cache-Control", "value": "public, max-age=300" }
       ]
     }

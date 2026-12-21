@@ -1,0 +1,141 @@
+// Deterministic safety gate for community registry submission PRs.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import { validateListing } from "../registry/validate.mjs";
+
+const MAX_BYTES = 128 * 1024 * 1024;
+const FORBIDDEN = new Set(["studio-connect.json", ".env", ".env.local", ".env.production"]);
+
+function inspectArchive(archiveFile, expectedEntry) {
+  const lower = archiveFile.toLowerCase();
+  const isZip = lower.endsWith(".zip");
+  let entries = [];
+  if (isZip) {
+    const res = NodeChildProcess.spawnSync("unzip", ["-Z1", archiveFile], { encoding: "utf8" });
+    if (res.status !== 0) throw new Error(`Could not inspect zip archive: ${res.stderr}`);
+    entries = res.stdout.split(/\r?\n/).filter(Boolean);
+  } else {
+    const verbose = NodeChildProcess.spawnSync("tar", ["-tzvf", archiveFile], {
+      encoding: "utf8",
+    });
+    if (verbose.status !== 0) throw new Error(`Could not inspect tar archive: ${verbose.stderr}`);
+    for (const line of verbose.stdout.split(/\r?\n/)) {
+      if (line.startsWith("l") || line.startsWith("h")) {
+        throw new Error(`Archive contains forbidden link entry: ${line}`);
+      }
+    }
+    const list = NodeChildProcess.spawnSync("tar", ["-tzf", archiveFile], { encoding: "utf8" });
+    if (list.status !== 0) throw new Error(`Could not list tar entries: ${list.stderr}`);
+    entries = list.stdout.split(/\r?\n/).filter(Boolean);
+  }
+
+  let hasExpected = false;
+  for (const raw of entries) {
+    const cleaned = raw.replace(/\\/g, "/").replace(/^\.\//, "");
+    if (!cleaned) continue;
+    if (cleaned.startsWith("/") || cleaned.split("/").includes("..")) {
+      throw new Error(`Unsafe path in archive: ${raw}`);
+    }
+    const base = NodePath.posix.basename(cleaned);
+    if (FORBIDDEN.has(base) || base.startsWith(".env.")) {
+      throw new Error(`Archive contains forbidden private file: ${raw}`);
+    }
+    const parts = cleaned.split("/").filter(Boolean);
+    if (
+      (parts.length === 1 && parts[0] === expectedEntry) ||
+      (parts.length === 2 && parts[1] === expectedEntry) ||
+      (parts.length === 3 && parts[1] === "dist" && parts[2] === expectedEntry)
+    ) {
+      hasExpected = true;
+    }
+  }
+  if (!hasExpected) {
+    throw new Error(`Archive does not contain ${expectedEntry} at root or dist/.`);
+  }
+  return entries.length;
+}
+
+async function main() {
+  const prAuthor = (process.env.PR_AUTHOR ?? "").trim().toLowerCase();
+  const baseSha = process.env.BASE_SHA;
+  const headSha = process.env.HEAD_SHA;
+  if (!prAuthor || !baseSha || !headSha) {
+    throw new Error("Expected PR_AUTHOR, BASE_SHA, and HEAD_SHA environment variables.");
+  }
+
+  const diff = NodeChildProcess.spawnSync(
+    "git",
+    ["diff", "--name-only", `${baseSha}...${headSha}`],
+    {
+      encoding: "utf8",
+    },
+  );
+  if (diff.status !== 0) throw new Error(`git diff failed: ${diff.stderr}`);
+  const changed = diff.stdout.split(/\r?\n/).filter(Boolean);
+  if (changed.length === 0) throw new Error("No changed files in submission PR.");
+
+  const allowedPrefix = `registry/listings/${prAuthor}--`;
+  const unexpected = changed.filter(
+    (file) => !file.startsWith(allowedPrefix) || !file.endsWith(".json"),
+  );
+  if (unexpected.length > 0) {
+    throw new Error(
+      `Submission PRs by @${prAuthor} may only add or edit ${allowedPrefix}*.json. Unexpected files:\n${unexpected.join("\n")}`,
+    );
+  }
+
+  const tmp = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3ext-pr-check-"));
+  try {
+    for (const file of changed) {
+      const parsed = JSON.parse(NodeFS.readFileSync(file, "utf8"));
+      validateListing(parsed, file, { submission: true });
+      const [owner, slugName] = parsed.slug.split("/");
+      if (owner !== prAuthor) {
+        throw new Error(`${file}: slug owner "${owner}" does not match PR author "${prAuthor}".`);
+      }
+      const expectedFile = `registry/listings/${owner}--${slugName}.json`;
+      if (file !== expectedFile) {
+        throw new Error(`${file}: filename must match slug (${expectedFile}).`);
+      }
+
+      const response = await fetch(parsed.install.url, {
+        headers: { "user-agent": "t3extensions-registry-ci/1.0" },
+        redirect: "follow",
+      });
+      if (!response.ok) {
+        throw new Error(
+          `${file}: download failed with HTTP ${response.status} (${parsed.install.url}).`,
+        );
+      }
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) {
+        throw new Error(`${file}: archive size (${bytes.byteLength} bytes) is out of bounds.`);
+      }
+      const actualHash = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
+      if (actualHash !== parsed.install.sha256) {
+        throw new Error(
+          `${file}: SHA-256 mismatch.\nDeclared: ${parsed.install.sha256}\nActual:   ${actualHash}`,
+        );
+      }
+
+      const ext = parsed.install.url.toLowerCase().endsWith(".zip") ? ".zip" : ".tar.gz";
+      const archivePath = NodePath.join(tmp, `${owner}--${slugName}${ext}`);
+      NodeFS.writeFileSync(archivePath, bytes);
+      const expectedEntry = parsed.kind === "frontend" ? "index.html" : "plugin.json";
+      const fileCount = inspectArchive(archivePath, expectedEntry);
+      console.log(
+        `Verified ${parsed.slug}: ${fileCount} files, ${(bytes.byteLength / (1024 * 1024)).toFixed(2)} MB, SHA-256 matched.`,
+      );
+    }
+  } finally {
+    NodeFS.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+});

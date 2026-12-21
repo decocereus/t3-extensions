@@ -10,7 +10,12 @@ const slugs = registry.listings.map(item => item.slug);
   <div class="container submission">
     <a class="back-link" href="/"><ArrowLeft /> Directory</a>
     <h1>Submit a project</h1>
-    <p class="lead">Preview your listing here, then propose it in a public GitHub pull request.</p>
+    <p class="lead">
+      Fastest path: tell your coding agent{" "}
+      <code>Read https://t3extensions.com/publish.md and publish my frontend.</code> or run{" "}
+      <code>npx t3extensions publish ./apps/web/dist</code> to pack, release, and open a PR
+      automatically. Prefer the browser? Use the form below.
+    </p>
     <form id="listing" data-slugs={JSON.stringify(slugs)}>
       <div class="fields">
         <fieldset>

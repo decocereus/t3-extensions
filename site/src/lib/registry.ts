@@ -58,5 +58,5 @@ export const setupPrompt =
   "Read https://t3extensions.com/setup.md and set up T3 Extensions for me.";
 
 export function agentPrompt(item: RegistryListing) {
-  return `Read https://t3extensions.com/setup.md and install ${listingLink(item)} for me.`;
+  return `Set up https://t3extensions.com/${item.slug}/llms.txt for me.`;
 }

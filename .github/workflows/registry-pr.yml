@@ -1,0 +1,36 @@
+name: Registry Submission Check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "registry/listings/**"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-submission:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify listing ownership, schema, archive checksum, and safety
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/check-submission-pr.mjs
+
+      - name: Install Astro site dependencies and verify full site build
+        run: |
+          npm ci --prefix site --no-audit --no-fund
+          npm run site:build
