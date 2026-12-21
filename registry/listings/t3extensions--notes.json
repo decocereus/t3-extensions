@@ -10,7 +10,7 @@
     "handle": "@t3extensions",
     "url": "https://t3extensions.com"
   },
-  "repo": "https://github.com/decocereus/t3-extensions/tree/cabb4a9005d53844758fe3c4563998d9842ac19c/plugins/notes",
+  "repo": "https://github.com/decocereus/t3-extensions/tree/main/plugins/notes",
   "homepage": "https://t3extensions.com/t3extensions/notes",
   "trust": "web",
   "t3Versions": ["^0.1.17"],
