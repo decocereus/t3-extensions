@@ -1,15 +1,31 @@
-# Directory submissions
+# Decentralized namespace registry
 
-Use the [submission form](https://t3extensions.com/submit) to prepare one JSON file. It validates the listing and compresses up to four screenshots in your browser. The release archive stays on your device.
+Modeled after shadcn registries. Your frontend's source code, manifest JSON (`t3/<name>.json`), and release archive all live in **your own GitHub repository**.
 
-1. Sign in to GitHub with the username credited in the listing.
-2. Choose **Copy JSON** and **Open GitHub**. The editor opens on `main` with `registry/listings/owner--name.json` as the filename.
-3. Paste the JSON, propose the new file and open a pull request. GitHub may ask you to fork the repository first.
+## Zero-PR sharing
 
-The pull request is public, including screenshots, links and creator details. Remove private information before submitting. Never include a connection token or credentials.
+Run `npx t3extensions init ./apps/web/dist` in your repo to upload a GitHub Release on your repo and write `t3/<name>.json` matching [schema/frontend.json](https://t3extensions.com/schema/frontend.json). Anyone can install it immediately with:
 
-## Review
+```sh
+npx t3extensions install https://raw.githubusercontent.com/<owner>/<repo>/main/t3/<name>.json
+```
 
-Compare the GitHub author with the listing owner. Verify the source, archive checksum, permissions, compatibility and screenshot rights before merging. Review listing data as untrusted input. Do not run code from a submission just to inspect the listing.
+## One-time namespace registration
 
-Run `npm run registry:build` to validate the registry and generate the site data. The build writes embedded screenshots as static files and uses image paths in the public registry so the CLI does not download every image.
+To get short `@owner/name` installs and a directory page on [t3extensions.com](https://t3extensions.com), open one PR adding `registry/namespaces/<github-username>.json` matching [schema/namespace.json](https://t3extensions.com/schema/namespace.json):
+
+```json
+{
+  "$schema": "https://t3extensions.com/schema/namespace.json",
+  "namespace": "@alice",
+  "url": "https://raw.githubusercontent.com/alice/t3-frontends/main/t3/{name}.json",
+  "homepage": "https://github.com/alice/t3-frontends",
+  "items": ["focus"]
+}
+```
+
+Or run `npx t3extensions publish ./apps/web/dist` to open that PR automatically. Once merged, future releases only need `npx t3extensions init` in your own repo.
+
+## Build and verification
+
+`npm run registry:build` validates every file in `registry/namespaces/`, compiles `site/public/r/registries.json`, fetches each live manifest to generate `site/public/registry.json`, `site/src/data/registry.json`, and `llms.txt` guides.

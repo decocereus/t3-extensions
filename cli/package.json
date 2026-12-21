@@ -1,10 +1,11 @@
 {
   "name": "t3extensions",
-  "version": "0.5.0",
-  "description": "Install, switch, update, and publish custom frontends for T3 Code.",
+  "version": "0.6.0",
+  "description": "Decentralized custom frontend CLI and registry for T3 Code, modeled after shadcn registries.",
   "keywords": [
     "cli",
     "custom-frontend",
+    "registry",
     "t3-code",
     "t3code",
     "t3extensions"

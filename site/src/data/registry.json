@@ -1,6 +1,8 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "site": "https://t3extensions.com",
+  "registriesUrl": "https://t3extensions.com/r/registries.json",
   "generatedAt": "2026-12-21",
+  "registries": {},
   "listings": []
 }

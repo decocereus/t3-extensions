@@ -1,202 +1,87 @@
-import { validateListing } from "../../../registry/validate.mjs";
+import { validateNamespace } from "../../../registry/validate.mjs";
 import { copyText } from "./copy";
-import type { RegistryListing } from "./registry";
 
-const form = document.querySelector<HTMLFormElement>("#listing")!;
-const slugs = new Set<string>(JSON.parse(form.dataset.slugs!));
-const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
-const value = (name: string) => field(name).value.trim();
-const username = (name: string) => value(name).replace(/^@/, "");
-const pictures = document.querySelector<HTMLElement>("#images")!;
-const cover = document.querySelector<HTMLImageElement>(".cover img")!;
-const error = document.querySelector<HTMLElement>("#error")!;
-const handoff = document.querySelector<HTMLElement>("#handoff")!;
-const receipt = document.querySelector<HTMLElement>("#receipt")!;
-const download = document.querySelector<HTMLAnchorElement>("#download")!;
-const review = document.querySelector<HTMLButtonElement>("#review")!;
-const editor = document.querySelector<HTMLAnchorElement>("#open-github")!;
-const copy = document.querySelector<HTMLButtonElement>("#copy-listing")!;
-let json = "";
+const form = document.querySelector<HTMLFormElement>("#namespace-form");
+if (form) {
+  const existing = new Set<string>(JSON.parse(form.dataset.namespaces || "[]"));
+  const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+  const value = (name: string) => field(name).value.trim();
+  const username = () => value("github").replace(/^@/, "").toLowerCase();
+  const error = document.querySelector<HTMLElement>("#error")!;
+  const handoff = document.querySelector<HTMLElement>("#handoff")!;
+  const receipt = document.querySelector<HTMLElement>("#receipt")!;
+  const download = document.querySelector<HTMLAnchorElement>("#download")!;
+  const review = document.querySelector<HTMLButtonElement>("#review")!;
+  const editor = document.querySelector<HTMLAnchorElement>("#open-github")!;
+  const copy = document.querySelector<HTMLButtonElement>("#copy-listing")!;
+  let json = "";
 
-function refresh() {
-  if (json) URL.revokeObjectURL(download.href);
-  editor.removeAttribute("href");
-  json = "";
-  handoff.hidden = true;
-  review.hidden = false;
-  receipt.textContent = "";
-  error.textContent = "";
-  document.querySelector("#preview-title")!.textContent = value("project") || "Your frontend";
-  document.querySelector("#preview-text")!.textContent =
-    value("summary") || "A short description of your custom frontend.";
-  document.querySelector("#preview-credit")!.textContent =
-    `Frontend · by @${username("twitter") || username("github") || "you"}`;
-  const first = pictures.querySelector("img");
-  cover.hidden = !first;
-  if (first) cover.src = first.src;
-}
-
-form.addEventListener("input", refresh);
-
-async function addImage(file: File) {
-  if (
-    !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
-    file.size > 16 * 1024 ** 2
-  ) {
-    throw new Error("Choose a PNG, JPEG or WebP up to 16 MB.");
+  function parseItems() {
+    return value("items")
+      .split(",")
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean);
   }
-  const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement("canvas");
-  const scale = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const image = document.createElement("img");
-  image.alt = "";
-  for (const quality of [0.88, 0.72, 0.55, 0.38]) {
-    const data = canvas.toDataURL("image/webp", quality);
-    image.src = data.startsWith("data:image/webp;")
-      ? data
-      : canvas.toDataURL("image/jpeg", quality);
-    if (image.src.length < 220000) break;
+
+  function refresh() {
+    if (json) URL.revokeObjectURL(download.href);
+    editor.removeAttribute("href");
+    json = "";
+    handoff.hidden = true;
+    review.hidden = false;
+    receipt.textContent = "";
+    error.textContent = "";
+
+    const handle = username() || "you";
+    const items = parseItems();
+    const firstItems = items.length ? items : ["focus"];
+    document.querySelector("#preview-namespace")!.textContent = `@${handle}`;
+    document.querySelector("#preview-commands")!.textContent = firstItems
+      .map((item) => `npx t3extensions install @${handle}/${item}`)
+      .join("\n");
   }
-  const row = document.createElement("div");
-  const alt = document.createElement("input");
-  alt.placeholder = "Describe this image";
-  alt.setAttribute("aria-label", "Screenshot description");
-  alt.maxLength = 250;
-  const remove = document.createElement("button");
-  remove.type = "button";
-  remove.textContent = "Remove";
-  remove.onclick = () => {
-    row.remove();
+
+  form.addEventListener("input", refresh);
+
+  form.onsubmit = (event) => {
+    event.preventDefault();
     refresh();
-  };
-  row.append(image, alt, remove);
-  pictures.append(row);
-}
+    try {
+      const owner = username();
+      if (!owner) throw new Error("Enter your GitHub username.");
+      const namespace = `@${owner}`;
+      const items = parseItems();
+      const homepage = value("homepage");
+      const entry = {
+        $schema: "https://t3extensions.com/schema/namespace.json",
+        namespace,
+        url: value("url"),
+        ...(homepage ? { homepage } : {}),
+        items,
+      };
+      validateNamespace(entry, `${owner}.json`);
 
-const images = field("images");
-images.onchange = async () => {
-  const message = document.querySelector("#image-error")!;
-  message.textContent = "";
-  images.disabled = true;
-  try {
-    for (const file of images.files ?? []) {
-      if (pictures.childElementCount === 4)
-        throw new Error("Remove a screenshot before adding another.");
-      await addImage(file);
+      json = JSON.stringify(entry, null, 2) + "\n";
+      const filename = `${owner}.json`;
+      download.download = filename;
+      download.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      document.querySelector("#destination")!.textContent = existing.has(namespace)
+        ? `Updating existing namespace ${namespace} (registry/namespaces/${filename}).`
+        : `Registering ${namespace} -> registry/namespaces/${filename}.`;
+      const url = new URL("https://github.com/decocereus/t3-extensions/new/main");
+      url.searchParams.set("filename", `registry/namespaces/${filename}`);
+      editor.href = url.href;
+      handoff.hidden = false;
+      review.hidden = true;
+      copy.focus();
+    } catch (cause) {
+      error.textContent = cause instanceof Error ? cause.message : "Review the namespace fields.";
     }
-  } catch (cause) {
-    message.textContent = cause instanceof Error ? cause.message : "Could not read that image.";
-  } finally {
-    images.value = "";
-    images.disabled = false;
-    refresh();
-  }
-};
-
-const archive = field("archive");
-archive.onchange = async () => {
-  const file = archive.files?.[0];
-  if (!file) return;
-  archive.disabled = true;
-  field("hash").disabled = true;
-  field("hash").value = "";
-  try {
-    if (!file.size || file.size > 128 * 1024 ** 2)
-      throw new Error("Use a non-empty archive up to 128 MB.");
-    const bytes = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-    field("hash").value = Array.from(new Uint8Array(bytes), (b) =>
-      b.toString(16).padStart(2, "0"),
-    ).join("");
-  } catch (cause) {
-    error.textContent =
-      cause instanceof Error ? cause.message : "Could not calculate the checksum.";
-  } finally {
-    archive.disabled = false;
-    field("hash").disabled = false;
-    archive.value = "";
-  }
-};
-
-function listing() {
-  const github = username("github");
-  const twitter = username("twitter");
-  const name = value("project");
-  const id = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  const slug = github.toLowerCase() + "/" + id;
-  if (!id) throw new Error("Include a letter or number in your project name.");
-  if (slugs.has(slug)) throw new Error("That project already exists. Choose another name.");
-  const url = value("url");
-  if (!/\.(zip|tgz|tar\.gz)$/i.test(new URL(url).pathname)) {
-    throw new Error("Link directly to a .zip or .tar.gz archive.");
-  }
-  const screenshots = Array.from(pictures.children, (row, i) => ({
-    src: row.querySelector("img")!.src,
-    alt: row.querySelector("input")!.value.trim() || `${name} screenshot ${i + 1}`,
-  }));
-  const result: RegistryListing = {
-    slug,
-    name,
-    kind: "frontend",
-    tagline: value("summary"),
-    description: value("summary"),
-    repo: value("repo"),
-    author: {
-      name: github,
-      handle: "@" + github,
-      url: "https://github.com/" + github,
-      ...(twitter && { twitter: "@" + twitter }),
-    },
-    t3Versions: [value("version")],
-    trust: "frontend",
-    tags: ["frontend"],
-    install: {
-      type: url.includes("github.com/") ? "github-release" : "url",
-      url,
-      sha256: value("hash").toLowerCase(),
-    },
-    screenshots,
-    highlights: [],
-    featured: false,
-    verified: false,
-    updatedAt: new Date().toISOString().slice(0, 10),
   };
-  validateListing(result, "Listing", { submission: true });
-  return result;
+
+  copy.addEventListener("click", async () => {
+    if (await copyText(json)) {
+      receipt.textContent = "Copied. Paste the JSON into GitHub's file editor.";
+    }
+  });
 }
-
-form.onsubmit = (event) => {
-  event.preventDefault();
-  refresh();
-  if (images.disabled || archive.disabled) {
-    error.textContent = "Wait for the files to finish processing.";
-    return;
-  }
-  try {
-    const item = listing();
-    json = JSON.stringify({ $schema: "../schema.json", ...item }, null, 2);
-    download.download = item.slug.replace("/", "--") + ".json";
-    download.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-    document.querySelector("#destination")!.textContent =
-      `Proposed link: t3extensions.com/${item.slug}. Check your preview and credit before submitting.`;
-    const url = new URL("https://github.com/decocereus/t3-extensions/new/main");
-    url.searchParams.set("filename", `registry/listings/${download.download}`);
-    editor.href = url.href;
-    handoff.hidden = false;
-    review.hidden = true;
-    copy.focus();
-  } catch (cause) {
-    error.textContent = cause instanceof Error ? cause.message : "Review the listing fields.";
-  }
-};
-
-copy.addEventListener("click", async () => {
-  if (await copyText(json))
-    receipt.textContent = "Copied. Paste the JSON into GitHub’s file editor.";
-});

@@ -8,18 +8,18 @@ import Layout from "../layouts/Layout.astro";
 
 <Layout
   title="Documentation — t3extensions"
-  description="How to install, switch, update, roll back, and publish custom T3 Code frontends with npx t3extensions."
+  description="How to install, switch, update, roll back, and publish custom T3 Code frontends with the decentralized t3extensions registry and CLI."
   path="/docs"
 >
   <div class="container prose-wrap">
     <a href="/" class="back-link"><ArrowLeft /> Back to directory</a>
     <h1>Set up a custom T3 Code frontend</h1>
-    <p>Works with T3 Code desktop and Node.js 18 or newer. No background server is required.</p>
+    <p>Works with T3 Code desktop and Node.js 18 or newer. No background server is required. Modeled after shadcn registries: every author hosts their own manifest and release archive in their own repo.</p>
 
     <h2>With an agent (one line)</h2>
     <ol>
       <li>Copy the setup line from any listing page (<code>Set up https://t3extensions.com/owner/name/llms.txt for me.</code>) or copy the general setup line below and paste it into your T3 Code agent.</li>
-      <li>Your agent checks the source and asks for your confirmation, then runs <code>npx t3extensions install</code> to download the verified build into <code>~/.t3-extensions/active</code>.</li>
+      <li>Your agent inspects the manifest, shows the source repo and tested T3 version, and asks for your confirmation before running <code>npx t3extensions install</code>.</li>
       <li>First time only: open <strong>View → Use Custom Frontend</strong> in T3 Code, paste <code>~/.t3-extensions/active</code>, and click <strong>Trust and Use</strong>.</li>
       <li>Switching frontends, updating, or rolling back later updates that same folder and T3 Code reloads automatically.</li>
     </ol>
@@ -27,66 +27,72 @@ import Layout from "../layouts/Layout.astro";
     <pre class="code-block"><code>{setupPrompt}</code></pre>
 
     <h2>With the CLI</h2>
-    <Command command="npx t3extensions install https://t3extensions.com/owner/name" />
+    <p>Install directly from any author's manifest URL (zero central registry approval required) or by registered <code>@owner/name</code> shorthand:</p>
+    <Command command="npx t3extensions install https://raw.githubusercontent.com/owner/repo/main/t3/name.json" />
+    <Command command="npx t3extensions install @owner/name" />
     <Command command="npx t3extensions path" />
-    <p>You can also activate any direct HTTPS archive URL or local <code>apps/web/dist</code> build folder:</p>
-    <pre class="code-block"><code>npx t3extensions use https://example.com/dist.tar.gz --sha256 &lt;hash&gt;
+    <p>Add private or team namespaces in <code>~/.t3-extensions/config.json</code>, or activate any direct archive URL or local <code>apps/web/dist</code> folder:</p>
+    <pre class="code-block"><code>npx t3extensions registry add @team https://internal.example.com/t3/&#123;name&#125;.json
+npx t3extensions install @team/workspace
 npx t3extensions use ./apps/web/dist</code></pre>
 
     <h2>Publish your own custom frontend</h2>
-    <p>T3 Code desktop only loads custom frontends from a local folder or signed localhost server. To publish yours so anyone can install it with one line:</p>
+    <p>Your code, manifest (<code>t3/&lt;name&gt;.json</code>), and GitHub Release all stay in <strong>your own repo</strong>:</p>
     <ol>
       <li>Build <code>apps/web/dist</code> from a matching T3 release tag with <code>cd apps/web &amp;&amp; VITE_HTTP_URL= VITE_WS_URL= vp build</code>.</li>
-      <li>Run <code>npx t3extensions publish ./apps/web/dist</code> (or tell your agent <code>Read https://t3extensions.com/publish.md and publish my frontend.</code>).</li>
-      <li>Once the PR merges, your directory page and <code>https://t3extensions.com/&lt;owner&gt;/&lt;name&gt;/llms.txt</code> go live automatically.</li>
+      <li>Run <code>npx t3extensions init ./apps/web/dist</code> (or tell your agent <code>Read https://t3extensions.com/publish.md and publish my frontend.</code>). Commit and push <code>t3/&lt;name&gt;.json</code>. Users can install it immediately by raw URL.</li>
+      <li>Optional: run <code>npx t3extensions publish ./apps/web/dist</code> once to register your <code>@github-username</code> namespace in <a href="/r/registries.json"><code>/r/registries.json</code></a>. Future releases only need <code>init</code> + <code>git push</code> in your own repo.</li>
     </ol>
+
+    <h2>Public schemas &amp; index</h2>
+    <ul>
+      <li>Frontend manifest schema: <a href="/schema/frontend.json"><code>https://t3extensions.com/schema/frontend.json</code></a></li>
+      <li>Namespace registration schema: <a href="/schema/namespace.json"><code>https://t3extensions.com/schema/namespace.json</code></a></li>
+      <li>Namespace map: <a href="/r/registries.json"><code>https://t3extensions.com/r/registries.json</code></a></li>
+    </ul>
 
     <h2>CLI command reference</h2>
     <table class="meta-table">
       <tbody>
         <tr>
           <th><code>t3ext install &lt;target&gt;</code></th>
-          <td>Install a verified <code>t3extensions.com</code> listing link or <code>owner/name</code> slug into <code>~/.t3-extensions/active</code>.</td>
+          <td>Install a frontend from <code>@owner/name</code>, a direct HTTPS <code>t3frontend.json</code> URL, or a <code>t3extensions.com</code> listing link into <code>~/.t3-extensions/active</code>.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext init &lt;dir&gt;</code></th>
+          <td>Pack a build, upload a GitHub Release to your repo, and write <code>t3/&lt;name&gt;.json</code> for immediate URL installs with no central PR.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext publish &lt;dir&gt;</code></th>
+          <td>Run <code>init</code> plus open a one-time PR registering <code>registry/namespaces/&lt;owner&gt;.json</code> on <code>decocereus/t3-extensions</code>.</td>
+        </tr>
+        <tr>
+          <th><code>t3ext registry &lt;list|add|remove&gt;</code></th>
+          <td>Manage local or private <code>@namespace</code> URL templates in <code>~/.t3-extensions/config.json</code>.</td>
         </tr>
         <tr>
           <th><code>t3ext use &lt;target&gt;</code></th>
-          <td>Activate a registry slug, HTTPS <code>.tar.gz</code>/<code>.zip</code> archive URL, or local build folder.</td>
+          <td>Activate a manifest, HTTPS <code>.tar.gz</code>/<code>.zip</code> archive URL, or local build folder.</td>
         </tr>
         <tr>
           <th><code>t3ext update</code></th>
-          <td>Check (<code>--check</code>) or install the latest compatible build for the active frontend, backing up the current build for rollback.</td>
+          <td>Check (<code>--check</code>) or pull the latest compatible build directly from the active frontend's manifest URL, backing up the current build for rollback.</td>
         </tr>
         <tr>
           <th><code>t3ext rollback</code></th>
           <td>Restore the previous frontend backup and reload T3 Code.</td>
         </tr>
         <tr>
-          <th><code>t3ext publish &lt;dir&gt;</code></th>
-          <td>Pack a custom frontend, upload a GitHub Release, and open a submission PR on <code>decocereus/t3-extensions</code>.</td>
+          <th><code>t3ext list</code> / <code>search &lt;q&gt;</code></th>
+          <td>Browse or search indexed frontends from <code>https://t3extensions.com/registry.json</code>.</td>
         </tr>
         <tr>
-          <th><code>t3ext list</code></th>
-          <td>List all frontends from <code>https://t3extensions.com/registry.json</code>.</td>
+          <th><code>t3ext info &lt;target&gt;</code></th>
+          <td>Inspect source repo, author, tested T3 versions, and manifest URL for any <code>@owner/name</code> or manifest URL.</td>
         </tr>
         <tr>
-          <th><code>t3ext search &lt;q&gt;</code></th>
-          <td>Search frontends by slug, name, tag, or author.</td>
-        </tr>
-        <tr>
-          <th><code>t3ext info &lt;slug&gt;</code></th>
-          <td>Show source repo, author, tested T3 versions, and install command.</td>
-        </tr>
-        <tr>
-          <th><code>t3ext path</code></th>
-          <td>Print the absolute watched folder path (<code>~/.t3-extensions/active</code>).</td>
-        </tr>
-        <tr>
-          <th><code>t3ext status</code></th>
-          <td>Show active frontend, rollback backup, detected T3 version, and storage paths.</td>
-        </tr>
-        <tr>
-          <th><code>t3ext reset</code></th>
-          <td>Clear the active custom frontend folder.</td>
+          <th><code>t3ext path</code> / <code>status</code> / <code>reset</code></th>
+          <td>Print <code>~/.t3-extensions/active</code>, inspect current state, or clear the active folder.</td>
         </tr>
       </tbody>
     </table>

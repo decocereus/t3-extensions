@@ -4,6 +4,7 @@ import {
   runInfo,
   runInstall,
   runList,
+  runRegistry,
   runReset,
   runRollback,
   runStatus,
@@ -11,26 +12,29 @@ import {
   runUse,
 } from "../src/commands.mjs";
 import { resolvePaths } from "../src/paths.mjs";
-import { runPublish } from "../src/publish.mjs";
+import { runInit, runPublish } from "../src/publish.mjs";
 
-const HELP = `t3extensions (alias: t3ext) - Custom frontends for T3 Code
+const HELP = `t3extensions (alias: t3ext) - Decentralized custom frontends for T3 Code
 
 Usage:
-  npx t3extensions install <listing-link | owner/name> [--sha256 <hex>]
-  npx t3extensions use <owner/name | https-archive-url | local-dir> [--sha256 <hex>]
+  npx t3extensions install <@owner/name | https://.../t3frontend.json | listing-link> [--sha256 <hex>]
+  npx t3extensions use <@owner/name | manifest-url | archive-url | local-dir> [--sha256 <hex>]
   npx t3extensions update [--check] [--force] [--json]
   npx t3extensions rollback [--json]
-  npx t3extensions publish <dist-dir | archive> --name <name> --summary <text> --t3-version <ver> --screenshot <webp|jpg|url> [--dry-run]
+  npx t3extensions registry <list | add @ns https://.../{name}.json | remove @ns> [--json]
+  npx t3extensions init <dist-dir | archive> --title <title> --summary <text> --t3-version <ver> --screenshot <webp|jpg|url> [--out t3/name.json] [--dry-run]
+  npx t3extensions publish <dist-dir | archive> --title <title> --summary <text> --t3-version <ver> --screenshot <webp|jpg|url> [--dry-run]
   npx t3extensions list [--json]
   npx t3extensions search <query> [--json]
-  npx t3extensions info <listing-link | owner/name> [--json]
+  npx t3extensions info <@owner/name | manifest-url | listing-link> [--json]
   npx t3extensions path
   npx t3extensions status [--json]
   npx t3extensions reset
 
 Environment:
-  T3EXT_HOME          Override local storage directory (default: ~/.t3-extensions)
-  T3EXT_REGISTRY_URL  Override registry URL (default: https://t3extensions.com/registry.json)
+  T3EXT_HOME            Override local storage directory (default: ~/.t3-extensions)
+  T3EXT_REGISTRIES_URL  Override namespace map URL (default: https://t3extensions.com/r/registries.json)
+  T3EXT_REGISTRY_URL    Override directory index URL (default: https://t3extensions.com/registry.json)
 `;
 
 async function main() {
@@ -42,8 +46,8 @@ async function main() {
       sha256: { type: "string" },
       check: { type: "boolean", default: false },
       force: { type: "boolean", default: false },
+      title: { type: "string" },
       name: { type: "string" },
-      slug: { type: "string" },
       summary: { type: "string" },
       description: { type: "string" },
       repo: { type: "string" },
@@ -54,6 +58,9 @@ async function main() {
       "author-name": { type: "string" },
       twitter: { type: "string" },
       url: { type: "string" },
+      "namespace-url": { type: "string" },
+      out: { type: "string" },
+      branch: { type: "string" },
       tag: { type: "string" },
       "dry-run": { type: "boolean", default: false },
     },
@@ -76,8 +83,8 @@ async function main() {
       await runInstall({ target: rest[0], sha256: values.sha256 });
       return;
     case "info":
-      if (!rest[0]) throw new Error("Usage: t3ext info <owner/name>");
-      await runInfo({ slug: rest[0], json: values.json });
+      if (!rest[0]) throw new Error("Usage: t3ext info <@owner/name | manifest-url>");
+      await runInfo({ target: rest[0], json: values.json });
       return;
     case "use":
       await runUse({ target: rest[0], sha256: values.sha256 });
@@ -88,11 +95,16 @@ async function main() {
     case "rollback":
       runRollback({ json: values.json });
       return;
-    case "publish":
-      await runPublish({
+    case "registry":
+      runRegistry({ action: rest[0], namespace: rest[1], template: rest[2], json: values.json });
+      return;
+    case "init":
+    case "publish": {
+      const fn = command === "init" ? runInit : runPublish;
+      await fn({
         target: rest[0],
-        name: values.name,
-        slug: values.slug,
+        title: values.title ?? values.name,
+        name: values.name && values.title ? values.name : undefined,
         summary: values.summary,
         description: values.description,
         repo: values.repo,
@@ -103,10 +115,14 @@ async function main() {
         authorName: values["author-name"],
         twitter: values.twitter,
         releaseUrl: values.url,
+        namespaceUrl: values["namespace-url"],
+        outFile: values.out,
+        branch: values.branch,
         releaseTag: values.tag,
         dryRun: values["dry-run"],
       });
       return;
+    }
     case "status":
       runStatus({ json: values.json });
       return;

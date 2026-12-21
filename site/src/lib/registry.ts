@@ -2,8 +2,12 @@ import registryData from "../data/registry.json";
 
 export interface RegistryListing {
   slug: string;
+  ref: string;
+  namespace: string;
+  manifestUrl: string;
   kind: "frontend";
   name: string;
+  title: string;
   tagline: string;
   description: string;
   author: {
@@ -25,21 +29,21 @@ export interface RegistryListing {
   };
   highlights: string[];
   screenshots: { src: string; alt: string }[];
-  featured: boolean;
-  verified: boolean;
   updatedAt: string;
 }
 
 export const registry = registryData as {
   schemaVersion: number;
   site: string;
+  registriesUrl: string;
   generatedAt: string;
+  registries: Record<string, string>;
   listings: RegistryListing[];
 };
 
 export function installCommand(item: RegistryListing): string | null {
   if (item.install.type === "llms" || !item.install.url) return null;
-  return `npx t3extensions install ${item.slug}`;
+  return `npx t3extensions install ${item.ref}`;
 }
 
 export function listingLink(item: RegistryListing) {

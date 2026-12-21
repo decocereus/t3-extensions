@@ -1,29 +1,54 @@
 # t3extensions
 
-Install, switch, update, and publish custom frontends for T3 Code. Requires Node.js 18+.
+Decentralized custom frontend registry CLI for T3 Code, modeled after shadcn registries. Zero runtime dependencies, Node.js 18+.
 
-## Usage
+## Install a custom frontend
 
 ```sh
-# Install a listed custom frontend into ~/.t3-extensions/active
-npx t3extensions install https://t3extensions.com/owner/name
+# Install directly from any author's manifest URL (no central registry required)
+npx t3extensions install https://raw.githubusercontent.com/owner/repo/main/t3/my-ui.json
 
-# Or use a direct HTTPS archive URL or local apps/web/dist folder
+# Install a registered namespace frontend
+npx t3extensions install @owner/name
+
+# Register a private or team namespace in ~/.t3-extensions/config.json
+npx t3extensions registry add @team https://internal.example.com/t3/{name}.json
+npx t3extensions install @team/my-ui
+
+# Or activate any direct archive URL or local apps/web/dist folder
 npx t3extensions use https://example.com/dist.tar.gz --sha256 <hex>
 npx t3extensions use ./apps/web/dist
 
 # Print the watched folder path for T3 Code -> View -> Use Custom Frontend...
 npx t3extensions path
+```
 
-# Check for updates, update, or roll back
+## Update and roll back
+
+```sh
 npx t3extensions update --check
 npx t3extensions update
 npx t3extensions rollback
+```
 
-# Publish your own custom frontend to t3extensions.com
-npx t3extensions publish ./apps/web/dist \
-  --name "My Frontend" \
+## Publish your own frontend
+
+Your frontend's code, manifest (`t3/<name>.json`), and release archive all live in **your own GitHub repo**.
+
+```sh
+# 1. Build dist.tar.gz, upload a GitHub Release to your repo, and write t3/<name>.json
+#    Users can install it immediately by raw URL with zero central PR.
+npx t3extensions init ./apps/web/dist \
+  --title "My Frontend" \
   --summary "Short description." \
-  --t3-version 0.1.17 \
+  --t3-version 0.1.18 \
+  --screenshot ./preview.webp
+
+# 2. Optional one-time PR to register @your-github on t3extensions.com
+#    Future updates only need `init` in your own repo.
+npx t3extensions publish ./apps/web/dist \
+  --title "My Frontend" \
+  --summary "Short description." \
+  --t3-version 0.1.18 \
   --screenshot ./preview.webp
 ```

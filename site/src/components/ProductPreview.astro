@@ -34,8 +34,8 @@ const screenshot = item.screenshots[0];
   </div>
 ) : (
   <div class:list={["preview-fallback", { compact }]}>
-    <span class="preview-slug">{item.slug}</span>
-    <strong>{item.name}</strong>
+    <span class="preview-slug">{item.ref}</span>
+    <strong>{item.title}</strong>
     <span class="preview-ver">T3 Code {item.t3Versions[0]}</span>
   </div>
 )}

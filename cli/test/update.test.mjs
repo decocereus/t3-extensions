@@ -5,7 +5,7 @@ import * as NodeHTTP from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import test from "node:test";
-import { validateListing } from "../../registry/validate.mjs";
+import { validateFrontendManifest } from "../../registry/validate.mjs";
 import { sha256File } from "../src/archive.mjs";
 import { runInstall, runRollback, runUpdate } from "../src/commands.mjs";
 
@@ -27,7 +27,7 @@ function makeBundle(dir, name, html) {
   return { archive, sha256: sha256File(archive) };
 }
 
-test("update, rollback, and T3-version build matching", async (t) => {
+test("update pulls directly from author manifest, matches T3-version builds, and rolls back", async (t) => {
   const dir = tempDir(t);
   const home = NodePath.join(dir, "home");
 
@@ -38,45 +38,49 @@ test("update, rollback, and T3-version build matching", async (t) => {
   let phase = 1;
   let baseUrl = "";
   const server = NodeHTTP.createServer((req, res) => {
-    if (req.url === "/registry.json") {
-      const listing =
+    if (req.url === "/r/registries.json") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ "@demo": `${baseUrl}/t3/{name}.json` }));
+      return;
+    }
+    if (req.url === "/t3/app.json") {
+      const manifest =
         phase === 1
           ? {
-              slug: "demo/app",
-              kind: "frontend",
-              name: "Demo App",
+              $schema: "https://t3extensions.com/schema/frontend.json",
+              name: "app",
+              title: "Demo App",
               tagline: "Demo custom frontend",
               description: "Demo custom frontend description.",
-              trust: "frontend",
               repo: "https://github.com/demo/app",
               t3Versions: ["0.1.17"],
               tags: ["demo"],
               author: { name: "Demo", handle: "@demo" },
               install: { type: "url", url: `${baseUrl}/v1.tar.gz`, sha256: v1.sha256 },
+              screenshots: [{ src: "https://example.com/cover.webp", alt: "Cover" }],
               updatedAt: "2026-12-21",
             }
           : phase === 2
             ? {
-                slug: "demo/app",
-                kind: "frontend",
-                name: "Demo App",
+                $schema: "https://t3extensions.com/schema/frontend.json",
+                name: "app",
+                title: "Demo App",
                 tagline: "Demo custom frontend",
                 description: "Demo custom frontend description.",
-                trust: "frontend",
                 repo: "https://github.com/demo/app",
                 t3Versions: ["0.1.18"],
                 tags: ["demo"],
                 author: { name: "Demo", handle: "@demo" },
                 install: { type: "url", url: `${baseUrl}/v2.tar.gz`, sha256: v2.sha256 },
+                screenshots: [{ src: "https://example.com/cover.webp", alt: "Cover" }],
                 updatedAt: "2026-12-21",
               }
             : {
-                slug: "demo/app",
-                kind: "frontend",
-                name: "Demo App",
+                $schema: "https://t3extensions.com/schema/frontend.json",
+                name: "app",
+                title: "Demo App",
                 tagline: "Demo custom frontend",
                 description: "Demo custom frontend description.",
-                trust: "frontend",
                 repo: "https://github.com/demo/app",
                 t3Versions: ["0.1.18", "0.1.17"],
                 tags: ["demo"],
@@ -90,10 +94,11 @@ test("update, rollback, and T3-version build matching", async (t) => {
                     "0.1.17": { url: `${baseUrl}/v2-match.tar.gz`, sha256: v2Match.sha256 },
                   },
                 },
+                screenshots: [{ src: "https://example.com/cover.webp", alt: "Cover" }],
                 updatedAt: "2026-12-21",
               };
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ schemaVersion: 1, listings: [listing] }));
+      res.end(JSON.stringify(manifest));
       return;
     }
     const map = {
@@ -116,19 +121,17 @@ test("update, rollback, and T3-version build matching", async (t) => {
   const env = {
     ...process.env,
     T3EXT_HOME: home,
-    T3EXT_REGISTRY_URL: `${baseUrl}/registry.json`,
+    T3EXT_REGISTRIES_URL: `${baseUrl}/r/registries.json`,
     T3_VERSION: "0.1.17",
   };
 
   assert.doesNotThrow(() =>
-    validateListing(
+    validateFrontendManifest(
       {
-        slug: "demo/app",
-        kind: "frontend",
-        name: "Demo App",
+        name: "app",
+        title: "Demo App",
         tagline: "Demo custom frontend",
         description: "Demo custom frontend description.",
-        trust: "frontend",
         repo: "https://github.com/demo/app",
         t3Versions: ["0.1.18", "0.1.17"],
         tags: ["demo"],
@@ -142,12 +145,13 @@ test("update, rollback, and T3-version build matching", async (t) => {
         screenshots: [{ src: "https://example.com/cover.webp", alt: "Cover" }],
         updatedAt: "2026-12-21",
       },
-      "demo--app.json",
-      { submission: true },
+      "app.json",
+      { owner: "demo", submission: true },
     ),
   );
 
-  await runInstall({ target: "demo/app", env, out: () => {}, warn: () => {} });
+  // Install via @demo/app namespace -> saves manifestUrl so future updates hit author's manifest directly
+  await runInstall({ target: "@demo/app", env, out: () => {}, warn: () => {} });
   assert.equal(
     NodeFS.readFileSync(NodePath.join(home, "active/index.html"), "utf8"),
     "<!doctype html><h1>V1</h1>",

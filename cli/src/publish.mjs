@@ -6,7 +6,7 @@ import { sha256File } from "./archive.mjs";
 
 const REGISTRY_REPO = "decocereus/t3-extensions";
 const FORBIDDEN_FILES = new Set(["studio-connect.json", ".env", ".env.local", ".env.production"]);
-const SLUG_PART = /^[a-z0-9][a-z0-9.-]{0,63}$/;
+const ITEM_NAME = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 const GITHUB_USER = /^[a-z0-9][a-z0-9-]{0,38}$/i;
 
 function runCmd(cmd, args, { cwd, allowFail = false } = {}) {
@@ -45,10 +45,8 @@ function parseGitHubRepoUrl(remoteUrl) {
   return null;
 }
 
-function inspectDirectorySafety(dir, kind) {
-  let hasEntry = false;
-  const expected = kind === "frontend" ? "index.html" : "plugin.json";
-
+function inspectDirectorySafety(dir) {
+  let hasIndex = false;
   function walk(current, depth = 0) {
     for (const entry of NodeFS.readdirSync(current, { withFileTypes: true })) {
       if (entry.isSymbolicLink()) {
@@ -60,17 +58,14 @@ function inspectDirectorySafety(dir, kind) {
       const full = NodePath.join(current, entry.name);
       if (entry.isDirectory()) {
         walk(full, depth + 1);
-      } else if (entry.isFile() && depth === 0 && entry.name === expected) {
-        hasEntry = true;
+      } else if (entry.isFile() && depth === 0 && entry.name === "index.html") {
+        hasIndex = true;
       }
     }
   }
-
   walk(dir);
-  if (!hasEntry) {
-    throw new Error(
-      `Directory ${dir} does not contain ${expected} at its root. Build your ${kind} first.`,
-    );
+  if (!hasIndex) {
+    throw new Error(`Directory ${dir} does not contain index.html at its root. Build apps/web first.`);
   }
 }
 
@@ -92,29 +87,26 @@ function encodeScreenshot(input) {
           ? "image/png"
           : null;
   if (!mime) {
-    throw new Error(`Unsupported screenshot format "${ext}". Use .webp, .jpg, or .png.`);
+    throw new Error(`Unsupported screenshot format "${ext}". Use .webp, .jpg, or an https:// URL.`);
   }
-  const bytes = NodeFS.readFileSync(filePath);
   if (mime === "image/png") {
     throw new Error(
-      `Direct PNG data URLs are not accepted by registry/validate.mjs (${filePath}). Convert to WebP or JPEG (or pass an https:// screenshot URL, or use https://t3extensions.com/submit which compresses PNGs automatically).`,
+      `Direct PNG data URLs are not accepted (${filePath}). Convert to WebP/JPEG or pass an https:// image URL.`,
     );
   }
-  const dataUrl = `data:${mime};base64,${bytes.toString("base64")}`;
+  const dataUrl = `data:${mime};base64,${NodeFS.readFileSync(filePath).toString("base64")}`;
   if (dataUrl.length > 900_000) {
-    throw new Error(
-      `Screenshot ${filePath} is too large (${dataUrl.length} chars encoded; max 900,000). Compress to WebP/JPEG under 650 KB or pass an https:// image URL.`,
-    );
+    throw new Error(`Screenshot ${filePath} is too large (${dataUrl.length} chars; max 900,000).`);
   }
   return { src: dataUrl, alt: "Preview screenshot" };
 }
 
-export async function runPublish({
+// Builds dist.tar.gz, uploads a GitHub Release on the author's repo, and writes/updates <name>.json
+// (or t3frontend.json) right in the author's repo so it is immediately installable by URL with zero central PR.
+export async function runInit({
   target,
-  kind = "frontend",
-  trust,
-  name,
-  slug: explicitSlug,
+  title,
+  name: explicitName,
   summary,
   description,
   repo,
@@ -124,53 +116,39 @@ export async function runPublish({
   github,
   authorName,
   twitter,
-  permissions,
   releaseUrl,
   releaseTag,
+  outFile,
+  branch = "main",
   dryRun = false,
   cwd = process.cwd(),
   out = console.log,
 }) {
   if (!target) {
     throw new Error(
-      "Usage: t3ext publish <dist-dir | archive> --name <name> --summary <text> --t3-version <ver> --screenshot <webp|jpg|https-url>",
+      "Usage: t3ext init <dist-dir | archive> --title <title> --summary <text> --t3-version <ver> --screenshot <webp|jpg|url>",
     );
   }
-  if (kind !== "frontend" && kind !== "extension") {
-    throw new Error(`Invalid --kind "${kind}". Use "frontend" or "extension".`);
-  }
-  const resolvedTrust = trust ?? (kind === "frontend" ? "frontend" : "web");
-  if (kind === "frontend" && resolvedTrust !== "frontend") {
-    throw new Error('Frontends must use trust "frontend".');
-  }
-  if (kind === "extension" && resolvedTrust !== "web" && resolvedTrust !== "native") {
-    throw new Error('Extensions must use trust "web" or "native".');
-  }
-
   const resolvedTarget = NodePath.resolve(cwd, target);
   if (!NodeFS.existsSync(resolvedTarget)) {
     throw new Error(`Target does not exist: ${resolvedTarget}`);
   }
-  if (!name || name.trim().length < 1 || name.length > 64) {
-    throw new Error("Pass --name <1-64 characters>.");
+  if (!title || title.trim().length < 1 || title.length > 64) {
+    throw new Error("Pass --title <1-64 characters>.");
   }
   if (!summary || summary.trim().length < 4 || summary.length > 140) {
     throw new Error("Pass --summary <4-140 characters>.");
   }
   if (!t3Version || !t3Version.trim()) {
-    throw new Error("Pass --t3-version <tested T3 Code version, e.g. 0.1.17>.");
+    throw new Error("Pass --t3-version <tested T3 Code version, e.g. 0.1.18>.");
   }
-  if (!screenshots.length) {
-    throw new Error("Pass at least one --screenshot <path.webp|path.jpg|https://...> (up to 4).");
-  }
-  if (screenshots.length > 4) {
-    throw new Error("At most 4 screenshots are allowed.");
+  if (!screenshots.length || screenshots.length > 4) {
+    throw new Error("Pass 1 to 4 --screenshot values (.webp, .jpg, or https:// URL).");
   }
 
   let githubUser = github?.replace(/^@/, "").trim();
   if (!githubUser && !dryRun) {
-    const who = runCmd("gh", ["api", "user", "--jq", ".login"], { cwd });
-    githubUser = who.stdout.trim();
+    githubUser = runCmd("gh", ["api", "user", "--jq", ".login"], { cwd }).stdout.trim();
   }
   if (!githubUser || !GITHUB_USER.test(githubUser)) {
     throw new Error("Pass --github <username> or sign in with `gh auth login`.");
@@ -186,20 +164,17 @@ export async function runPublish({
     throw new Error("Pass --repo <https://github.com/owner/repo>.");
   }
 
-  const itemName = explicitSlug ? explicitSlug.toLowerCase() : slugifyName(name);
-  if (!SLUG_PART.test(itemName)) {
-    throw new Error(`Invalid slug name "${itemName}". Pass --slug <lowercase-name>.`);
+  const itemName = explicitName ? explicitName.toLowerCase() : slugifyName(title);
+  if (!ITEM_NAME.test(itemName)) {
+    throw new Error(`Invalid frontend name "${itemName}". Pass --name <lowercase-name>.`);
   }
-  const fullSlug = `${owner}/${itemName}`;
 
-  const staging = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3ext-publish-"));
+  const staging = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3ext-init-"));
   try {
     let archivePath;
-    const stat = NodeFS.statSync(resolvedTarget);
-    if (stat.isDirectory()) {
-      inspectDirectorySafety(resolvedTarget, kind);
-      const ext = kind === "frontend" ? ".tar.gz" : ".t3ext";
-      archivePath = NodePath.join(staging, `${itemName}${ext}`);
+    if (NodeFS.statSync(resolvedTarget).isDirectory()) {
+      inspectDirectorySafety(resolvedTarget);
+      archivePath = NodePath.join(staging, `${itemName}.tar.gz`);
       runCmd("tar", ["-czf", archivePath, "-C", resolvedTarget, "."], { cwd });
     } else {
       archivePath = resolvedTarget;
@@ -209,18 +184,14 @@ export async function runPublish({
     const archiveName = NodePath.basename(archivePath);
     const tag = releaseTag || `t3ext-${itemName}-${new Date().toISOString().slice(0, 10)}`;
 
+    const repoMatch = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/?$/.exec(repoUrl);
     let finalUrl = releaseUrl;
     if (!finalUrl) {
-      const repoMatch = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/?$/.exec(repoUrl);
       if (!repoMatch) {
-        throw new Error(
-          "Could not infer GitHub release URL from --repo. Pass --url <https://.../dist.tar.gz> explicitly.",
-        );
+        throw new Error("Could not infer GitHub release URL from --repo. Pass --url explicitly.");
       }
       const repoSlug = repoMatch[1];
-      if (dryRun) {
-        finalUrl = `https://github.com/${repoSlug}/releases/download/${tag}/${archiveName}`;
-      } else {
+      if (!dryRun) {
         const exists = runCmd("gh", ["release", "view", tag, "--repo", repoSlug], {
           cwd,
           allowFail: true,
@@ -240,38 +211,51 @@ export async function runPublish({
               "--repo",
               repoSlug,
               "--title",
-              `${name} (${tag})`,
+              `${title} (${tag})`,
               "--notes",
-              `Published for t3extensions.com.\n\nSHA-256: \`${archiveHash}\``,
+              `Custom T3 Code frontend release.\n\nSHA-256: \`${archiveHash}\``,
             ],
             { cwd },
           );
         }
-        finalUrl = `https://github.com/${repoSlug}/releases/download/${tag}/${archiveName}`;
+      }
+      finalUrl = `https://github.com/${repoSlug}/releases/download/${tag}/${archiveName}`;
+    }
+
+    const manifestFile = NodePath.resolve(cwd, outFile || `t3/${itemName}.json`);
+    let prev = null;
+    if (NodeFS.existsSync(manifestFile)) {
+      try {
+        prev = JSON.parse(NodeFS.readFileSync(manifestFile, "utf8"));
+      } catch {
+        prev = null;
       }
     }
 
-    const encodedScreenshots = screenshots.map((item) => encodeScreenshot(item));
-    const parsedTags = (tags ? tags.split(",") : [kind])
+    const mergedBuilds = { ...prev?.install?.builds };
+    if (prev?.install?.url && prev?.install?.sha256 && prev?.t3Versions?.[0]) {
+      mergedBuilds[prev.t3Versions[0]] ??= {
+        url: prev.install.url,
+        sha256: prev.install.sha256,
+      };
+    }
+    mergedBuilds[t3Version.trim()] = { url: finalUrl, sha256: archiveHash };
+
+    const t3Versions = [
+      t3Version.trim(),
+      ...(prev?.t3Versions ?? []).filter((v) => v !== t3Version.trim()),
+    ].slice(0, 32);
+
+    const parsedTags = (tags ? tags.split(",") : ["frontend"])
       .map((t) => t.trim().toLowerCase())
       .filter(Boolean)
       .slice(0, 8);
-    if (parsedTags.length === 0) parsedTags.push(kind);
+    if (parsedTags.length === 0) parsedTags.push("frontend");
 
-    const parsedPerms = permissions
-      ? permissions
-          .split(",")
-          .map((p) => p.trim())
-          .filter(Boolean)
-      : kind === "frontend"
-        ? ["full-frontend"]
-        : [];
-
-    const listing = {
-      $schema: "../schema.json",
-      slug: fullSlug,
-      kind: "frontend",
-      name: name.trim(),
+    const manifest = {
+      $schema: "https://t3extensions.com/schema/frontend.json",
+      name: itemName,
+      title: title.trim(),
       tagline: summary.trim(),
       description: (
         description?.trim() || `${summary.trim()} Built for T3 Code ${t3Version.trim()}.`
@@ -283,39 +267,83 @@ export async function runPublish({
         url: `https://github.com/${githubUser}`,
       },
       repo: repoUrl,
-      trust: "frontend",
-      t3Versions: [t3Version.trim()],
+      t3Versions,
       tags: parsedTags,
       install: {
         type: finalUrl.includes("github.com/") ? "github-release" : "url",
         url: finalUrl,
         sha256: archiveHash,
-        builds: {
-          [t3Version.trim()]: { url: finalUrl, sha256: archiveHash },
-        },
+        builds: Object.fromEntries(Object.entries(mergedBuilds).slice(-32)),
       },
-      screenshots: encodedScreenshots,
+      screenshots: screenshots.map((s) => encodeScreenshot(s)),
       updatedAt: new Date().toISOString().slice(0, 10),
     };
 
-    const listingFilename = `${owner}--${itemName}.json`;
-
-    if (dryRun) {
-      out(`Dry run succeeded for ${fullSlug}`);
-      out(`Archive:  ${archiveName} (${archiveHash})`);
-      out(`File:     registry/listings/${listingFilename}`);
-      out(`Share:    Set up https://t3extensions.com/${fullSlug}/llms.txt for me.`);
-      return {
-        slug: fullSlug,
-        filename: listingFilename,
-        sha256: archiveHash,
-        listing,
-        prUrl: null,
-      };
+    if (!dryRun) {
+      NodeFS.mkdirSync(NodePath.dirname(manifestFile), { recursive: true });
+      NodeFS.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
     }
 
-    // Fork decocereus/t3-extensions if needed, commit only registry/listings/<owner>--<name>.json, and open a PR.
+    const relPath = NodePath.relative(cwd, manifestFile).replace(/\\/g, "/");
+    const rawUrl = repoMatch
+      ? `https://raw.githubusercontent.com/${repoMatch[1]}/${branch}/${relPath}`
+      : null;
+    const templateUrl = repoMatch
+      ? `https://raw.githubusercontent.com/${repoMatch[1]}/${branch}/${NodePath.posix.dirname(relPath) === "." ? "" : NodePath.posix.dirname(relPath) + "/"}{name}.json`
+      : null;
+
+    out(`${dryRun ? "Dry run" : "Wrote"} ${relPath} (${archiveHash.slice(0, 12)})`);
+    if (rawUrl) {
+      out("");
+      out("Share immediately (no central PR needed):");
+      out(`  npx t3extensions install ${rawUrl}`);
+    }
+    return {
+      owner,
+      namespace: `@${owner}`,
+      name: itemName,
+      slug: `${owner}/${itemName}`,
+      ref: `@${owner}/${itemName}`,
+      sha256: archiveHash,
+      manifestFile,
+      manifest,
+      rawUrl,
+      templateUrl,
+    };
+  } finally {
+    NodeFS.rmSync(staging, { recursive: true, force: true });
+  }
+}
+
+// One-time registration of @owner -> url template in decocereus/t3-extensions.
+export async function runPublish(options) {
+  const result = await runInit(options);
+  const { owner, namespace, name, templateUrl, manifest } = result;
+  const out = options.out ?? console.log;
+  const cwd = options.cwd ?? process.cwd();
+  const nsUrl = options.namespaceUrl || templateUrl;
+  if (!nsUrl || !nsUrl.includes("{name}")) {
+    throw new Error("Could not infer namespace URL template. Pass --namespace-url https://.../{name}.json.");
+  }
+
+  const nsPayload = {
+    $schema: "https://t3extensions.com/schema/namespace.json",
+    namespace,
+    url: nsUrl,
+    homepage: manifest.repo,
+    items: [name],
+  };
+
+  if (options.dryRun) {
+    out(`Namespace file: registry/namespaces/${owner}.json`);
+    out(`Template:       ${nsUrl}`);
+    return { ...result, namespaceEntry: nsPayload, prUrl: null };
+  }
+
+  const staging = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3ext-publish-"));
+  try {
     const forkDir = NodePath.join(staging, "registry-repo");
+    const githubUser = manifest.author.handle.slice(1);
     runCmd("gh", ["repo", "fork", REGISTRY_REPO, "--clone=false"], { cwd, allowFail: true });
     runCmd("gh", ["repo", "clone", `${githubUser}/t3-extensions`, forkDir, "--", "--depth=1"], {
       cwd,
@@ -325,43 +353,22 @@ export async function runPublish({
       allowFail: true,
     });
     runCmd("git", ["fetch", "upstream", "main", "--depth=1"], { cwd: forkDir });
-    const branch = `submit/${owner}-${itemName}`;
+    const branch = `register/${owner}`;
     runCmd("git", ["checkout", "-B", branch, "upstream/main"], { cwd: forkDir });
 
-    const destFile = NodePath.join(forkDir, "registry/listings", listingFilename);
+    const destFile = NodePath.join(forkDir, "registry/namespaces", `${owner}.json`);
     NodeFS.mkdirSync(NodePath.dirname(destFile), { recursive: true });
     if (NodeFS.existsSync(destFile)) {
       const prev = JSON.parse(NodeFS.readFileSync(destFile, "utf8"));
-      const mergedBuilds = { ...prev.install?.builds };
-      if (prev.install?.url && prev.install?.sha256 && prev.t3Versions?.[0]) {
-        mergedBuilds[prev.t3Versions[0]] ??= {
-          url: prev.install.url,
-          sha256: prev.install.sha256,
-        };
-      }
-      mergedBuilds[t3Version.trim()] = { url: finalUrl, sha256: archiveHash };
-      const entries = Object.entries(mergedBuilds).slice(-32);
-      listing.install.builds = Object.fromEntries(entries);
-      listing.t3Versions = [
-        t3Version.trim(),
-        ...(prev.t3Versions ?? []).filter((v) => v !== t3Version.trim()),
-      ].slice(0, 32);
+      nsPayload.items = Array.from(new Set([...(prev.items ?? []), name])).slice(0, 32);
     }
-    NodeFS.writeFileSync(destFile, JSON.stringify(listing, null, 2) + "\n");
+    NodeFS.writeFileSync(destFile, JSON.stringify(nsPayload, null, 2) + "\n");
 
-    runCmd("git", ["add", `registry/listings/${listingFilename}`], { cwd: forkDir });
-    runCmd("git", ["commit", "-m", `feat(registry): submit ${fullSlug}`], { cwd: forkDir });
+    runCmd("git", ["add", `registry/namespaces/${owner}.json`], { cwd: forkDir });
+    runCmd("git", ["commit", "-m", `feat(registry): register namespace ${namespace}`], {
+      cwd: forkDir,
+    });
     runCmd("git", ["push", "-u", "origin", branch, "--force-with-lease"], { cwd: forkDir });
-
-    const prBody = [
-      `Submitting **${listing.name}** (\`${fullSlug}\`) to t3extensions.com.`,
-      "",
-      `- Kind: \`${kind}\` (trust: \`${resolvedTrust}\`)`,
-      `- Source: ${repoUrl}`,
-      `- Tested T3 Code version: \`${t3Version.trim()}\``,
-      `- Release archive: ${finalUrl}`,
-      `- SHA-256: \`${archiveHash}\``,
-    ].join("\n");
 
     const pr = runCmd(
       "gh",
@@ -375,18 +382,17 @@ export async function runPublish({
         "--base",
         "main",
         "--title",
-        `Add ${listing.name} (${fullSlug})`,
+        `Register ${namespace} (${name})`,
         "--body",
-        prBody,
+        `Registers decentralized namespace \`${namespace}\` -> \`${nsUrl}\` with item \`${name}\`.\n\nMake sure your repo's manifest is pushed to GitHub before CI runs.`,
       ],
       { cwd: forkDir },
     );
     const prUrl = pr.stdout.trim();
-
-    out(`Opened submission PR: ${prUrl}`);
-    out(`Once merged, users can install with:`);
-    out(`  Set up https://t3extensions.com/${fullSlug}/llms.txt for me.`);
-    return { slug: fullSlug, filename: listingFilename, sha256: archiveHash, listing, prUrl };
+    out(`Opened one-time namespace PR: ${prUrl}`);
+    out(`After merge, anyone can run: npx t3extensions install ${namespace}/${name}`);
+    out("Future updates only need `npx t3extensions init` in your own repo.");
+    return { ...result, namespaceEntry: nsPayload, prUrl };
   } finally {
     NodeFS.rmSync(staging, { recursive: true, force: true });
   }

@@ -1,106 +1,84 @@
 ---
-import { ArrowRight, ImagePlus, ArrowUpRight, Download } from "@lucide/astro";
+import { ArrowRight, ArrowUpRight, Download } from "@lucide/astro";
 import Command from "../components/Command.astro";
 import CopyButton from "../components/CopyButton.astro";
 import Layout from "../layouts/Layout.astro";
 import { registry } from "../lib/registry";
 
-const slugs = registry.listings.map(item => item.slug);
-const publishPrompt = "Read https://t3extensions.com/publish.md and publish my frontend to t3extensions.";
+const namespaces = Object.keys(registry.registries ?? {});
+const publishPrompt = "Read https://t3extensions.com/publish.md and publish my frontend.";
 ---
 
-<Layout title="Submit a frontend — t3extensions" description="Publish your custom T3 Code frontend to t3extensions.com via CLI, agent, or GitHub pull request." path="/submit">
+<Layout title="Register a namespace — t3extensions" description="Host your custom T3 Code frontend in your own repo and register your @namespace on t3extensions.com." path="/submit">
   <div class="container submission">
     <section class="page-head">
-      <h1>Submit a custom frontend</h1>
-      <p>You need a public GitHub repo and one screenshot. The listing opens as a pull request and goes live once merged.</p>
+      <h1>Publish a custom frontend</h1>
+      <p>Your code, <code>t3/&lt;name&gt;.json</code> manifest, and release archive stay in your own repo. Share immediately by raw URL, or open a one-time PR to register your <code>@namespace</code>.</p>
     </section>
 
-    <div class="tabs" role="tablist" aria-label="How to submit">
+    <div class="tabs" role="tablist" aria-label="How to publish">
       <button type="button" role="tab" aria-selected="true" aria-controls="by-agent" id="tab-agent">Ask your agent</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="by-cli" id="tab-cli">CLI</button>
-      <button type="button" role="tab" aria-selected="false" aria-controls="by-web" id="tab-web">Website</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="by-web" id="tab-web">Register namespace</button>
     </div>
 
     <section class="panel short" role="tabpanel" id="by-agent" aria-labelledby="tab-agent">
-      <p>Paste this into Claude Code, Codex or any agent working in your project's repo.</p>
+      <p>Paste this into Claude Code, Codex or any agent working in your frontend's repo.</p>
       <div class="big-prompt"><span>{publishPrompt}</span><CopyButton text={publishPrompt} label="Copy prompt" /></div>
-      <p class="muted">It follows <a href="/publish.md"><u>publish.md</u></a>: builds your frontend, packs it, creates a GitHub Release and opens the pull request with <code>gh</code>.</p>
+      <p class="muted">It follows <a href="/publish.md"><u>publish.md</u></a>: builds your frontend, uploads a GitHub Release to your repo, writes <code>t3/&lt;name&gt;.json</code>, and optionally opens a one-time namespace PR.</p>
     </section>
 
     <section class="panel short" role="tabpanel" id="by-cli" aria-labelledby="tab-cli" hidden>
-      <p>Run this from your project's folder. It needs <code>gh</code> signed in as you.</p>
-      <Command command="npx t3extensions publish ./apps/web/dist" />
-      <pre class="code-block"><code>npx t3extensions publish ./apps/web/dist \
-  --name "Your Frontend" \
+      <p><strong>1. Share immediately from your own repo (no PR needed):</strong></p>
+      <Command command="npx t3extensions init ./apps/web/dist" />
+      <pre class="code-block"><code>npx t3extensions init ./apps/web/dist \
+  --title "Your Frontend" \
   --summary "What it adds, in one sentence." \
-  --t3-version "0.1.17" \
+  --t3-version "0.1.18" \
   --screenshot ./preview.webp</code></pre>
-      <p class="muted">It checks <code>index.html</code>, packs the build, works out the SHA-256, creates a GitHub Release and opens the pull request. Add <code>--dry-run</code> to see the listing first.</p>
+      <p class="muted">Uploads a GitHub Release on your repo and writes <code>t3/&lt;name&gt;.json</code> matching <a href="/schema/frontend.json"><code>schema/frontend.json</code></a>. Push it and share the raw manifest URL directly.</p>
+      <p style="margin-top: 24px"><strong>2. Optional one-time PR for <code>@your-github/name</code> shorthand:</strong></p>
+      <Command command="npx t3extensions publish ./apps/web/dist" />
+      <p class="muted">Registers <code>registry/namespaces/&lt;github-user&gt;.json</code> once. Future releases only need <code>init</code> + <code>git push</code> in your own repo.</p>
     </section>
 
     <section class="panel" role="tabpanel" id="by-web" aria-labelledby="tab-web" hidden>
-    <form id="listing" data-slugs={JSON.stringify(slugs)}>
+    <form id="namespace-form" data-namespaces={JSON.stringify(namespaces)}>
       <div class="fields">
         <fieldset>
-          <legend>Frontend</legend>
-          <label>Name<input name="project" required maxlength="64" placeholder="Workspace Switcher" /></label>
-          <label>Summary<textarea name="summary" rows="2" required minlength="10" maxlength="140" placeholder="What does your custom frontend change in T3 Code?"></textarea></label>
-          <label>Source repository<input name="repo" type="url" required placeholder="https://github.com/owner/project" /></label>
-          <label>Tested T3 Code version<input name="version" required maxlength="100" placeholder="0.1.17" /></label>
-        </fieldset>
-        <fieldset>
-          <legend>Screenshots</legend>
-          <label class="upload"><ImagePlus /> Choose images
-            <input name="images" type="file" accept="image/png,image/jpeg,image/webp" multiple />
-          </label>
-          <small>Up to four PNG, JPEG or WebP images, 16 MB each. The first is your cover. Remove any private information.</small>
-          <div id="images"></div>
-          <p role="alert" id="image-error"></p>
-        </fieldset>
-        <fieldset>
-          <legend>Creator</legend>
-          <label>GitHub username<input name="github" required maxlength="40" autocomplete="username" placeholder="@alex" /><small>Use the account that will open the pull request.</small></label>
-          <label>Twitter / X handle (optional)<input name="twitter" maxlength="16" placeholder="@alexbuilds" /></label>
-        </fieldset>
-        <fieldset>
-          <legend>Release</legend>
-          <label>Download URL<input type="url" name="url" required placeholder="https://…/dist.tar.gz" />
-            <small id="archive-hint">Link to a public .zip or .tar.gz build. Exclude credentials and private connection files.</small>
-          </label>
-          <label>SHA-256<input name="hash" required pattern="[a-fA-F0-9]{64}" placeholder="Paste a checksum or choose a file below" /></label>
-          <label class="upload">Calculate from a local file<input name="archive" type="file" accept=".zip,.tgz,.gz,.t3ext" /></label>
-          <small>The archive stays on your device. Only its checksum goes into the listing.</small>
+          <legend>Namespace</legend>
+          <label>GitHub username<input name="github" required maxlength="40" autocomplete="username" placeholder="@alice" /><small>Registers <code>@alice</code>. Use the GitHub account opening the pull request.</small></label>
+          <label>Manifest URL template<input name="url" type="url" required placeholder="https://raw.githubusercontent.com/alice/t3-frontends/main/t3/{name}.json" /><small>Must be HTTPS, contain <code>&#123;name&#125;</code>, and end in <code>.json</code>. Each JSON file must match <a href="/schema/frontend.json"><code>schema/frontend.json</code></a>.</small></label>
+          <label>Homepage or repo URL (optional)<input name="homepage" type="url" placeholder="https://github.com/alice/t3-frontends" /></label>
+          <label>Frontend item names<input name="items" required placeholder="focus, compact-sidebar" /><small>Comma-separated lowercase names matching the <code>&#123;name&#125;</code> files in your repo.</small></label>
         </fieldset>
         <p role="alert" id="error"></p>
-        <button type="submit" class="btn primary" id="review">Review listing <ArrowRight /></button>
+        <button type="submit" class="btn primary" id="review">Validate namespace <ArrowRight /></button>
         <div hidden id="handoff">
-          <h2>Open a pull request</h2>
+          <h2>Open one-time pull request</h2>
           <p id="destination"></p>
-          <p>Copy the JSON, open GitHub and paste it into the file editor. The filename is filled in for you. Propose the file and create a pull request.</p>
+          <p>Copy the JSON, open GitHub, and paste it into the file editor. The filename is filled in for you. Make sure your <code>t3/&lt;name&gt;.json</code> manifest is already pushed to your repo so CI can verify it.</p>
           <div class="actions">
             <button type="button" id="copy-listing" class="btn primary">Copy JSON</button>
             <a class="btn" id="open-github" target="_blank" rel="noopener noreferrer">Open GitHub <ArrowUpRight /></a>
             <a class="btn" id="download"><Download /> Download</a>
           </div>
-          <small>Your screenshots and creator details will be public. The archive stays on your device.</small>
           <p role="status" id="receipt"></p>
         </div>
       </div>
       <aside>
-        <h2>Directory preview</h2>
+        <h2>Generated install commands</h2>
         <div class="card">
-          <div class="cover"><ImagePlus /><img alt="Cover preview" hidden /></div>
           <div class="caption">
-            <h2><span id="preview-title">Your project</span><ArrowUpRight /></h2>
-            <p id="preview-text">A short description of your project.</p>
-            <div class="byline" id="preview-credit">Frontend · by @you</div>
+            <p id="preview-namespace"><code>@you</code></p>
+            <pre class="code-block"><code id="preview-commands">npx t3extensions install @you/focus</code></pre>
+            <p class="byline" id="preview-template">Resolves via <code>https://t3extensions.com/r/registries.json</code></p>
           </div>
         </div>
       </aside>
     </form>
     </section>
-    <noscript>Enable JavaScript to validate your listing and preview screenshots locally.</noscript>
+    <noscript>Enable JavaScript to validate your namespace file locally.</noscript>
   </div>
 </Layout>
 <script>
@@ -125,25 +103,13 @@ const publishPrompt = "Read https://t3extensions.com/publish.md and publish my f
   label { display: grid; gap: 6px; margin-top: 16px; font-size: 13px; font-weight: 500; }
   input, select, textarea { width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: 400 14px/1.45 var(--sans); }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
-  textarea { resize: vertical; }
   small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
-  .upload { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; padding: 16px; border: 1px dashed var(--input); border-radius: var(--radius); color: var(--muted); cursor: pointer; }
-  .upload:focus-within { outline: 2px solid var(--primary); }
-  .upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   aside { position: sticky; top: 24px; }
   aside > h2 { margin-bottom: 14px; color: var(--muted); font-weight: 500; font-size: 13px; }
-  .card { display: block; }
-  .cover { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--sunken); color: var(--faint); }
-  .cover img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
-  .caption { margin-top: 12px; }
-  .caption h2 { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; }
-  .caption h2 :global(svg) { display: none; }
-  .caption p { margin-top: 2px; color: var(--muted); font-size: 13.5px; }
-  .byline { margin-top: 6px; color: var(--muted); font-size: 13px; }
-  :global(#images > div) { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-  :global(#images img) { width: 76px; height: 48px; border-radius: 5px; object-fit: cover; border: 1px solid var(--border); }
+  .card { display: block; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--sunken); }
+  .caption p { margin: 0 0 10px; color: var(--muted); font-size: 13.5px; }
+  .byline { margin-top: 10px; color: var(--muted); font-size: 12.5px; }
   [role="alert"]:not(:empty) { margin: 12px 0; color: var(--fg); font-size: 13.5px; }
-  button:disabled { opacity: 0.6; cursor: progress; }
   #handoff { display: grid; gap: 12px; margin-top: 20px; font-size: 14px; overflow-wrap: anywhere; }
   #handoff .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   @media (max-width: 860px) { form { display: flex; flex-direction: column; gap: 32px; } aside { position: static; order: -1; width: 100%; max-width: 420px; } }

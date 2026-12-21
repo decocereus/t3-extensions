@@ -1,10 +1,14 @@
-// Deterministic safety gate for community registry submission PRs.
+// Deterministic safety gate for community namespace registration PRs.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { validateListing } from "../registry/validate.mjs";
+import {
+  resolveNamespaceUrl,
+  validateFrontendManifest,
+  validateNamespace,
+} from "../registry/validate.mjs";
 
 const MAX_BYTES = 128 * 1024 * 1024;
 const FORBIDDEN = new Set(["studio-connect.json", ".env", ".env.local", ".env.production"]);
@@ -75,28 +79,37 @@ async function main() {
   const changed = diff.stdout.split(/\r?\n/).filter(Boolean);
   if (changed.length === 0) throw new Error("No changed files in submission PR.");
 
-  const allowedPrefix = `registry/listings/${prAuthor}--`;
-  const unexpected = changed.filter(
-    (file) => !file.startsWith(allowedPrefix) || !file.endsWith(".json"),
-  );
+  const expectedFile = `registry/namespaces/${prAuthor}.json`;
+  const unexpected = changed.filter((file) => file !== expectedFile);
   if (unexpected.length > 0) {
     throw new Error(
-      `Submission PRs by @${prAuthor} may only add or edit ${allowedPrefix}*.json. Unexpected files:\n${unexpected.join("\n")}`,
+      `Namespace PRs by @${prAuthor} may only add or edit ${expectedFile}. Unexpected files:\n${unexpected.join("\n")}`,
     );
+  }
+
+  const ns = JSON.parse(NodeFS.readFileSync(expectedFile, "utf8"));
+  validateNamespace(ns, expectedFile);
+  if (ns.namespace !== `@${prAuthor}`) {
+    throw new Error(`${expectedFile}: namespace "${ns.namespace}" must match "@${prAuthor}".`);
   }
 
   const tmp = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3ext-pr-check-"));
   try {
-    for (const file of changed) {
-      const parsed = JSON.parse(NodeFS.readFileSync(file, "utf8"));
-      validateListing(parsed, file, { submission: true });
-      const [owner, slugName] = parsed.slug.split("/");
-      if (owner !== prAuthor) {
-        throw new Error(`${file}: slug owner "${owner}" does not match PR author "${prAuthor}".`);
+    for (const itemName of ns.items) {
+      const manifestUrl = resolveNamespaceUrl(ns.url, itemName);
+      const manifestRes = await fetch(manifestUrl, {
+        headers: { accept: "application/json", "user-agent": "t3extensions-registry-ci/1.0" },
+        redirect: "follow",
+      });
+      if (!manifestRes.ok) {
+        throw new Error(
+          `${expectedFile}: failed to fetch ${manifestUrl} (HTTP ${manifestRes.status}).`,
+        );
       }
-      const expectedFile = `registry/listings/${owner}--${slugName}.json`;
-      if (file !== expectedFile) {
-        throw new Error(`${file}: filename must match slug (${expectedFile}).`);
+      const parsed = await manifestRes.json();
+      validateFrontendManifest(parsed, manifestUrl, { owner: prAuthor, submission: true });
+      if (parsed.name !== itemName) {
+        throw new Error(`${manifestUrl}: manifest name "${parsed.name}" must match "${itemName}".`);
       }
 
       if (parsed.install.type === "llms") {
@@ -106,10 +119,10 @@ async function main() {
         });
         if (!res.ok) {
           throw new Error(
-            `${file}: external llms.txt failed with HTTP ${res.status} (${parsed.install.url}).`,
+            `${manifestUrl}: external llms.txt failed with HTTP ${res.status} (${parsed.install.url}).`,
           );
         }
-        console.log(`Verified ${parsed.slug} [llms]: ${parsed.install.url} returned HTTP 200.`);
+        console.log(`Verified @${prAuthor}/${itemName} [llms]: ${parsed.install.url}`);
         continue;
       }
 
@@ -131,29 +144,29 @@ async function main() {
         });
         if (!response.ok) {
           throw new Error(
-            `${file} (${target.label}): download failed with HTTP ${response.status} (${target.url}).`,
+            `${manifestUrl} (${target.label}): download failed with HTTP ${response.status} (${target.url}).`,
           );
         }
         const bytes = Buffer.from(await response.arrayBuffer());
         if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) {
           throw new Error(
-            `${file} (${target.label}): archive size (${bytes.byteLength} bytes) is out of bounds.`,
+            `${manifestUrl} (${target.label}): archive size (${bytes.byteLength} bytes) is out of bounds.`,
           );
         }
         const actualHash = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
         if (actualHash !== target.sha256) {
           throw new Error(
-            `${file} (${target.label}): SHA-256 mismatch.\nDeclared: ${target.sha256}\nActual:   ${actualHash}`,
+            `${manifestUrl} (${target.label}): SHA-256 mismatch.\nDeclared: ${target.sha256}\nActual:   ${actualHash}`,
           );
         }
 
         const ext = target.url.toLowerCase().endsWith(".zip") ? ".zip" : ".tar.gz";
         const safeLabel = target.label.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const archivePath = NodePath.join(tmp, `${owner}--${slugName}--${safeLabel}${ext}`);
+        const archivePath = NodePath.join(tmp, `${prAuthor}--${itemName}--${safeLabel}${ext}`);
         NodeFS.writeFileSync(archivePath, bytes);
         const fileCount = inspectArchive(archivePath);
         console.log(
-          `Verified ${parsed.slug} [${target.label}]: ${fileCount} files, ${(bytes.byteLength / (1024 * 1024)).toFixed(2)} MB, SHA-256 matched.`,
+          `Verified @${prAuthor}/${itemName} [${target.label}]: ${fileCount} files, ${(bytes.byteLength / (1024 * 1024)).toFixed(2)} MB, SHA-256 matched.`,
         );
       }
     }

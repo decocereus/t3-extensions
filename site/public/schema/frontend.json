@@ -1,17 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "T3 Extensions Registry Listing",
+  "$id": "https://t3extensions.com/schema/frontend.json",
+  "title": "T3 Extensions Frontend Manifest (t3frontend.json)",
+  "description": "Self-hosted manifest describing a custom T3 Code frontend, modeled after shadcn registry-item.json.",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "slug",
-    "kind",
     "name",
+    "title",
     "tagline",
     "description",
     "author",
     "repo",
-    "trust",
     "t3Versions",
     "tags",
     "install",
@@ -19,15 +19,12 @@
   ],
   "properties": {
     "$schema": { "type": "string" },
-    "slug": {
+    "name": {
       "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9.-]{0,63}$",
-      "description": "Unique identifier formatted as owner/name."
+      "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$",
+      "description": "Short lowercase identifier for this frontend (e.g. profiles, focus)."
     },
-    "kind": {
-      "const": "frontend"
-    },
-    "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 64 },
     "tagline": { "type": "string", "minLength": 4, "maxLength": 140 },
     "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
     "author": {
@@ -43,9 +40,6 @@
     },
     "repo": { "type": "string", "pattern": "^https://" },
     "homepage": { "type": "string", "pattern": "^https://" },
-    "trust": {
-      "const": "frontend"
-    },
     "t3Versions": {
       "type": "array",
       "minItems": 1,
@@ -98,8 +92,6 @@
         }
       }
     },
-    "featured": { "type": "boolean", "default": false },
-    "verified": { "type": "boolean", "default": false },
     "updatedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
   }
 }

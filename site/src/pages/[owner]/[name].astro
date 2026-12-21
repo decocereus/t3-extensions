@@ -22,7 +22,7 @@ const cmd = installCommand(item);
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  name: item.name,
+  name: item.title,
   applicationCategory: "DeveloperApplication",
   operatingSystem: "macOS, Linux, Windows",
   url: `https://t3extensions.com/${item.slug}`,
@@ -37,7 +37,7 @@ const jsonLd = {
 ---
 
 <Layout
-  title={`${item.name} (${item.slug}) — t3extensions`}
+  title={`${item.title} (${item.ref}) — t3extensions`}
   description={item.tagline}
   path={`/${item.slug}`}
   jsonLd={jsonLd}
@@ -46,7 +46,7 @@ const jsonLd = {
     <a href="/" class="back-link"><ArrowLeft /> Directory</a>
     <article class="detail">
       <div>
-        <h1>{item.name}</h1>
+        <h1>{item.title}</h1>
         <p class="tagline">{item.tagline}</p>
         <div class="media"><ProductPreview item={item} /></div>
 
@@ -73,9 +73,11 @@ const jsonLd = {
             : "This frontend uses its own hosted agent setup guide. Paste the line above into your T3 Code agent."}
         </p>
         <dl class="facts">
+          <dt>Namespace</dt><dd><code>{item.ref}</code></dd>
           <dt>Access</dt><dd>Full desktop frontend</dd>
           <dt>Works with</dt><dd>T3 Code {item.t3Versions.map((v) => v.replace(/-nightly.*/, " nightly")).join(", ")}</dd>
           <dt>Source</dt><dd><a href={item.repo}>GitHub <ArrowUpRight /></a></dd>
+          {item.manifestUrl && <><dt>Manifest</dt><dd><a href={item.manifestUrl}>JSON <ArrowUpRight /></a></dd></>}
         </dl>
         <div class="author">
           <span class="avatar">{item.author.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>

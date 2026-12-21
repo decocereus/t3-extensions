@@ -1,21 +1,21 @@
 # T3 Extensions (t3extensions.com)
 
-> Community directory and Node.js 18+ CLI (`npx t3extensions`) for custom T3 Code frontends.
+> Decentralized registry directory and Node.js 18+ CLI (`npx t3extensions`) for custom T3 Code frontends, modeled after shadcn registries.
 
 ## How it works
-- T3 Code desktop loads custom frontends from a local folder containing `index.html` via View -> Use Custom Frontend.
-- `npx t3extensions install <owner/name>` downloads a verified release into `~/.t3-extensions/active` with no background server.
-- `npx t3extensions use <https-archive-url>` activates any custom frontend bundle URL directly.
-- `npx t3extensions update` and `npx t3extensions rollback` update or revert the active frontend cleanly.
-- `npx t3extensions publish ./apps/web/dist` packs a frontend, creates a GitHub Release, and opens a submission PR.
+- Authors host a `t3frontend.json` manifest in their own repository (schema: https://t3extensions.com/schema/frontend.json).
+- Install directly from any manifest URL with zero central approval: `npx t3extensions install https://.../t3frontend.json`.
+- Or install registered namespaces by shorthand: `npx t3extensions install @owner/name` (resolved via https://t3extensions.com/r/registries.json or local `~/.t3-extensions/config.json`).
+- T3 Code desktop watches `~/.t3-extensions/active` natively with no background server.
+- `npx t3extensions update` and `npx t3extensions rollback` pull updates directly from the author's manifest URL or revert to the previous build.
 
 ## Links
 - Agent setup guide: https://t3extensions.com/setup.md
 - Author publish guide: https://t3extensions.com/publish.md
-- Directory: https://t3extensions.com/
-- Machine-readable registry: https://t3extensions.com/registry.json
-- Documentation: https://t3extensions.com/docs
-- Submit a frontend: https://t3extensions.com/submit
+- Namespace map: https://t3extensions.com/r/registries.json
+- Full directory index: https://t3extensions.com/registry.json
+- Frontend manifest schema: https://t3extensions.com/schema/frontend.json
+- Namespace schema: https://t3extensions.com/schema/namespace.json
 
 ## Current Listings
-- No community frontends listed yet. Submit one at https://t3extensions.com/submit.
+- No community namespaces registered yet. Register yours at https://t3extensions.com/submit.

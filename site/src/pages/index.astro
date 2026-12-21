@@ -13,7 +13,7 @@ const jsonLd = {
   url: "https://t3extensions.com/",
   hasPart: registry.listings.map((item) => ({
     "@type": "SoftwareApplication",
-    name: item.name,
+    name: item.title,
     url: `https://t3extensions.com/${item.slug}`,
     applicationCategory: "DeveloperApplication",
     description: item.tagline,
@@ -25,15 +25,15 @@ const listings = registry.listings;
 
 <Layout
   title="Custom frontends for T3 Code — t3extensions"
-  description="Browse community custom frontends for T3 Code. Point T3 Code at one folder once, then switch or update frontends with one command or a link to your agent."
+  description="Decentralized registry and CLI for community custom frontends for T3 Code. Install any manifest URL or @namespace into one watched folder."
   jsonLd={jsonLd}
 >
   <div class="container">
     <section class="intro" aria-labelledby="title">
       <h1 id="title">Custom frontends for T3&nbsp;Code</h1>
-      <p>Made by the community. Install any frontend into one watched folder with a single command or a link to your agent. Go back to stock any time.</p>
+      <p>Decentralized registry for community frontends. Install from any manifest URL or <code>@owner/name</code> into one watched folder. Go back to stock any time.</p>
       <div class="row">
-        <Command command="npx t3extensions install owner/name" />
+        <Command command="npx t3extensions install @owner/name" />
         <CopyButton text={setupPrompt} label="Copy agent setup" visible />
       </div>
     </section>
@@ -50,14 +50,14 @@ const listings = registry.listings;
 
         <div class="results">
           {listings.map((item) => {
-            const terms = [item.name, item.slug, item.tagline, item.author.name, item.author.handle,
+            const terms = [item.title, item.name, item.ref, item.slug, item.tagline, item.author.name, item.author.handle,
               item.author.twitter, ...item.tags].join(" ").toLowerCase();
             const by = item.author.twitter || item.author.handle;
             return (
               <a class="tile" href={`/${item.slug}`} data-search={terms}>
                 <div class="shot"><ProductPreview item={item} compact /></div>
-                <div class="cap"><b>{item.name}</b></div>
-                <div class="by">{by} · T3 {item.t3Versions[0]}</div>
+                <div class="cap"><b>{item.title}</b></div>
+                <div class="by">{by} · {item.ref} · T3 {item.t3Versions[0]}</div>
               </a>
             );
           })}
@@ -69,14 +69,14 @@ const listings = registry.listings;
       </>
     ) : (
       <div class="empty">
-        No community frontends listed yet. Built one for T3 Code?{" "}
-        <a href="/submit"><u>Submit the first listing</u></a>.
+        No namespaces registered yet. Built a custom frontend for T3 Code?{" "}
+        <a href="/submit"><u>Register your namespace</u></a> or share any <code>t3frontend.json</code> URL directly.
       </div>
     )}
 
     <section class="cta">
-      <div><b>Made a custom frontend?</b><p>Publish it from your terminal in one command, or ask your agent to.</p></div>
-      <a class="btn" href="/submit">Submit yours</a>
+      <div><b>Made a custom frontend?</b><p>Host your manifest and release in your own repo. Share immediately by URL or register your <code>@namespace</code> once.</p></div>
+      <a class="btn" href="/submit">Register namespace</a>
     </section>
   </div>
 </Layout>

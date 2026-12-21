@@ -3,16 +3,42 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
+export const NAMESPACE_PATTERN = /^@[a-z0-9][a-z0-9-]{0,38}$/;
 export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9][a-z0-9.-]{0,63}$/;
 
 export function isSlug(value) {
   return typeof value === "string" && SLUG_PATTERN.test(value);
 }
 
-export function directorySlug(value) {
+export function isHttpUrl(value) {
+  if (typeof value !== "string") return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+export function isManifestUrl(value) {
+  if (!isHttpUrl(value)) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.pathname.toLowerCase().endsWith(".json");
+  } catch {
+    return false;
+  }
+}
+
+// Parses @owner/name, owner/name, https://t3extensions.com/owner/name, or .../llms.txt
+export function parseNamespaceRef(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
-  if (isSlug(trimmed)) return trimmed;
+  const strippedAt = trimmed.startsWith("@") ? trimmed.slice(1) : trimmed;
+  if (isSlug(strippedAt)) {
+    const [owner, name] = strippedAt.split("/");
+    return { namespace: `@${owner}`, owner, name, slug: strippedAt, ref: `@${strippedAt}` };
+  }
   let parsed;
   try {
     parsed = new URL(trimmed);
@@ -31,45 +57,62 @@ export function directorySlug(value) {
     return null;
   }
   const cleanPath = parsed.pathname.replace(/^\/+|\/+$/g, "").replace(/\/llms\.txt$/, "");
-  return isSlug(cleanPath) ? cleanPath : null;
+  if (!isSlug(cleanPath)) return null;
+  const [owner, name] = cleanPath.split("/");
+  return { namespace: `@${owner}`, owner, name, slug: cleanPath, ref: `@${cleanPath}` };
 }
 
-export function isHttpUrl(value) {
-  if (typeof value !== "string") return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
+export function directorySlug(value) {
+  return parseNamespaceRef(value)?.slug ?? null;
+}
+
+export function resolveNamespaceTemplate(template, name) {
+  return template.replaceAll("{name}", encodeURIComponent(name));
+}
+
+export async function fetchJsonSource(sourceUrl) {
+  if (sourceUrl.startsWith("file://")) {
+    return JSON.parse(NodeFS.readFileSync(NodeURL.fileURLToPath(sourceUrl), "utf8"));
   }
+  if (!isHttpUrl(sourceUrl)) {
+    const resolved = NodePath.resolve(sourceUrl);
+    if (NodeFS.existsSync(resolved)) {
+      return JSON.parse(NodeFS.readFileSync(resolved, "utf8"));
+    }
+    throw new Error(`Invalid JSON source: ${sourceUrl}`);
+  }
+  const response = await fetch(sourceUrl, {
+    headers: { accept: "application/json", "user-agent": "t3extensions-cli/0.6.0" },
+    redirect: "follow",
+  });
+  if (!response.ok) {
+    throw new Error(`Request failed with HTTP ${response.status} (${sourceUrl}).`);
+  }
+  return await response.json();
 }
 
 export async function fetchRegistry(registryUrl) {
-  if (registryUrl.startsWith("file://")) {
-    const filePath = NodeURL.fileURLToPath(registryUrl);
-    return validateRegistry(JSON.parse(NodeFS.readFileSync(filePath, "utf8")));
-  }
-  if (!isHttpUrl(registryUrl)) {
-    const resolved = NodePath.resolve(registryUrl);
-    if (NodeFS.existsSync(resolved)) {
-      return validateRegistry(JSON.parse(NodeFS.readFileSync(resolved, "utf8")));
-    }
-    throw new Error(`Invalid registry source: ${registryUrl}`);
-  }
-  const response = await fetch(registryUrl, {
-    headers: { accept: "application/json", "user-agent": "t3extensions-cli/0.5.0" },
-  });
-  if (!response.ok) {
-    throw new Error(`Registry request failed with HTTP ${response.status} (${registryUrl}).`);
-  }
-  return validateRegistry(await response.json());
-}
-
-function validateRegistry(data) {
+  const data = await fetchJsonSource(registryUrl);
   if (!data || typeof data !== "object" || !Array.isArray(data.listings)) {
     throw new Error("Registry response is malformed: expected a listings array.");
   }
   return data;
+}
+
+export async function fetchRegistriesMap(registriesUrl, localConfig) {
+  const merged = {};
+  try {
+    const remote = await fetchJsonSource(registriesUrl);
+    if (remote && typeof remote === "object" && !Array.isArray(remote)) {
+      Object.assign(merged, remote);
+    }
+  } catch {
+    // Allow offline or custom-local-namespace operation if remote registries.json is unreachable.
+  }
+  if (localConfig?.registries && typeof localConfig.registries === "object") {
+    Object.assign(merged, localConfig.registries);
+  }
+  return merged;
 }
 
 export function findListing(registry, slug) {
@@ -82,7 +125,8 @@ export function filterListings(registry, { query } = {}) {
     if (!needle) return true;
     const haystack = [
       item.slug,
-      item.name,
+      item.ref,
+      item.title ?? item.name,
       item.tagline,
       item.description,
       item.author?.name,
@@ -132,8 +176,8 @@ export function isVersionCompatible(t3Versions, installedVersion) {
   });
 }
 
-export function selectBuild(listing, installedVersion) {
-  const builds = listing?.install?.builds;
+export function selectBuild(manifest, installedVersion) {
+  const builds = manifest?.install?.builds;
   if (installedVersion && builds && typeof builds === "object") {
     const clean = installedVersion.replace(/^v/, "");
     for (const [ver, entry] of Object.entries(builds)) {
@@ -148,9 +192,9 @@ export function selectBuild(listing, installedVersion) {
     }
   }
   return {
-    url: listing?.install?.url ?? null,
-    sha256: listing?.install?.sha256 ?? null,
-    matchedVersion: listing?.t3Versions?.[0] ?? null,
+    url: manifest?.install?.url ?? null,
+    sha256: manifest?.install?.sha256 ?? null,
+    matchedVersion: manifest?.t3Versions?.[0] ?? null,
     exact: false,
   };
 }
