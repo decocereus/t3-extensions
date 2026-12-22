@@ -24,7 +24,7 @@ const screenshot = item.screenshots[0];
           <button
             type="button"
             aria-pressed={index === 0}
-            aria-label={`Show screenshot ${index + 1}`}
+            aria-label={`Show screenshot ${index + 1}: ${image.alt}`}
           >
             <img src={image.src} alt={image.alt} referrerpolicy="no-referrer" />
           </button>
@@ -41,20 +41,31 @@ const screenshot = item.screenshots[0];
 )}
 
 <style>
-  .preview-fallback {
+  .gallery > img, .preview-fallback {
+    width: 100%;
     aspect-ratio: 16 / 10;
+    object-fit: contain;
+    border-radius: 12px;
+    background: var(--soft);
+  }
+  .compact { overflow-wrap: anywhere; }
+  .gallery.compact > img { border-radius: 0; }
+  .gallery:not(.compact) > img { border: 1px solid var(--border); }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 2px 0; }
+  .thumbs button { width: min(20%, 96px); border-radius: 6px; border: 1px solid var(--border); }
+  .thumbs img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: inherit; }
+  .thumbs [aria-pressed=true] { box-shadow: 0 0 0 2px var(--primary); }
+  .preview-fallback {
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 6px;
     padding: 28px;
-    background: var(--soft, #141518);
-    color: var(--ink, #f4f4f5);
   }
   .preview-slug {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--mono);
     font-size: 12px;
-    color: var(--muted, #8b8d97);
+    color: var(--muted);
   }
   .preview-fallback strong {
     font-size: 24px;
@@ -63,7 +74,7 @@ const screenshot = item.screenshots[0];
   }
   .preview-ver {
     font-size: 13px;
-    color: var(--muted, #8b8d97);
+    color: var(--muted);
   }
 </style>
 

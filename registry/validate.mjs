@@ -81,6 +81,12 @@ export function validateFrontendManifest(raw, source, { owner, submission = fals
       raw.tags.every((tag) => /^[a-z0-9][a-z0-9-]{0,23}$/.test(tag)),
     "Invalid tags.",
   );
+  if (raw.highlights !== undefined) {
+    check(
+      Array.isArray(raw.highlights) && raw.highlights.length <= 6 && raw.highlights.every((line) => text(line, 3, 140)),
+      "Use up to six highlights of 3–140 characters each.",
+    );
+  }
 
   const install = raw.install;
   check(install && ["url", "github-release", "llms"].includes(install.type), "Invalid install type.");

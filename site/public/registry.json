@@ -2,7 +2,58 @@
   "schemaVersion": 2,
   "site": "https://t3extensions.com",
   "registriesUrl": "https://t3extensions.com/r/registries.json",
-  "generatedAt": "2026-12-21",
-  "registries": {},
-  "listings": []
+  "generatedAt": "2026-12-22",
+  "registries": {
+    "@decocereus": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/{name}.json"
+  },
+  "listings": [
+    {
+      "highlights": [],
+      "name": "focus",
+      "title": "Focus",
+      "tagline": "A centered reading column with the sidebar out of the way.",
+      "description": "Focus sets replies in a serif reading column and hides the sidebar until you move to the left edge of the window. Exit focus brings the normal layout back. Built on the official T3 Code 0.1.17 client and tested on Linux.",
+      "author": {
+        "name": "decocereus",
+        "handle": "@decocereus",
+        "url": "https://github.com/decocereus"
+      },
+      "repo": "https://github.com/decocereus/t3-extensions",
+      "t3Versions": [
+        "0.1.17"
+      ],
+      "tags": [
+        "minimal",
+        "reading"
+      ],
+      "install": {
+        "type": "github-release",
+        "url": "https://github.com/decocereus/t3-extensions/releases/download/t3ext-focus-2026-12-22/focus.tar.gz",
+        "sha256": "ba6d09821a80062562cf009147d30e0ca267d8a67544a8ec53ae14d1300e333b",
+        "builds": {
+          "0.1.17": {
+            "url": "https://github.com/decocereus/t3-extensions/releases/download/t3ext-focus-2026-12-22/focus.tar.gz",
+            "sha256": "ba6d09821a80062562cf009147d30e0ca267d8a67544a8ec53ae14d1300e333b"
+          }
+        }
+      },
+      "screenshots": [
+        {
+          "src": "/listing-images/446c291a0b6f85cf62afbedfb4aadb69b785933eca9e7fd5868f65be24b1ae2f.webp",
+          "alt": "A T3 Code thread in Focus, light theme, with replies in a serif column and no sidebar."
+        },
+        {
+          "src": "/listing-images/f95ebea5e22c7b31a9d67aa2eed3c1460b9e5fbadc613e1743fcc77127096057.webp",
+          "alt": "The same thread in Focus with the dark theme."
+        }
+      ],
+      "updatedAt": "2026-12-22",
+      "slug": "decocereus/focus",
+      "ref": "@decocereus/focus",
+      "namespace": "@decocereus",
+      "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/focus.json",
+      "kind": "frontend",
+      "trust": "frontend"
+    }
+  ]
 }

@@ -2,115 +2,173 @@
 import { ArrowRight, ArrowUpRight, Download } from "@lucide/astro";
 import Command from "../components/Command.astro";
 import CopyButton from "../components/CopyButton.astro";
+import Prompt from "../components/Prompt.astro";
 import Layout from "../layouts/Layout.astro";
 import { registry } from "../lib/registry";
 
-const namespaces = Object.keys(registry.registries ?? {});
+const namespaces = Object.keys(registry.registries);
 const publishPrompt = "Read https://t3extensions.com/publish.md and publish my frontend.";
+const init = `npx t3extensions init ./apps/web/dist \\
+  --title "Focus" \\
+  --summary "Center the active thread and dim the sidebar." \\
+  --t3-version "0.1.18" \\
+  --screenshot ./preview.webp`;
 ---
 
-<Layout title="Register a namespace — t3extensions" description="Host your custom T3 Code frontend in your own repo and register your @namespace on t3extensions.com." path="/submit">
+<Layout
+  title="Publish a T3 Code frontend | t3extensions"
+  description="Share a custom T3 Code frontend from a GitHub repository, generate a namespace JSON file, and register @owner/name for short install commands."
+>
   <div class="container submission">
     <section class="page-head">
       <h1>Publish a custom frontend</h1>
-      <p>Your code, <code>t3/&lt;name&gt;.json</code> manifest, and release archive stay in your own repo. Share immediately by raw URL, or open a one-time PR to register your <code>@namespace</code>.</p>
+      <p>Your code, manifest and release stay in your own repository. Share the manifest URL directly or register your <code>@namespace</code> for shorter install commands.</p>
     </section>
 
-    <div class="tabs" role="tablist" aria-label="How to publish">
-      <button type="button" role="tab" aria-selected="true" aria-controls="by-agent" id="tab-agent">Ask your agent</button>
-      <button type="button" role="tab" aria-selected="false" aria-controls="by-cli" id="tab-cli">CLI</button>
-      <button type="button" role="tab" aria-selected="false" aria-controls="by-web" id="tab-web">Register namespace</button>
-    </div>
+    <nav class="tabs" aria-label="How to publish">
+      <a href="#by-agent" id="tab-agent">Ask your agent</a>
+      <a href="#by-cli" id="tab-cli">CLI</a>
+      <a href="#by-web" id="tab-web">Register namespace</a>
+    </nav>
 
-    <section class="panel short" role="tabpanel" id="by-agent" aria-labelledby="tab-agent">
-      <p>Paste this into Claude Code, Codex or any agent working in your frontend's repo.</p>
-      <div class="big-prompt"><span>{publishPrompt}</span><CopyButton text={publishPrompt} label="Copy prompt" /></div>
-      <p class="muted">It follows <a href="/publish.md"><u>publish.md</u></a>: builds your frontend, uploads a GitHub Release to your repo, writes <code>t3/&lt;name&gt;.json</code>, and optionally opens a one-time namespace PR.</p>
+    <section class="panel short" id="by-agent" aria-labelledby="tab-agent">
+      <p>Paste this into Claude Code, Codex or another agent working in your frontend’s repository.</p>
+      <Prompt text={publishPrompt} />
+      <p class="muted">Your agent will follow <a href="/publish.md">publish.md</a> to package your build, upload a GitHub Release and write <code>t3/&lt;name&gt;.json</code>. Review the changes before publishing.</p>
     </section>
 
-    <section class="panel short" role="tabpanel" id="by-cli" aria-labelledby="tab-cli" hidden>
-      <p><strong>1. Share immediately from your own repo (no PR needed):</strong></p>
-      <Command command="npx t3extensions init ./apps/web/dist" />
-      <pre class="code-block"><code>npx t3extensions init ./apps/web/dist \
-  --title "Your Frontend" \
-  --summary "What it adds, in one sentence." \
-  --t3-version "0.1.18" \
-  --screenshot ./preview.webp</code></pre>
-      <p class="muted">Uploads a GitHub Release on your repo and writes <code>t3/&lt;name&gt;.json</code> matching <a href="/schema/frontend.json"><code>schema/frontend.json</code></a>. Push it and share the raw manifest URL directly.</p>
-      <p style="margin-top: 24px"><strong>2. Optional one-time PR for <code>@your-github/name</code> shorthand:</strong></p>
-      <Command command="npx t3extensions publish ./apps/web/dist" />
-      <p class="muted">Registers <code>registry/namespaces/&lt;github-user&gt;.json</code> once. Future releases only need <code>init</code> + <code>git push</code> in your own repo.</p>
+    <section class="panel short" id="by-cli" aria-labelledby="tab-cli">
+      <h2>Share from your repository</h2>
+      <p>Build your frontend, sign in with the GitHub CLI, and run this from the repository root. Replace the example values with your own.</p>
+      <Command command={init} />
+      <p class="muted">This uploads a GitHub Release and writes <code>t3/&lt;name&gt;.json</code>. Commit and push the manifest, then share the raw URL. You can <a href="/docs/publishing#check-the-package">check the package with a dry run</a> first.</p>
+      <h2>Register a short name</h2>
+      <p>Use <a href="#by-web">Register namespace</a> if your manifest is live. To upload the build and open a namespace pull request together, replace <code>init</code> with <code>publish</code> in the command above.</p>
     </section>
 
-    <section class="panel" role="tabpanel" id="by-web" aria-labelledby="tab-web" hidden>
-    <form id="namespace-form" data-namespaces={JSON.stringify(namespaces)}>
-      <div class="fields">
-        <fieldset>
-          <legend>Namespace</legend>
-          <label>GitHub username<input name="github" required maxlength="40" autocomplete="username" placeholder="@alice" /><small>Registers <code>@alice</code>. Use the GitHub account opening the pull request.</small></label>
-          <label>Manifest URL template<input name="url" type="url" required placeholder="https://raw.githubusercontent.com/alice/t3-frontends/main/t3/{name}.json" /><small>Must be HTTPS, contain <code>&#123;name&#125;</code>, and end in <code>.json</code>. Each JSON file must match <a href="/schema/frontend.json"><code>schema/frontend.json</code></a>.</small></label>
-          <label>Homepage or repo URL (optional)<input name="homepage" type="url" placeholder="https://github.com/alice/t3-frontends" /></label>
-          <label>Frontend item names<input name="items" required placeholder="focus, compact-sidebar" /><small>Comma-separated lowercase names matching the <code>&#123;name&#125;</code> files in your repo.</small></label>
-        </fieldset>
-        <p role="alert" id="error"></p>
-        <button type="submit" class="btn primary" id="review">Validate namespace <ArrowRight /></button>
-        <div hidden id="handoff">
-          <h2>Open one-time pull request</h2>
-          <p id="destination"></p>
-          <p>Copy the JSON, open GitHub, and paste it into the file editor. The filename is filled in for you. Make sure your <code>t3/&lt;name&gt;.json</code> manifest is already pushed to your repo so CI can verify it.</p>
-          <div class="actions">
-            <button type="button" id="copy-listing" class="btn primary">Copy JSON</button>
-            <a class="btn" id="open-github" target="_blank" rel="noopener noreferrer">Open GitHub <ArrowUpRight /></a>
-            <a class="btn" id="download"><Download /> Download</a>
-          </div>
-          <p role="status" id="receipt"></p>
+    <section class="panel" id="by-web" aria-labelledby="tab-web">
+      <form id="namespace-form" data-namespaces={JSON.stringify(namespaces)} hidden>
+        <div>
+          <fieldset>
+            <legend>Register a namespace</legend>
+            <label>
+              GitHub username
+              <input name="github" required maxlength="40" autocomplete="username" placeholder="e.g. alice" />
+            </label>
+            <label>
+              Manifest URL template
+              <input name="url" type="url" required placeholder="https://example.com/t3/{name}.json" />
+              <small>Use <code>&#123;name&#125;</code> where the frontend name goes. The URL must end in <code>.json</code>.</small>
+            </label>
+            <label>
+              Repository or homepage (optional)
+              <input name="homepage" type="url" placeholder="https://github.com/alice/frontends" />
+            </label>
+            <label>
+              Frontend names
+              <input name="items" required placeholder="e.g. focus, compact" />
+              <small>Separate names with commas. Include any frontends already listed under this namespace.</small>
+            </label>
+          </fieldset>
+          <p role="alert" id="error"></p>
+          <button type="submit" class="btn primary" id="review">Review JSON <ArrowRight aria-hidden="true" /></button>
+          <section hidden id="handoff">
+            <h2 tabindex="-1">Review your namespace</h2>
+            <p id="destination"></p>
+            <pre class="code-block"><code id="namespace-json"></code></pre>
+            <p>Check that your manifests are live. Copy the JSON, paste it into the GitHub editor, and open a pull request from the account above.</p>
+            <div class="actions">
+              <CopyButton text="" label="Copy JSON" event="namespace_json_copied" visible />
+              <a class="btn primary" id="open-github" target="_blank" rel="noopener noreferrer">Open GitHub <ArrowUpRight aria-hidden="true" /></a>
+              <a class="btn" id="download"><Download aria-hidden="true" /> Download JSON</a>
+            </div>
+          </section>
         </div>
-      </div>
-      <aside>
-        <h2>Generated install commands</h2>
-        <div class="card">
-          <div class="caption">
-            <p id="preview-namespace"><code>@you</code></p>
-            <pre class="code-block"><code id="preview-commands">npx t3extensions install @you/focus</code></pre>
-            <p class="byline" id="preview-template">Resolves via <code>https://t3extensions.com/r/registries.json</code></p>
+        <aside>
+          <h2>Generated install commands</h2>
+          <div class="card">
+            <Command command="" placeholder="npx t3extensions install @you/focus" install />
+            <p>Available after your pull request merges. <a class="text-link" href="/docs/publishing">Publishing guide</a></p>
           </div>
-        </div>
-      </aside>
-    </form>
+        </aside>
+      </form>
+      <noscript>Enable JavaScript to generate a namespace file, or follow the <a class="text-link" href="/docs/schemas#namespace-file">namespace example</a>.</noscript>
     </section>
-    <noscript>Enable JavaScript to validate your namespace file locally.</noscript>
   </div>
 </Layout>
+
 <script>
   import "../lib/submit";
-  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.tabs [role="tab"]')];
-  for (const tab of tabs) {
-    tab.addEventListener("click", () => {
-      for (const other of tabs) {
-        other.setAttribute("aria-selected", String(other === tab));
-        document.getElementById(other.getAttribute("aria-controls")!)!.hidden = other !== tab;
+  const nav = document.querySelector(".tabs")!;
+  const tabs = Array.from(nav.querySelectorAll("a"));
+  nav.setAttribute("role", "tablist");
+  for (const [index, tab] of tabs.entries()) {
+    const panel = document.querySelector(tab.hash)!;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", panel.id);
+    panel.setAttribute("role", "tabpanel");
+    tab.addEventListener("keydown", (event) => {
+      const key = event.key;
+      if (key === " ") {
+        event.preventDefault();
+        tab.click();
+        return;
       }
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+      event.preventDefault();
+      const offset = key === "ArrowLeft" ? -1 : 1;
+      const next = key === "Home" ? 0 : key === "End" ? tabs.length - 1 : (index + offset + tabs.length) % tabs.length;
+      tabs[next].focus();
+      tabs[next].click();
     });
   }
+
+  function selectPanel() {
+    const current = tabs.find((tab) => tab.hash === location.hash) ?? tabs[0];
+    for (const tab of tabs) {
+      tab.setAttribute("aria-selected", String(tab === current));
+      tab.tabIndex = tab === current ? 0 : -1;
+      document.querySelector<HTMLElement>(tab.hash)!.hidden = tab !== current;
+    }
+  }
+
+  document.querySelector(".submission")!.addEventListener("click", (event) => {
+    const anchor = event.target instanceof Element && event.target.closest("a");
+    if (!anchor || !anchor.getAttribute("href")?.startsWith("#by-") || !(event instanceof MouseEvent) ||
+        event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    if (anchor.hash !== location.hash) history.pushState(null, "", anchor.hash);
+    selectPanel();
+    tabs.find((tab) => tab.hash === anchor.hash)?.focus();
+  });
+  window.addEventListener("hashchange", selectPanel);
+  selectPanel();
 </script>
 
 <style>
   .submission { padding-bottom: 40px; }
   .panel.short { max-width: 720px; }
+  .panel h2 + p { margin-top: 8px; }
+  .panel p + h2 { margin-top: 32px; }
+  .panel { overflow-wrap: anywhere; scroll-margin-top: 88px; }
+  .panel .card :global(.command) { margin-top: 0; width: 100%; }
   form { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 64px; align-items: start; }
   fieldset { min-width: 0; margin: 0 0 28px; padding: 0 0 28px; border: 0; border-bottom: 1px solid var(--border); }
   legend, aside > h2, #handoff h2 { padding: 0; font-size: 15px; font-weight: 600; }
   label { display: grid; gap: 6px; margin-top: 16px; font-size: 13px; font-weight: 500; }
-  input, select, textarea { width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: 400 14px/1.45 var(--sans); }
-  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  input { width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--surface); color: var(--fg); font: 400 14px/1.45 var(--sans); }
+  input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
   small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
   aside { position: sticky; top: 24px; }
   aside > h2 { margin-bottom: 14px; color: var(--muted); font-weight: 500; font-size: 13px; }
   .card { display: block; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--sunken); }
-  .caption p { margin: 0 0 10px; color: var(--muted); font-size: 13.5px; }
-  .byline { margin-top: 10px; color: var(--muted); font-size: 12.5px; }
+  .card p { margin-top: 10px; color: var(--muted); font-size: 13px; }
   [role="alert"]:not(:empty) { margin: 12px 0; color: var(--fg); font-size: 13.5px; }
   #handoff { display: grid; gap: 12px; margin-top: 20px; font-size: 14px; overflow-wrap: anywhere; }
-  #handoff .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  @media (max-width: 860px) { form { display: flex; flex-direction: column; gap: 32px; } aside { position: static; order: -1; width: 100%; max-width: 420px; } }
+  #handoff .code-block { margin: 0; }
+  @media (max-width: 860px) {
+    form { grid-template-columns: 100%; gap: 32px; }
+    aside { position: static; }
+    input { font-size: 16px; }
+  }
 </style>

@@ -1,0 +1,40 @@
+---
+import { groups } from "../lib/guides";
+interface Props {
+  current: string;
+}
+const { current } = Astro.props;
+---
+
+<nav aria-label="Documentation">
+  {groups.map((group) => (
+    <div>
+      <strong>{group.title}</strong>
+      {group.pages.map(({ href, title }) => (
+        <a href={href} aria-current={href === current ? "page" : undefined}>{title}</a>
+      ))}
+    </div>
+  ))}
+</nav>
+
+<style>
+  nav { display: grid; gap: 26px; }
+  strong { display: block; color: var(--muted); font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  a {
+    display: block;
+    width: fit-content;
+    color: var(--fg);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 4px 10px;
+    margin-left: -10px;
+    border-radius: 6px;
+    line-height: 1.65;
+  }
+  a:hover { background: var(--hover); }
+  a[aria-current] { background: var(--hover); box-shadow: 0 0 0 1px var(--border); }
+  @media (max-width: 820px) {
+    nav { gap: 18px; padding-bottom: 22px; }
+    a { width: auto; padding-block: 9px; }
+  }
+</style>

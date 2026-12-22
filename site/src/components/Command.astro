@@ -1,15 +1,15 @@
 ---
-import { Terminal } from "@lucide/astro";
 import CopyButton from "./CopyButton.astro";
 
 interface Props {
   command: string;
+  placeholder?: string;
+  install?: boolean;
 }
-const { command } = Astro.props;
+const { command, placeholder, install } = Astro.props;
 ---
 
 <div class="command">
-  <Terminal aria-hidden="true" />
-  <code>{command}</code>
-  <CopyButton text={command} />
+  <code>{command || placeholder}</code>
+  <CopyButton text={command} event={install ? "install_command_copied" : "command_copied"} />
 </div>

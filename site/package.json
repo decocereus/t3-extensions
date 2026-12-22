@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node ../scripts/build-registry.mjs && astro dev",
     "build": "node ../scripts/build-registry.mjs && astro build",
+    "test": "node --test test/site.test.mjs",
     "preview": "astro preview"
   },
   "dependencies": {
@@ -12,6 +13,7 @@
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.2",
     "@lucide/astro": "^0.577.0",
-    "astro": "^5.12.0"
+    "astro": "^5.12.0",
+    "uuid": "^14.0.3"
   }
 }

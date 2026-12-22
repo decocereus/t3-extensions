@@ -2,19 +2,45 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/geist-mono";
 import "../styles/global.css";
-
-import { Moon, Sun } from "@lucide/astro";
+import { Star } from "@lucide/astro";
+import Analytics from "../components/Analytics.astro";
 
 interface Props {
   title: string;
   description: string;
-  path?: string;
   jsonLd?: Record<string, unknown>;
+  noindex?: boolean;
+  markdown?: string;
 }
 
-const { title, description, path = "/", jsonLd } = Astro.props;
-const canonical = new URL(path, "https://t3extensions.com").href;
-const ogImage = "https://t3extensions.com/og.svg";
+const { title, description, jsonLd, noindex = false, markdown } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+const canonical = new URL(path, Astro.site).href;
+const ogImage = new URL("/og.png", Astro.site).href;
+const imageAlt = "t3extensions · Custom frontends for T3 Code";
+const isDocs = path === "/docs" || path.startsWith("/docs/");
+const website = {
+  "@type": "WebSite",
+  "@id": new URL("/#website", Astro.site).href,
+  url: Astro.site!.href,
+  name: "t3extensions",
+  alternateName: "T3 Extensions",
+};
+const data = {
+  "@context": "https://schema.org",
+  "@graph": [
+    website,
+    {
+      "@type": "WebPage",
+      name: title,
+      description,
+      url: canonical,
+      inLanguage: "en",
+      isPartOf: { "@id": website["@id"] },
+      ...jsonLd,
+    },
+  ],
+};
 ---
 
 <!doctype html>
@@ -24,52 +50,48 @@ const ogImage = "https://t3extensions.com/og.svg";
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfcfc" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
+    <meta name="robots" content={noindex ? "noindex" : "max-image-preview:large"} />
+    {!noindex && <link rel="canonical" href={canonical} />}
+    {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-
-    <script is:inline>
-      let saved = null;
-      try {
-        saved = localStorage.getItem("t3extensions-theme");
-      } catch {
-        // Storage can be blocked; fall back to the system setting.
-      }
-      const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
-    </script>
-
-    <meta property="og:type" content="website" />
+    <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
+    <meta property="og:type" content={isDocs ? "article" : "website"} />
     <meta property="og:site_name" content="t3extensions" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
-
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={imageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
-
-    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replaceAll("<", "\\u003c")} />}
+    <meta name="twitter:image:alt" content={imageAlt} />
+    {!noindex && <script type="application/ld+json" set:html={JSON.stringify(data).replaceAll("<", "\\u003c")} />}
+    {!noindex && <Analytics />}
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header>
-      <div class="container header-inner">
-        <a class="brand" href="/">
+      <nav class="container header-inner" aria-label="Main">
+        <a class="brand" href="/" aria-current={path === "/" ? "page" : undefined}>
           <svg class="mark" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
             <path d="M1 6a2 2 0 0 1 2-2h12v11H1zM17 4h12a2 2 0 0 1 2 2v9H17zM1 17h14v11H3a2 2 0 0 1-2-2zm21-1h4v5h5v4h-5v5h-4v-5h-5v-4h5z"/>
           </svg>
           t3extensions
         </a>
-        <a class="navlink" href="/docs" aria-current={path === "/docs" ? "page" : undefined}>Docs</a>
-        <a class="navlink" href="https://github.com/decocereus/t3-extensions">GitHub</a>
-        <button type="button" id="theme" class="iconbtn" aria-label="Dark mode">
-          <Moon aria-hidden="true" />
-          <Sun aria-hidden="true" />
-        </button>
-        <a href="/submit" class="btn primary" aria-current={path === "/submit" ? "page" : undefined}>Submit</a>
-      </div>
+        <a class="navlink" href="/docs" aria-current={isDocs ? "page" : undefined}>Docs</a>
+        <a class="navlink star" href="https://github.com/decocereus/t3-extensions" aria-label="Star on GitHub" data-event="github_star_clicked">
+          <Star aria-hidden="true" /><span>Star on GitHub</span>
+        </a>
+        <a class="btn primary" href="/submit" aria-current={path === "/submit" ? "page" : undefined}>Submit</a>
+      </nav>
     </header>
     <main id="main">
       <slot />
@@ -77,27 +99,13 @@ const ogImage = "https://t3extensions.com/og.svg";
     <footer>
       <div class="container footer-inner">
         <span>Unofficial community project. Not affiliated with T3 Tools, Inc.</span>
-        <div class="footer-links">
+        <nav class="footer-links" aria-label="Resources">
+          <a href="/privacy">Privacy</a>
           <a href="/registry.json">registry.json</a>
           <a href="/llms.txt">llms.txt</a>
           <a href="https://www.npmjs.com/package/t3extensions">npm</a>
-        </div>
+        </nav>
       </div>
     </footer>
-    <script>
-      const root = document.documentElement;
-      const theme = document.querySelector<HTMLButtonElement>("#theme")!;
-      theme.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
-      theme.addEventListener("click", () => {
-        const dark = root.dataset.theme !== "dark";
-        root.dataset.theme = dark ? "dark" : "light";
-        theme.setAttribute("aria-pressed", String(dark));
-        try {
-          localStorage.setItem("t3extensions-theme", root.dataset.theme);
-        } catch {
-          // Private browsing can block persistence.
-        }
-      });
-    </script>
   </body>
 </html>

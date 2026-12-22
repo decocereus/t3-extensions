@@ -1,0 +1,12 @@
+---
+import { posthog } from "../lib/analytics-config";
+---
+
+{posthog && <meta name="posthog" content={posthog.token} data-host={posthog.host} />}
+
+<script>
+  const config = document.querySelector<HTMLMetaElement>('meta[name="posthog"]');
+  if (config) {
+    import("../lib/analytics").then(({ startAnalytics }) => startAnalytics(config.content, config.dataset.host!));
+  }
+</script>

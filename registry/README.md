@@ -4,7 +4,7 @@ Modeled after shadcn registries. Your frontend's source code, manifest JSON (`t3
 
 ## Zero-PR sharing
 
-Run `npx t3extensions init ./apps/web/dist` in your repo to upload a GitHub Release on your repo and write `t3/<name>.json` matching [schema/frontend.json](https://t3extensions.com/schema/frontend.json). Anyone can install it immediately with:
+Follow the [publishing guide](https://t3extensions.com/docs/publishing) to prepare your build and screenshots. Run `npx t3extensions init` with the build path, title, summary, tested version, and screenshot. The CLI uploads a GitHub Release and writes `t3/<name>.json` matching [schema/frontend.json](https://t3extensions.com/schema/frontend.json). Commit and push the manifest, then share the raw URL.
 
 ```sh
 npx t3extensions install https://raw.githubusercontent.com/<owner>/<repo>/main/t3/<name>.json
@@ -24,7 +24,7 @@ To get short `@owner/name` installs and a directory page on [t3extensions.com](h
 }
 ```
 
-Or run `npx t3extensions publish ./apps/web/dist` to open that PR automatically. Once merged, future releases only need `npx t3extensions init` in your own repo.
+To upload a release and open that PR together, replace `init` with `publish` in the [example command](https://t3extensions.com/docs/publishing#check-the-package) and remove `--dry-run`. After the PR merges, update the manifest in your own repo for future releases.
 
 ## Build and verification
 

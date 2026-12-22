@@ -1,59 +1,43 @@
-# Publish a Custom T3 Code Frontend
+# Publish a custom T3 Code frontend
 
-Read this guide when an author asks you to package, share, or list their custom T3 Code frontend.
+Use this guide to help an author share a frontend. The source, manifest, and release archive stay in the author's GitHub repository. A public listing is optional.
 
-Like shadcn registries, **your code, manifest (`t3/<name>.json`), and release archive all live in your own GitHub repository**. Nothing is uploaded to `decocereus/t3-extensions`.
+## 1. Check the repository
 
-## Prerequisites
+Confirm the target repository, GitHub account, frontend name, and tested T3 Code version. Check the Git remote, Node.js 18 or newer, npm, and `gh auth status`. Get one to four public screenshots as HTTPS URLs or local WebP or JPEG files under 650 KB each.
 
-- Node.js 18+ and npm
-- GitHub CLI (`gh`) signed in as the author (`gh auth status`)
-- A public GitHub repository with the frontend source code
-- At least one screenshot (WebP or JPEG under 650 KB, or an `https://` image URL)
-
-## 1. Build the frontend (skip if already built)
-
-Build from a matching `pingdotgg/t3code` release tag with backend URLs unset so the desktop bridge stays intact:
+If the frontend needs building, start from the matching T3 Code release and run this from the repository root in a POSIX shell.
 
 ```sh
-cd apps/web && VITE_HTTP_URL= VITE_WS_URL= vp build
+(cd apps/web && VITE_HTTP_URL= VITE_WS_URL= vp build)
 ```
 
-Confirm `apps/web/dist/index.html` exists and remove any private files (`studio-connect.json`, `.env`).
+Verify that `apps/web/dist/index.html` exists. Check the build and screenshots for private data. Exclude credentials, local configuration, and symlinks.
 
-## 2. Package and publish to your own repo (no central PR needed)
+## 2. Check the package locally
+
+Replace the example values below. Use the actual repository, GitHub username, and version tested by the author. Show the author the planned files and destination before uploading.
 
 ```sh
 npx --yes t3extensions@latest init ./apps/web/dist \
-  --title "Your Frontend Name" \
-  --summary "One-sentence summary of what it changes." \
+  --title "Focus" \
+  --summary "Center the active thread and dim the sidebar." \
   --t3-version "0.1.18" \
   --screenshot ./preview.webp \
-  --tags "layout,profiles"
+  --github your-username \
+  --dry-run
 ```
 
-What `init` does:
-1. Validates `index.html`, blocks symlinks and private files, packs `<name>.tar.gz`, and computes its SHA-256.
-2. Uploads `<name>.tar.gz` to a GitHub Release on **your** repo via `gh`.
-3. Writes `t3/<name>.json` in your repo (matching `https://t3extensions.com/schema/frontend.json`). Re-running `init` for a newer `--t3-version` keeps older builds in `install.builds`.
+## 3. Upload and share the release
 
-Commit and push `t3/<name>.json` to GitHub. Anyone can install it immediately with zero central approval:
+With the author's approval, rerun the checked command without `--dry-run`. Use a fresh `--tag` to avoid replacing an existing release asset. The CLI uploads an archive to the repository's GitHub Releases and writes `t3/<name>.json` with its SHA-256 checksum.
 
-```sh
-npx t3extensions install https://raw.githubusercontent.com/<owner>/<repo>/main/t3/<name>.json
-```
+Review the manifest against the [frontend schema](https://t3extensions.com/schema/frontend.json). Commit and push that file when authorized. Check the printed raw URL with `npx t3extensions info` before sharing the install command.
 
-## 3. Optional: Register your `@owner` namespace on t3extensions.com (one-time PR)
+## 4. List the frontend if requested
 
-To get short `npx t3extensions install @owner/<name>` installs and a directory page on `https://t3extensions.com`, run `publish` once after pushing `t3/<name>.json`:
+For short installs such as `@alice/focus`, use the [namespace form](https://t3extensions.com/submit#by-web) to create or edit `registry/namespaces/<github-user>.json`. Retain all existing item names. Open a pull request from the matching GitHub account after the manifest is public.
 
-```sh
-npx --yes t3extensions@latest publish ./apps/web/dist \
-  --title "Your Frontend Name" \
-  --summary "One-sentence summary of what it changes." \
-  --t3-version "0.1.18" \
-  --screenshot ./preview.webp \
-  --tags "layout,profiles"
-```
+The CLI's `publish` command accepts the same build arguments as `init`. It runs the upload again and opens a namespace pull request. If you use it, check the release tag first, push the updated manifest, and verify that the registry checks pass.
 
-This opens a one-time PR on `decocereus/t3-extensions` adding `registry/namespaces/<github-user>.json` (matching `https://t3extensions.com/schema/namespace.json`). Future updates only need `npx t3extensions init` + `git push` in your own repo.
+For a new version of a listed frontend, update the build and push its manifest to the existing path. See [Publishing](https://t3extensions.com/docs/publishing) for details.

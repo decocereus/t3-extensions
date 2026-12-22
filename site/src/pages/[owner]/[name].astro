@@ -1,7 +1,7 @@
 ---
 import { ArrowLeft, ArrowUpRight } from "@lucide/astro";
-import CopyButton from "../../components/CopyButton.astro";
 import Command from "../../components/Command.astro";
+import CopyButton from "../../components/CopyButton.astro";
 import ProductPreview from "../../components/ProductPreview.astro";
 import Layout from "../../layouts/Layout.astro";
 import { agentPrompt, installCommand, registry, type RegistryListing } from "../../lib/registry";
@@ -9,25 +9,19 @@ import { agentPrompt, installCommand, registry, type RegistryListing } from "../
 export function getStaticPaths() {
   return registry.listings.map((item) => {
     const [owner, name] = item.slug.split("/");
-    return {
-      params: { owner, name },
-      props: { item },
-    };
+    return { params: { owner, name }, props: { item } };
   });
 }
 
 const { item } = Astro.props as { item: RegistryListing };
 const cmd = installCommand(item);
-
-const jsonLd = {
-  "@context": "https://schema.org",
+const application = {
   "@type": "SoftwareApplication",
   name: item.title,
   applicationCategory: "DeveloperApplication",
-  operatingSystem: "macOS, Linux, Windows",
-  url: `https://t3extensions.com/${item.slug}`,
-  codeRepository: item.repo,
+  softwareRequirements: item.t3Versions.map((version) => `T3 Code ${version}`),
   description: item.description,
+  screenshot: item.screenshots.map(({ src }) => new URL(src, Astro.site).href),
   author: {
     "@type": "Person",
     name: item.author.name,
@@ -37,18 +31,22 @@ const jsonLd = {
 ---
 
 <Layout
-  title={`${item.title} (${item.ref}) — t3extensions`}
+  title={`${item.title} (${item.ref}) | T3 Code frontend | t3extensions`}
   description={item.tagline}
-  path={`/${item.slug}`}
-  jsonLd={jsonLd}
+  jsonLd={{ mainEntity: application }}
 >
   <div class="container">
-    <a href="/" class="back-link"><ArrowLeft /> Directory</a>
+    <a href="/#directory" class="back-link"><ArrowLeft aria-hidden="true" /> Directory</a>
     <article class="detail">
       <div>
         <h1>{item.title}</h1>
         <p class="tagline">{item.tagline}</p>
         <div class="media"><ProductPreview item={item} /></div>
+
+        <section>
+          <h2>About {item.title}</h2>
+          <p class="note">{item.description}</p>
+        </section>
 
         {item.highlights.length > 0 && (
           <section>
@@ -59,29 +57,32 @@ const jsonLd = {
 
         <section>
           <h2>Before you install</h2>
-          <p class="note">A custom frontend replaces the whole T3 Code interface, so it can read conversations, access connected environments, and run commands with your permissions. Review its source repository before trusting it.</p>
+          <p class="note">A custom frontend replaces the whole T3 Code interface, so it can read conversations, access connected environments, and run commands with your permissions. Review the <a href={item.repo}>source repository</a> before installing.</p>
         </section>
       </div>
 
       <aside class="side">
-        <span class="label">Install</span>
-        {cmd && <Command command={cmd} />}
-        <div class="prompt"><span>{agentPrompt(item)}</span><CopyButton text={agentPrompt(item)} label="Copy for agent" /></div>
+        <h2 class="label">Install {item.title}</h2>
+        {cmd && <Command command={cmd} install />}
+        <div class="prompt"><span>{agentPrompt(item)}</span><CopyButton text={agentPrompt(item)} label="Copy for agent" event="agent_prompt_copied" /></div>
         <p class="small">
-          {cmd
-            ? "First time only: open View → Use Custom Frontend in T3 Code and paste ~/.t3-extensions/active. Future switches, updates, and rollbacks reload automatically."
-            : "This frontend uses its own hosted agent setup guide. Paste the line above into your T3 Code agent."}
+          {cmd ? (
+            <>First time? <a href="/docs#connect-t3-code">Connect T3 Code</a> to <code>~/.t3-extensions/active</code> once. Future switches, updates, and rollbacks reload automatically.</>
+          ) : (
+            "Paste the prompt above into your coding agent to follow the author’s setup guide."
+          )}
         </p>
         <dl class="facts">
           <dt>Namespace</dt><dd><code>{item.ref}</code></dd>
           <dt>Access</dt><dd>Full desktop frontend</dd>
           <dt>Works with</dt><dd>T3 Code {item.t3Versions.map((v) => v.replace(/-nightly.*/, " nightly")).join(", ")}</dd>
-          <dt>Source</dt><dd><a href={item.repo}>GitHub <ArrowUpRight /></a></dd>
-          {item.manifestUrl && <><dt>Manifest</dt><dd><a href={item.manifestUrl}>JSON <ArrowUpRight /></a></dd></>}
+          <dt>Updated</dt><dd><time datetime={item.updatedAt}>{item.updatedAt}</time></dd>
+          <dt>Source</dt><dd><a href={item.repo}>GitHub <ArrowUpRight aria-hidden="true" /></a></dd>
+          {item.manifestUrl && <><dt>Manifest</dt><dd><a href={item.manifestUrl}>JSON <ArrowUpRight aria-hidden="true" /></a></dd></>}
         </dl>
         <div class="author">
-          <span class="avatar">{item.author.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>
-          <span><b>{item.author.name}</b>{item.author.twitter
+          <span class="avatar" aria-hidden="true">{item.author.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>
+          <span><b><a href={item.author.url ?? item.repo}>{item.author.name}</a></b>{item.author.twitter
             ? <a href={`https://x.com/${item.author.twitter.replace(/^@/, "")}`}><small>{item.author.twitter} on X</small></a>
             : <small>{item.author.handle}</small>}</span>
         </div>

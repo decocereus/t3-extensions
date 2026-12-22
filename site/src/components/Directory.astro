@@ -1,0 +1,69 @@
+---
+import { Search } from "@lucide/astro";
+import ProductPreview from "./ProductPreview.astro";
+import { registry } from "../lib/registry";
+
+const { listings } = registry;
+---
+
+<section id="directory" aria-label="Community frontends">
+  <div class="controls">
+    <label class="search">
+      <Search aria-hidden="true" />
+      <input type="search" placeholder="Search frontends" aria-label="Search directory" aria-keyshortcuts="/" />
+      <kbd aria-hidden="true">/</kbd>
+    </label>
+  </div>
+
+  <div class="results">
+    {listings.map((item) => {
+      const terms = [item.title, item.name, item.ref, item.slug, item.tagline, item.author.name, item.author.handle,
+        item.author.twitter, ...item.tags].join(" ").toLowerCase();
+      const by = item.author.twitter || item.author.handle;
+      return (
+        <a class="tile" href={`/${item.slug}`} data-search={terms}>
+          <div class="shot"><ProductPreview item={item} compact /></div>
+          <div class="cap"><b>{item.title}</b></div>
+          <div class="by">{by} · {item.ref} · T3 {item.t3Versions[0]}</div>
+        </a>
+      );
+    })}
+  </div>
+  <p class="sr-only" role="status" data-count></p>
+  <div class="empty" data-empty hidden>
+    No matching frontends. <button type="button" data-reset>Clear search</button>
+  </div>
+</section>
+
+<script>
+  const rows = document.querySelectorAll<HTMLAnchorElement>("[data-search]");
+  const input = document.querySelector<HTMLInputElement>(".search input");
+  const empty = document.querySelector<HTMLElement>("[data-empty]");
+  const count = document.querySelector<HTMLElement>("[data-count]");
+
+  if (input && rows.length > 0) {
+    function update() {
+      const query = input!.value.trim().toLowerCase();
+      let matches = 0;
+      for (const row of rows) {
+        row.hidden = !row.dataset.search!.includes(query);
+        if (!row.hidden) matches++;
+      }
+      if (empty) empty.hidden = matches > 0;
+      if (count) count.textContent = `${matches} ${matches === 1 ? "frontend" : "frontends"}`;
+    }
+
+    input.addEventListener("input", update);
+    window.addEventListener("pageshow", update);
+    document.querySelector("[data-reset]")?.addEventListener("click", () => {
+      input.value = "";
+      update();
+      input.focus();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
+      event.preventDefault();
+      input.focus();
+    });
+  }
+</script>

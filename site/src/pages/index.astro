@@ -1,115 +1,66 @@
 ---
-import { Search } from "@lucide/astro";
-import Command from "../components/Command.astro";
 import CopyButton from "../components/CopyButton.astro";
+import Directory from "../components/Directory.astro";
+import Install from "../components/Install.astro";
 import Layout from "../layouts/Layout.astro";
-import ProductPreview from "../components/ProductPreview.astro";
-import { registry, setupPrompt } from "../lib/registry";
+import { listingLink, registry, setupPrompt } from "../lib/registry";
 
-const jsonLd = {
-  "@context": "https://schema.org",
+const focus = registry.listings.find((item) => item.slug === "decocereus/focus" && item.install.type !== "llms");
+const jsonLd = registry.listings.length ? {
   "@type": "CollectionPage",
-  name: "T3 Code Custom Frontends Directory",
-  url: "https://t3extensions.com/",
-  hasPart: registry.listings.map((item) => ({
+  name: "Custom frontends for T3 Code",
+  mainEntity: {
+    "@type": "ItemList",
+    numberOfItems: registry.listings.length,
+    itemListElement: registry.listings.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.title,
+      url: listingLink(item),
+    })),
+  },
+} : {
+  "@type": "WebPage",
+  mainEntity: {
     "@type": "SoftwareApplication",
-    name: item.title,
-    url: `https://t3extensions.com/${item.slug}`,
+    name: "t3extensions",
     applicationCategory: "DeveloperApplication",
-    description: item.tagline,
-  })),
+    softwareRequirements: "T3 Code desktop and Node.js 18 or newer",
+    description: "Install, switch, and publish custom frontends for T3 Code desktop.",
+    url: "https://www.npmjs.com/package/t3extensions",
+  },
 };
-
-const listings = registry.listings;
 ---
 
 <Layout
-  title="Custom frontends for T3 Code — t3extensions"
-  description="Decentralized registry and CLI for community custom frontends for T3 Code. Install any manifest URL or @namespace into one watched folder."
+  title="Custom frontends for T3 Code | t3extensions"
+  description="Install, switch, and publish community frontends for T3 Code desktop. Use a manifest URL or a registered @owner/name with the t3extensions CLI or your coding agent."
   jsonLd={jsonLd}
 >
   <div class="container">
     <section class="intro" aria-labelledby="title">
       <h1 id="title">Custom frontends for T3&nbsp;Code</h1>
-      <p>Decentralized registry for community frontends. Install from any manifest URL or <code>@owner/name</code> into one watched folder. Go back to stock any time.</p>
+      <p>Paste a manifest URL or <code>@owner/name</code> into the command below. <a href="/docs#before-you-start">Check&nbsp;permissions</a> before installing. You can switch back to the built-in interface at any time.</p>
       <div class="row">
-        <Command command="npx t3extensions install @owner/name" />
-        <CopyButton text={setupPrompt} label="Copy agent setup" visible />
+        <Install example={focus?.ref} />
+        <CopyButton text={setupPrompt} label="Copy agent setup" event="agent_prompt_copied" visible />
       </div>
+      <noscript><a href="/docs#install-with-the-cli">Follow the CLI instructions to install a frontend.</a></noscript>
     </section>
 
-    {listings.length > 0 ? (
-      <>
-        <div class="controls">
-          <label class="search">
-            <Search aria-hidden="true" />
-            <input type="search" placeholder="Search frontends" aria-label="Search directory" aria-keyshortcuts="/" />
-            <kbd aria-hidden="true">/</kbd>
-          </label>
-        </div>
-
-        <div class="results">
-          {listings.map((item) => {
-            const terms = [item.title, item.name, item.ref, item.slug, item.tagline, item.author.name, item.author.handle,
-              item.author.twitter, ...item.tags].join(" ").toLowerCase();
-            const by = item.author.twitter || item.author.handle;
-            return (
-              <a class="tile" href={`/${item.slug}`} data-search={terms}>
-                <div class="shot"><ProductPreview item={item} compact /></div>
-                <div class="cap"><b>{item.title}</b></div>
-                <div class="by">{by} · {item.ref} · T3 {item.t3Versions[0]}</div>
-              </a>
-            );
-          })}
-        </div>
-        <p class="sr-only" role="status" data-count></p>
-        <div class="empty" hidden>
-          No matching frontends. <button type="button" data-reset>Clear search</button>
-        </div>
-      </>
-    ) : (
-      <div class="empty">
-        No namespaces registered yet. Built a custom frontend for T3 Code?{" "}
-        <a href="/submit"><u>Register your namespace</u></a> or share any <code>t3frontend.json</code> URL directly.
+    {registry.listings.length ? <Directory /> : (
+      <div class="empty" id="directory">
+        No frontends listed yet. You can still install one from its manifest URL.
+        <a href="/docs#install-with-the-cli">Read the installation guide</a>
       </div>
     )}
 
     <section class="cta">
-      <div><b>Made a custom frontend?</b><p>Host your manifest and release in your own repo. Share immediately by URL or register your <code>@namespace</code> once.</p></div>
-      <a class="btn" href="/submit">Register namespace</a>
+      <div>
+        <b>Made a custom frontend?</b>
+        <p>Host your manifest and release in your own repo. Share the URL or register your <code>@namespace</code> once.</p>
+      </div>
+      <a class="btn" href="/submit#by-web">Register namespace</a>
     </section>
   </div>
 </Layout>
-
-<script>
-  const rows = document.querySelectorAll<HTMLAnchorElement>("[data-search]");
-  const input = document.querySelector<HTMLInputElement>(".search input");
-  const empty = document.querySelector<HTMLElement>(".empty");
-  const count = document.querySelector<HTMLElement>("[data-count]");
-
-  if (input && rows.length > 0) {
-    function update() {
-      const query = input!.value.trim().toLowerCase();
-      let matches = 0;
-      for (const row of rows) {
-        row.hidden = !row.dataset.search!.includes(query);
-        if (!row.hidden) matches++;
-      }
-      if (empty) empty.hidden = matches > 0;
-      if (count) count.textContent = `${matches} ${matches === 1 ? "frontend" : "frontends"}`;
-    }
-
-    input.addEventListener("input", update);
-    window.addEventListener("pageshow", update);
-    document.querySelector("[data-reset]")?.addEventListener("click", () => {
-      input.value = "";
-      update();
-      input.focus();
-    });
-    document.addEventListener("keydown", (event) => {
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.target === input) return;
-      event.preventDefault();
-      input.focus();
-    });
-  }
-</script>
