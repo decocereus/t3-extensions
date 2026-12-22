@@ -1,5 +1,5 @@
 ---
-import { ArrowLeft, ArrowRight, ChevronDown, Menu, Star } from "@lucide/astro";
+import { ArrowLeft, ArrowRight, ChevronDown, Menu } from "@lucide/astro";
 import CopyButton from "../../components/CopyButton.astro";
 import GuideLinks from "../../components/GuideLinks.astro";
 import Layout from "../../layouts/Layout.astro";
@@ -78,7 +78,6 @@ const jsonLd = {
       {headings.map(({ slug, text }, index) => (
         <a href={`#${slug}`} aria-current={index === 0 ? "location" : undefined}>{text}</a>
       ))}
-      <a class="toc-star" href="https://github.com/decocereus/t3-extensions" data-event="github_star_clicked"><Star aria-hidden="true" /> Star on GitHub</a>
     </nav>
   </div>
   <div id="code-copy" hidden>
@@ -112,7 +111,7 @@ const jsonLd = {
     const last = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
     let active = 0;
     headings.forEach((heading, index) => {
-      if (heading.getBoundingClientRect().top <= 114) active = index;
+      if (heading.getBoundingClientRect().top <= 48) active = index;
     });
     if (last) {
       const target = links.findIndex((link) => link.hash === location.hash);

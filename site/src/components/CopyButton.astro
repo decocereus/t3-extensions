@@ -12,7 +12,7 @@ const { text, label = "Copy command", visible = false, event = "command_copied" 
 ---
 
 <button
-  class:list={["copy", { btn: visible }]}
+  class:list={["copy", { labeled: visible }]}
   type="button"
   data-copy={text}
   data-copy-event={event}

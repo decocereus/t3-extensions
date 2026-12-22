@@ -1,7 +1,7 @@
 ---
 import { ArrowLeft, ArrowUpRight } from "@lucide/astro";
 import Command from "../../components/Command.astro";
-import Prompt from "../../components/Prompt.astro";
+import CopyButton from "../../components/CopyButton.astro";
 import ProductPreview from "../../components/ProductPreview.astro";
 import Layout from "../../layouts/Layout.astro";
 import { agentPrompt, installCommand, registry, type RegistryListing } from "../../lib/registry";
@@ -35,66 +35,58 @@ const application = {
   description={item.tagline}
   jsonLd={{ mainEntity: application }}
 >
-  <div class="container listing">
-    <a href="/#directory" class="text-link"><ArrowLeft aria-hidden="true" /> All frontends</a>
-    <article>
+  <div class="container">
+    <a href="/#directory" class="back-link"><ArrowLeft aria-hidden="true" /> Directory</a>
+    <article class="detail">
       <div>
         <h1>{item.title}</h1>
         <p class="tagline">{item.tagline}</p>
-        <ProductPreview item={item} />
+        <div class="media"><ProductPreview item={item} /></div>
+
         <section>
           <h2>About {item.title}</h2>
-          <p>{item.description}</p>
-          {item.highlights.length > 0 && (
-            <ul>{item.highlights.map((line) => <li>{line}</li>)}</ul>
-          )}
+          <p class="note">{item.description}</p>
+        </section>
+
+        {item.highlights.length > 0 && (
+          <section>
+            <h2>What it changes</h2>
+            <ul class="changes">{item.highlights.map((line) => <li>{line}</li>)}</ul>
+          </section>
+        )}
+
+        <section>
+          <h2>Before you install</h2>
+          <p class="note">A custom frontend replaces the whole T3 Code interface, so it can read conversations, access connected environments, and run commands with your permissions. Review the <a href={item.repo}>source repository</a> before installing.</p>
         </section>
       </div>
-      <aside>
-        <h2>Install {item.title}</h2>
-        <p>Review the <a href={item.repo}>source code <ArrowUpRight aria-hidden="true" /></a> first. A custom frontend can read your conversations, access connected environments, and run commands with your permissions.</p>
+
+      <aside class="side">
+        <h2 class="label">Install {item.title}</h2>
         {cmd && <Command command={cmd} install />}
-        <Prompt text={agentPrompt(item)} />
-        {cmd ? (
-          <p>First time? <a href="/docs#connect-t3-code">Connect T3 Code</a> to the active folder after you install.</p>
-        ) : (
-          <p>Paste the prompt into your coding agent to use the author's own setup guide.</p>
-        )}
-        <dl>
-          <dt>Author</dt>
-          <dd>
-            <a href={item.author.url ?? item.repo}>{item.author.name}</a>
-            {item.author.twitter && <a href={`https://x.com/${item.author.twitter.slice(1)}`}>{item.author.twitter} on X</a>}
-          </dd>
-          <dt>Short name</dt><dd><code>{item.ref}</code></dd>
-          <dt>Tested on</dt><dd>T3 Code {item.t3Versions.join(", ")}</dd>
+        <div class="prompt"><span>{agentPrompt(item)}</span><CopyButton text={agentPrompt(item)} label="Copy for agent" event="agent_prompt_copied" /></div>
+        <p class="small">
+          {cmd ? (
+            <>First time? <a href="/docs#connect-t3-code">Connect T3 Code</a> to <code>~/.t3-extensions/active</code> once. Future switches, updates, and rollbacks reload automatically.</>
+          ) : (
+            "Paste the prompt above into your coding agent to follow the author’s setup guide."
+          )}
+        </p>
+        <dl class="facts">
+          <dt>Namespace</dt><dd><code>{item.ref}</code></dd>
+          <dt>Access</dt><dd>Full desktop frontend</dd>
+          <dt>Works with</dt><dd>T3 Code {item.t3Versions.map((v) => v.replace(/-nightly.*/, " nightly")).join(", ")}</dd>
           <dt>Updated</dt><dd><time datetime={item.updatedAt}>{item.updatedAt}</time></dd>
-          <dt>Manifest</dt><dd><a href={item.manifestUrl}>View JSON <ArrowUpRight aria-hidden="true" /></a></dd>
+          <dt>Source</dt><dd><a href={item.repo}>GitHub <ArrowUpRight aria-hidden="true" /></a></dd>
+          {item.manifestUrl && <><dt>Manifest</dt><dd><a href={item.manifestUrl}>JSON <ArrowUpRight aria-hidden="true" /></a></dd></>}
         </dl>
+        <div class="author">
+          <span class="avatar" aria-hidden="true">{item.author.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>
+          <span><b><a href={item.author.url ?? item.repo}>{item.author.name}</a></b>{item.author.twitter
+            ? <a href={`https://x.com/${item.author.twitter.replace(/^@/, "")}`}><small>{item.author.twitter} on X</small></a>
+            : <small>{item.author.handle}</small>}</span>
+        </div>
       </aside>
     </article>
   </div>
 </Layout>
-
-<style>
-  .listing { padding-block: 32px 64px; overflow-wrap: anywhere; }
-  article { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 36%); gap: 6%; margin-top: 30px; }
-  .tagline { margin: 10px 0 26px; font-size: 17px; }
-  p, ul { color: var(--body); }
-  section { margin-top: 32px; line-height: 1.75; }
-  section p, ul { margin-top: 12px; }
-  ul { padding-left: 20px; }
-  li + li { margin-top: 6px; }
-  aside { min-width: 0; display: grid; grid-template-columns: 100%; align-content: start; gap: 18px; }
-  aside a { color: var(--fg); text-decoration: underline; text-decoration-color: #b8b8b8; text-underline-offset: 4px; }
-  aside a:hover { text-decoration-color: currentColor; }
-  aside svg { vertical-align: middle; width: 15px; height: 15px; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 14px 20px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 14px; }
-  dt { color: var(--muted); }
-  dd a { display: block; }
-  dd code { background: none; padding: 0; }
-  @media (max-width: 880px) {
-    article { grid-template-columns: 100%; gap: 34px; }
-    .listing { max-width: 680px; }
-  }
-</style>

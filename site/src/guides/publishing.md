@@ -40,7 +40,7 @@ Review, commit, and push the manifest. Check that the raw URL printed by the CLI
 
 ## Register a namespace
 
-For a short name like `@alice/focus`, open the [namespace form](/submit) after the manifest is live. Enter your GitHub username, URL template, and frontend names. Review the JSON and open a pull request from that account.
+For a short name like `@alice/focus`, open the [namespace form](/submit#by-web) after the manifest is live. Enter your GitHub username, URL template, and frontend names. Review the JSON and open a pull request from that account.
 
 The `publish` command can also open the pull request. It runs `init` again, so use the form if you've already uploaded your release. Check that the pushed manifest matches the archive before the registry verifies it.
 

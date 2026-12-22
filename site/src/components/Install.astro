@@ -1,63 +1,65 @@
 ---
-import { ArrowUpRight, Link } from "@lucide/astro";
-import Command from "./Command.astro";
+import CopyButton from "./CopyButton.astro";
+import { installArgument } from "../lib/install.mjs";
+
+interface Props {
+  example?: string;
+}
+
+const target = installArgument(Astro.props.example ?? "");
+const prefix = "npx t3extensions install";
 ---
 
-<section class="installer" id="install" aria-labelledby="install-title">
-  <div>
-    <h2 id="install-title">Install a frontend</h2>
-    <p>Paste a manifest URL or a registered <code>@owner/name</code> to build your install command.</p>
-    <a class="text-link" href="/docs#install-with-the-cli">Installation guide <ArrowUpRight aria-hidden="true" /></a>
-  </div>
-  <div class="builder">
-    <label>
-      <Link aria-hidden="true" />
+<div class="installer">
+  <div class="command">
+    <label class="cmd">
+      <code>{prefix}</code>
       <input
+        id="install"
         type="text"
-        placeholder="Manifest URL or @owner/name"
+        value={target}
+        placeholder="@owner/name"
         aria-label="Manifest URL or @owner/name"
         aria-describedby="install-error"
         autocomplete="off"
         autocapitalize="off"
         spellcheck="false"
         maxlength="2048"
+        size={target?.length ?? 11}
+        readonly
       />
     </label>
-    <p role="alert" id="install-error"></p>
-    <Command command="" placeholder="npx t3extensions install …" install />
-    <p class="trust" hidden>Review the source before installing. A frontend can read your conversations and run commands with your permissions.</p>
+    <CopyButton text={target ? `${prefix} ${target}` : ""} event="install_command_copied" />
   </div>
-  <noscript>JavaScript is off. Follow the <a href="/docs#install-with-the-cli">CLI instructions</a> to install a frontend.</noscript>
-</section>
+  <div role="alert" id="install-error"></div>
+</div>
 
 <script>
   import { installArgument } from "../lib/install.mjs";
 
-  const builder = document.querySelector<HTMLElement>(".builder")!;
-  const input = builder.querySelector("input")!;
-  const copy = builder.querySelector<HTMLButtonElement>("[data-copy]")!;
-  const code = builder.querySelector("code")!;
-  const error = builder.querySelector<HTMLElement>('[role="alert"]')!;
-  const trust = builder.querySelector<HTMLElement>(".trust")!;
-  const placeholder = code.textContent;
+  const input = document.querySelector<HTMLInputElement>("#install")!;
+  const root = input.closest(".installer")!;
+  const copy = root.querySelector<HTMLButtonElement>("[data-copy]")!;
+  const prefix = root.querySelector("code")!.textContent;
+  const error = root.querySelector<HTMLElement>('[role="alert"]')!;
 
   function update(showError: boolean) {
-    const arg = installArgument(input.value);
-    const command = arg ? `npx t3extensions install ${arg}` : "";
-    const invalid = showError && !!input.value.trim() && !arg;
-    code.textContent = command || placeholder;
-    copy.dataset.copy = command;
-    copy.disabled = !command;
+    const target = installArgument(input.value);
+    const invalid = showError && !!input.value.trim() && !target;
+    copy.dataset.copy = target ? `${prefix} ${target}` : "";
+    copy.disabled = !target;
     delete copy.dataset.copied;
-    trust.hidden = !command;
     input.setAttribute("aria-invalid", String(invalid));
-    error.textContent = invalid ? "Enter @owner/name or a direct HTTPS link to a .json file. Use a plain URL without credentials or special characters." : "";
+    error.textContent = invalid ? "Enter @owner/name or a direct HTTPS link to a JSON manifest." : "";
   }
 
+  input.readOnly = false;
+  input.addEventListener("focus", () => input.select());
   input.addEventListener("input", (event) => update((event as InputEvent).inputType === "insertFromPaste"));
   input.addEventListener("blur", () => update(true));
   input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
       update(true);
       if (!copy.disabled) copy.focus();
     }
@@ -66,23 +68,24 @@ import Command from "./Command.astro";
 </script>
 
 <style>
-  .installer {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-    column-gap: 64px;
-    border-top: 1px solid var(--border);
-    padding-block: 48px;
+  .installer { max-width: 100%; }
+  label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1ch; cursor: text; font: 13px/1.5 var(--mono); }
+  label code { flex: none; }
+  input {
+    flex: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--fg-2);
+    field-sizing: content;
+    min-width: 11ch;
+    max-width: min(100%, 38ch);
+    text-decoration: underline dotted var(--input);
+    text-underline-offset: 4px;
   }
-  .installer > div:first-child p { margin: 8px 0 12px; color: var(--muted); max-width: 40ch; }
-  .installer code { padding: 0; background: none; color: inherit; }
-  label { display: block; position: relative; }
-  label svg { position: absolute; top: 50%; left: 15px; transform: translateY(-50%); pointer-events: none; }
-  input { padding-left: 42px; height: 44px; }
-  .builder :global(.command) { margin-top: 8px; }
-  .trust { margin-top: 10px; color: var(--muted); font-size: 13px; }
-  @media (max-width: 780px) {
-    .installer { grid-template-columns: 100%; gap: 20px; padding-block: 36px; }
-    .installer > div:first-child p { max-width: none; }
-  }
+  input:focus { outline: none; text-decoration: none; }
+  input::placeholder { color: var(--muted); }
+  .command:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  [role="alert"]:not(:empty) { max-width: 46ch; margin-top: 8px; font-size: 13px; }
 </style>

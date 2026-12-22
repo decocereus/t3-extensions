@@ -48,8 +48,10 @@ const screenshot = item.screenshots[0];
     border-radius: 12px;
     background: var(--soft);
   }
+  .compact { overflow-wrap: anywhere; }
+  .gallery.compact > img { border-radius: 0; }
   .gallery:not(.compact) > img { border: 1px solid var(--border); }
-  .thumbs { display: flex; gap: 12px; margin: 14px 2px 0; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 2px 0; }
   .thumbs button { width: min(20%, 96px); border-radius: 6px; border: 1px solid var(--border); }
   .thumbs img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: inherit; }
   .thumbs [aria-pressed=true] { box-shadow: 0 0 0 2px var(--primary); }

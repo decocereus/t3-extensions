@@ -6,9 +6,8 @@ import { registry } from "../lib/registry";
 const { listings } = registry;
 ---
 
-<section aria-labelledby="directory">
+<section id="directory" aria-label="Community frontends">
   <div class="controls">
-    <h2 id="directory">Community frontends</h2>
     <label class="search">
       <Search aria-hidden="true" />
       <input type="search" placeholder="Search frontends" aria-label="Search directory" aria-keyshortcuts="/" />
@@ -24,9 +23,8 @@ const { listings } = registry;
       return (
         <a class="tile" href={`/${item.slug}`} data-search={terms}>
           <div class="shot"><ProductPreview item={item} compact /></div>
-          <h3>{item.title}</h3>
-          <p>{item.tagline}</p>
-          <div class="by">{by} · T3 Code {item.t3Versions[0]}</div>
+          <div class="cap"><b>{item.title}</b></div>
+          <div class="by">{by} · {item.ref} · T3 {item.t3Versions[0]}</div>
         </a>
       );
     })}
@@ -69,22 +67,3 @@ const { listings } = registry;
     });
   }
 </script>
-
-<style>
-  section { border-top: 1px solid var(--border); padding-block: 48px; }
-  .controls, .search { display: flex; align-items: center; gap: 16px; }
-  .controls { justify-content: space-between; flex-wrap: wrap; }
-  .search { position: relative; width: min(100%, 320px); color: var(--muted); }
-  .search svg, kbd { position: absolute; left: 12px; pointer-events: none; }
-  kbd { left: auto; right: 12px; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; font-size: 12px; }
-  input { padding-inline: 40px; }
-  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 24px; }
-  .tile { margin-top: 25px; overflow-wrap: anywhere; }
-  .shot { border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
-  .tile:hover .shot { border-color: #bbb; }
-  .empty button { text-decoration: underline; }
-  h3 { margin: 14px 0 5px; }
-  p { color: var(--body); }
-  .by { color: var(--muted); font-size: 13px; margin-top: 8px; }
-  .empty { padding: 40px 0; text-align: center; }
-</style>

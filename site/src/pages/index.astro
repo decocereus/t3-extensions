@@ -1,12 +1,11 @@
 ---
-import { ArrowRight } from "@lucide/astro";
 import CopyButton from "../components/CopyButton.astro";
 import Directory from "../components/Directory.astro";
 import Install from "../components/Install.astro";
 import Layout from "../layouts/Layout.astro";
 import { listingLink, registry, setupPrompt } from "../lib/registry";
 
-const focus = registry.listings.find((item) => item.slug === "decocereus/focus");
+const focus = registry.listings.find((item) => item.slug === "decocereus/focus" && item.install.type !== "llms");
 const jsonLd = registry.listings.length ? {
   "@type": "CollectionPage",
   name: "Custom frontends for T3 Code",
@@ -39,93 +38,29 @@ const jsonLd = registry.listings.length ? {
   jsonLd={jsonLd}
 >
   <div class="container">
-    <section class="hero" aria-labelledby="title">
-      <h1 id="title">Custom frontends for T3 Code</h1>
-      <p>Swap the whole interface of your T3 Code desktop app for one the community built. Your threads, projects and agents stay where they are, and the built-in UI is one menu click away.</p>
-      <div class="actions">
-        <a class="btn primary" href="/docs">Get started <ArrowRight aria-hidden="true" /></a>
-        <CopyButton text={setupPrompt} label="Copy agent prompt" event="agent_prompt_copied" visible />
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title">Custom frontends for T3&nbsp;Code</h1>
+      <p>Paste a manifest URL or <code>@owner/name</code> into the command below. <a href="/docs#before-you-start">Check&nbsp;permissions</a> before installing. You can switch back to the built-in interface at any time.</p>
+      <div class="row">
+        <Install example={focus?.ref} />
+        <CopyButton text={setupPrompt} label="Copy agent setup" event="agent_prompt_copied" visible />
       </div>
+      <noscript><a href="/docs#install-with-the-cli">Follow the CLI instructions to install a frontend.</a></noscript>
     </section>
 
-    <section class="compare" aria-label="The same thread in two frontends">
-      <div class="bar">
-        <div class="switch">
-          <button type="button" aria-pressed="true" data-view="focus">Focus</button>
-          <button type="button" aria-pressed="false" data-view="stock">Built-in</button>
-        </div>
-        <p>{focus ? <>The same thread in two frontends. <a href={`/${focus.slug}`}>Get Focus</a></> : "The same thread in two frontends."}</p>
+    {registry.listings.length ? <Directory /> : (
+      <div class="empty" id="directory">
+        No frontends listed yet. You can still install one from its manifest URL.
+        <a href="/docs#install-with-the-cli">Read the installation guide</a>
       </div>
-      <div class="stage">
-        <img data-shot="focus" src="/t3code-focus.webp" width="2400" height="1500" fetchpriority="high" alt="A T3 Code thread in the Focus frontend. Replies are set in a serif reading column with no sidebar or header." />
-        <img data-shot="stock" src="/t3code-stock.webp" width="2400" height="1500" hidden alt="The same thread in the built-in T3 Code interface, with the thread sidebar, header and details card visible." />
+    )}
+
+    <section class="cta">
+      <div>
+        <b>Made a custom frontend?</b>
+        <p>Host your manifest and release in your own repo. Share the URL or register your <code>@namespace</code> once.</p>
       </div>
-    </section>
-
-    {registry.listings.length > 0 && <Directory />}
-    <Install />
-
-    <section class="questions" aria-labelledby="questions">
-      <h2 id="questions">Before you install</h2>
-      <dl>
-        <div>
-          <dt>What is a custom frontend?</dt>
-          <dd>A full replacement for the web interface inside T3 Code desktop. It connects to the same local server, so it shows the same threads and projects.</dd>
-        </div>
-        <div>
-          <dt>Is it safe?</dt>
-          <dd>Only install code you trust. A frontend can read your conversations and run commands with your permissions. The CLI checks each download against the checksum in the author's manifest, which proves the file is intact and says nothing about what it does.</dd>
-        </div>
-        <div>
-          <dt>How do I go back?</dt>
-          <dd>Choose <strong>View → Restore Bundled Frontend</strong> in T3 Code. It works even if a custom frontend fails to load. <a href="/docs/updates">Updates and recovery</a></dd>
-        </div>
-        <div>
-          <dt>Can I publish my own?</dt>
-          <dd>Yes. The code, manifest and release stay in your GitHub repository, and anyone can install from the link without a review here. <a href="/submit">Publish a frontend</a></dd>
-        </div>
-      </dl>
+      <a class="btn" href="/submit#by-web">Register namespace</a>
     </section>
   </div>
 </Layout>
-
-<script>
-  const buttons = document.querySelectorAll<HTMLButtonElement>("[data-view]");
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
-      for (const shot of document.querySelectorAll<HTMLElement>("[data-shot]")) {
-        shot.hidden = shot.dataset.shot !== button.dataset.view;
-      }
-    });
-  }
-</script>
-
-<style>
-  .hero { padding-block: 84px 52px; }
-  h1 { font-size: clamp(34px, 4.4vw, 48px); letter-spacing: -0.04em; line-height: 1.08; }
-  .hero p { max-width: 38em; margin-block: 16px 26px; color: var(--muted); font-size: 17px; line-height: 1.6; text-wrap: pretty; }
-  .bar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; color: var(--muted); font-size: 13px; }
-  .bar a, dd a { color: var(--fg); text-decoration: underline; text-decoration-color: #b8b8b8; text-underline-offset: 4px; }
-  .bar a:hover, dd a:hover { text-decoration-color: currentColor; }
-  .switch { display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: #f0f0f0; }
-  .switch button { height: 28px; padding-inline: 12px; border-radius: 6px; font-size: 13px; font-weight: 500; }
-  .switch [aria-pressed="true"] { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px #0000001a; }
-  .stage { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; }
-  .stage img { width: 100%; height: auto; }
-  .compare { padding-bottom: 72px; }
-  .questions { padding-block: 48px 80px; border-top: 1px solid var(--border); }
-  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 64px; margin-top: 26px; }
-  dt { font-weight: 600; }
-  dd { margin-top: 6px; color: var(--muted); max-width: 52ch; text-wrap: pretty; }
-  @media (max-width: 780px) {
-    .hero { padding-block: 48px 36px; }
-    .hero p { font-size: 16px; }
-    .stage { border-radius: 10px; }
-    .stage img { width: 170%; max-width: none; margin-left: -35%; }
-    .stage [data-shot="stock"] { margin-left: 0; }
-    .compare { padding-bottom: 48px; }
-    .bar { flex-wrap: wrap; }
-    dl { grid-template-columns: 1fr; gap: 24px; }
-  }
-</style>

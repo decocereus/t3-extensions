@@ -1,5 +1,4 @@
 ---
-import { ChevronRight } from "@lucide/astro";
 import CopyButton from "./CopyButton.astro";
 
 interface Props {
@@ -11,7 +10,6 @@ const { command, placeholder, install } = Astro.props;
 ---
 
 <div class="command">
-  <ChevronRight aria-hidden="true" />
   <code>{command || placeholder}</code>
   <CopyButton text={command} event={install ? "install_command_copied" : "command_copied"} />
 </div>

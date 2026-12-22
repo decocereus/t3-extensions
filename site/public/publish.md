@@ -36,7 +36,7 @@ Review the manifest against the [frontend schema](https://t3extensions.com/schem
 
 ## 4. List the frontend if requested
 
-For short installs such as `@alice/focus`, use the [namespace form](https://t3extensions.com/submit) to create or edit `registry/namespaces/<github-user>.json`. Retain all existing item names. Open a pull request from the matching GitHub account after the manifest is public.
+For short installs such as `@alice/focus`, use the [namespace form](https://t3extensions.com/submit#by-web) to create or edit `registry/namespaces/<github-user>.json`. Retain all existing item names. Open a pull request from the matching GitHub account after the manifest is public.
 
 The CLI's `publish` command accepts the same build arguments as `init`. It runs the upload again and opens a namespace pull request. If you use it, check the release tag first, push the updated manifest, and verify that the registry checks pass.
 
