@@ -1,0 +1,71 @@
+/* Focus for T3 Code. Every rule sits under [data-focus-mode], so turning Focus off restores the stock layout. */
+@font-face {
+  font-family: "Focus Serif";
+  src: url("/focus-serif.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Focus Serif";
+  src: url("/focus-serif-italic.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root[data-focus-mode] { --chat-content-max-width: 42rem; }
+/* T3 Code sets this inline to make room for the details card, which Focus fades out. */
+[data-focus-mode] [data-chat-canvas] { --chat-lane-inset-end: 0px !important; }
+
+/* The thread list slides out of the way. Hover the left edge, or tab into it, to bring it back. */
+[data-focus-mode] [data-slot="sidebar-gap"] { width: 0 !important; }
+[data-focus-mode] [data-sidebar-control] { display: none; }
+[data-focus-mode] [data-slot="sidebar-container"] {
+  z-index: 60;
+  transform: translateX(-100%);
+  transition: transform 180ms ease-out;
+}
+[data-focus-mode] [data-slot="sidebar-container"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 -16px 0 100%;
+}
+[data-focus-mode] [data-slot="sidebar-container"]:is(:hover, :focus-within) { transform: none; }
+
+/* Header and thread details stay reachable but fade until you point at them. */
+[data-focus-mode] :is([data-chat-header], [data-workspace-titlebar-controls], [data-thread-details-panel]) {
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+[data-focus-mode] :is([data-chat-header], [data-workspace-titlebar-controls], [data-thread-details-panel]):is(:hover, :focus-within) { opacity: 1; }
+
+/* Replies read like a page. Code keeps the T3 Code font. */
+[data-focus-mode] [data-message-role="assistant"] .chat-markdown {
+  font-family: "Focus Serif", Georgia, serif;
+  font-size: 1.1875rem;
+  line-height: 1.65;
+}
+[data-focus-mode] [data-message-role="assistant"] .chat-markdown :is(pre, pre *) { font-size: 0.8125rem; line-height: 1.7; }
+[data-focus-mode] [data-message-role="assistant"] .chat-markdown :not(pre) > code { font-size: 0.78em; }
+
+#focus-toggle {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 61;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 8px;
+  background: var(--background, Canvas);
+  color: var(--muted-foreground, CanvasText);
+  font: 500 13px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+#focus-toggle:hover { color: var(--foreground, CanvasText); }
+#focus-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+@media (max-width: 767px) { #focus-toggle { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-focus-mode] :is([data-slot="sidebar-container"], [data-chat-header], [data-workspace-titlebar-controls], [data-thread-details-panel]) { transition: none; }
+}
