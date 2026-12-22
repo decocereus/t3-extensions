@@ -16,12 +16,13 @@ Verify that `apps/web/dist/index.html` exists. Check the build and screenshots f
 
 ## 2. Check the package locally
 
-Replace the example values below. Use the actual repository, GitHub username, and version tested by the author. Show the author the planned files and destination before uploading.
+Replace the examples with the author's details. Use `--summary` for the tagline and `--description` for the plain-text About section (10–2,000 characters). Preserve existing copy, display name and social links on updates unless the author asks to change them. Show the author the copy, planned files and destination before uploading.
 
 ```sh
 npx --yes t3extensions@latest init ./apps/web/dist \
   --title "Focus" \
-  --summary "Center the active thread and dim the sidebar." \
+  --summary "A reading mode for long threads." \
+  --description "Move your pointer to the left edge to bring back the sidebar." \
   --t3-version "0.1.18" \
   --screenshot ./preview.webp \
   --github your-username \

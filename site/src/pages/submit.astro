@@ -10,7 +10,8 @@ const namespaces = Object.keys(registry.registries);
 const publishPrompt = "Read https://t3extensions.com/publish.md and publish my frontend.";
 const init = `npx t3extensions init ./apps/web/dist \\
   --title "Focus" \\
-  --summary "Center the active thread and dim the sidebar." \\
+  --summary "A reading mode for long threads." \\
+  --description "Move your pointer to the left edge to bring back the sidebar." \\
   --t3-version "0.1.18" \\
   --screenshot ./preview.webp`;
 ---
@@ -39,7 +40,7 @@ const init = `npx t3extensions init ./apps/web/dist \\
 
     <section class="panel short" id="by-cli" aria-labelledby="tab-cli">
       <h2>Share from your repository</h2>
-      <p>Build your frontend, sign in with the GitHub CLI, and run this from the repository root. Replace the example values with your own.</p>
+      <p>Run this from your repository after building your frontend and signing in to the GitHub CLI. Use <code>--summary</code> for the tagline and <code>--description</code> for <a href="/docs/publishing#customize-your-listing">your About section</a>.</p>
       <Command command={init} />
       <p class="muted">This uploads a GitHub Release and writes <code>t3/&lt;name&gt;.json</code>. Commit and push the manifest, then share the raw URL. You can <a href="/docs/publishing#check-the-package">check the package with a dry run</a> first.</p>
       <h2>Register a short name</h2>

@@ -18,17 +18,26 @@ Check that `apps/web/dist/index.html` exists. Remove private files and symlinks.
 
 ## Check the package
 
-Replace the example title, summary, tested version, GitHub username, and screenshot path. This dry run checks the local package without uploading a release or writing a manifest.
+Replace the example values with your own. This dry run checks the local package without uploading a release or writing a manifest.
 
 ```sh
 npx t3extensions init ./apps/web/dist \
   --title "Focus" \
-  --summary "Center the active thread and dim the sidebar." \
+  --summary "A reading mode for long threads." \
+  --description "Move your pointer to the left edge to bring back the sidebar." \
   --t3-version "0.1.18" \
   --screenshot ./preview.webp \
   --github your-username \
   --dry-run
 ```
+
+## Customize your listing
+
+Use `--summary` for the line under the title and `--description` for **About**. In 10–2,000 characters of plain text, tell people what they can try that the screenshot doesn't show.
+
+To change just the copy, edit `tagline` or `description` in `t3/<name>.json` and push the file. The directory picks up the changes on its next build. You don't need a new release.
+
+Set `--author-name` for your display name and `--twitter @yourhandle` to link your X profile. The site uses your GitHub picture by default. To use your X picture first, set `author.url` to your X profile. The site fetches X pictures through [Unavatar](https://unavatar.io) at build time and shows initials if neither picture loads.
 
 ## Share a manifest URL
 
@@ -46,6 +55,6 @@ The `publish` command can also open the pull request. It runs `init` again, so u
 
 ## Release an update
 
-Run `init` with your new build and tested version. Use the same frontend name and a fresh release tag. Push the updated manifest to the same path. Existing users can now [check for updates](/docs/updates#update-a-build).
+Run `init` with your new build and tested version. Use the same frontend name and a fresh release tag. Pass your description and author flags again because `init` rewrites these fields. Push the updated manifest to the same path. Existing users can now [check for updates](/docs/updates#update-a-build).
 
 A new release of a listed frontend needs no registry change. To add another frontend, include its name in your namespace's `items` list and keep the names already registered.

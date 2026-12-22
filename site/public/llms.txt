@@ -31,4 +31,4 @@ T3 Code watches `~/.t3-extensions/active` after you select it in View > Use Cust
 
 ## Current listings
 
-- [Focus](https://t3extensions.com/decocereus/focus) (@decocereus/focus, agent guide: https://t3extensions.com/decocereus/focus/llms.txt): A centered reading column with the sidebar out of the way.
+- [Focus](https://t3extensions.com/decocereus/focus) (@decocereus/focus, agent guide: https://t3extensions.com/decocereus/focus/llms.txt): A reading mode for long threads in T3 Code.

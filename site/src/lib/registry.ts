@@ -54,8 +54,6 @@ export const setupPrompt =
   "Follow https://t3extensions.com/setup.md to set up a T3 Code frontend. Show me the source and ask before installing.";
 
 export function agentPrompt(item: RegistryListing) {
-  if (item.install.type === "llms") {
-    return `Set up ${item.install.url} for me.`;
-  }
-  return `Set up https://t3extensions.com/${item.slug}/llms.txt for me.`;
+  const guide = item.install.type === "llms" ? item.install.url : `${listingLink(item)}/llms.txt`;
+  return `Follow ${guide} to set up ${item.ref} in T3 Code. Show me the source and ask before installing.`;
 }

@@ -25,8 +25,8 @@
       "description": "Short lowercase identifier for this frontend (e.g. profiles, focus)."
     },
     "title": { "type": "string", "minLength": 1, "maxLength": 64 },
-    "tagline": { "type": "string", "minLength": 4, "maxLength": 140 },
-    "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+    "tagline": { "type": "string", "minLength": 4, "maxLength": 140, "description": "The line under the listing title. Set with --summary." },
+    "description": { "type": "string", "minLength": 10, "maxLength": 2000, "description": "Plain text for the About section. Set with --description." },
     "author": {
       "type": "object",
       "additionalProperties": false,

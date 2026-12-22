@@ -640,7 +640,7 @@ kbd {
   overflow-wrap: anywhere;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 64px;
+  gap: 28px 64px;
   margin-top: 20px;
   align-items: start;
 }
@@ -655,12 +655,12 @@ kbd {
   font-size: 16px;
 }
 
-.detail .media {
-  margin-top: 28px;
+.detail section > h2 {
+  margin-bottom: 10px;
 }
 
-.detail section > h2 {
-  margin: 56px 0 14px;
+.detail section + section {
+  margin-top: 32px;
 }
 
 .changes {
@@ -679,8 +679,9 @@ kbd {
 }
 
 .intro a,
-.note a,
-.small a,
+.permissions a,
+.install-links a,
+.guide-link,
 .panel p a,
 .text-link,
 .empty a {
@@ -692,110 +693,145 @@ kbd {
   max-width: 620px;
   color: var(--muted);
   line-height: 1.65;
+  white-space: pre-line;
 }
 
 .side {
+  grid-column: 2;
+  grid-row: 1 / span 3;
   position: sticky;
   top: 24px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-.side .label {
-  font-weight: 500;
-  color: var(--muted);
+  gap: 10px;
   font-size: 13px;
-}
-
-.side .command {
-  width: 100%;
-}
-
-.side .small {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.side .prompt {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px 6px 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--fg-2);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.side .prompt span {
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  margin: 8px 0 0;
-  font-size: 13.5px;
-}
-
-.facts dt,
-.facts dd {
-  margin: 0;
-  padding: 8px 0;
-  border-top: 1px solid var(--border-soft);
-}
-
-.facts dt {
-  color: var(--muted);
-}
-
-.facts dd {
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
-.facts a {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
 }
 
 .author {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
+  column-gap: 8px;
+  padding-left: 48px;
+  margin-bottom: 12px;
 }
 
 .author .avatar {
-  flex: none;
+  position: absolute;
+  top: 3px;
+  left: 0;
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
-  flex: none;
   border-radius: 50%;
-  background: var(--primary);
-  color: var(--surface);
+  background: var(--sunken);
   font-size: 13px;
   font-weight: 600;
   overflow: hidden;
 }
 
-.author b {
-  display: block;
-  font-size: 14px;
-  font-weight: 500;
+.avatar img {
+  object-fit: cover;
 }
 
-.author small {
+.author .profile {
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.author .profile:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.author .tested {
+  flex-basis: 100%;
   color: var(--muted);
-  font-size: 13px;
+}
+
+.tested summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.tested summary span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.author .social {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+}
+
+.side .copy.labeled {
+  justify-content: center;
+}
+
+.side .command {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.terminal-install summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.side summary::-webkit-details-marker {
+  display: none;
+}
+
+.terminal-install summary:hover {
+  background: var(--hover);
+}
+
+.terminal-install[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+
+.permissions a,
+.install-links a,
+.guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  text-decoration-color: var(--input);
+}
+
+.install-links {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.guide-link {
+  align-self: center;
+}
+
+.permissions {
+  color: var(--muted);
+  margin-top: 6px;
+  text-wrap: pretty;
+}
+
+.side a:hover {
+  color: var(--fg);
+  text-decoration-color: currentColor;
 }
 
 /* Submit */
@@ -925,11 +961,12 @@ dialog button {
 
   .detail {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
   }
 
   .side {
+    grid-area: auto;
     position: static;
+    max-width: 420px;
   }
 }
 

@@ -95,7 +95,11 @@ function buildListingLlms(item) {
   ].join("\n");
 }
 
-async function fetchManifest(url) {
+async function readManifest(url, itemName) {
+  // Build this repository's listings from the same revision as the site.
+  if (url === `https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/${itemName}.json`) {
+    return JSON.parse(NodeFS.readFileSync(NodePath.join(root, "t3", `${itemName}.json`), "utf8"));
+  }
   const response = await fetch(url, {
     headers: { accept: "application/json", "user-agent": "t3extensions-indexer/1.0" },
     redirect: "follow",
@@ -129,7 +133,7 @@ export async function buildRegistry() {
 
     for (const itemName of ns.items) {
       const manifestUrl = resolveNamespaceUrl(ns.url, itemName);
-      const raw = await fetchManifest(manifestUrl);
+      const raw = await readManifest(manifestUrl, itemName);
       validateFrontendManifest(raw, manifestUrl, { owner });
       if (raw.name !== itemName) {
         throw new Error(`${manifestUrl}: manifest name "${raw.name}" must match "${itemName}".`);

@@ -5,9 +5,15 @@ import Codex from "../icons/codex.svg";
 import Cursor from "../icons/cursor.svg";
 import OpenCode from "../icons/opencode.svg";
 import { setupPrompt } from "../lib/registry";
+
+interface Props {
+  text?: string;
+}
+
+const { text = setupPrompt } = Astro.props;
 ---
 
-<CopyButton text={setupPrompt} label="Copy for your agent" event="agent_prompt_copied" visible>
+<CopyButton text={text} label="Copy for your agent" event="agent_prompt_copied" visible>
   <span class="agent-logos" aria-hidden="true" title="Claude Code, Codex, Cursor, OpenCode">
     <ClaudeCode width="20" height="20" />
     <Codex width="17" height="17" />

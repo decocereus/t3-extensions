@@ -11,8 +11,8 @@
       "highlights": [],
       "name": "focus",
       "title": "Focus",
-      "tagline": "A centered reading column with the sidebar out of the way.",
-      "description": "Focus sets replies in a serif reading column and hides the sidebar until you move to the left edge of the window. Exit focus brings the normal layout back. Built on the official T3 Code 0.1.17 client and tested on Linux.",
+      "tagline": "A reading mode for long threads in T3 Code.",
+      "description": "Replies use larger text and shorter lines. Code keeps its usual font. Move your pointer to the left edge to switch threads.",
       "author": {
         "name": "decocereus",
         "handle": "@decocereus",
