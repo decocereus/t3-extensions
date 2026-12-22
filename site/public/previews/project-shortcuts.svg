@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" font-family="Inter, system-ui, sans-serif">
+  <title>Project shortcuts with filters for working and waiting threads</title>
+  <defs>
+    <linearGradient id="back" x2=".3" y2="1"><stop stop-color="#39383f"/><stop offset="1" stop-color="#1d1c20"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-45%" width="160%" height="200%"><feDropShadow dy="12" stdDeviation="22" flood-opacity=".3"/></filter>
+  </defs>
+  <path fill="url(#back)" d="M0 0h640v400H0z"/>
+  <rect x="73" y="83" width="494" height="234" rx="26" fill="#19191c" stroke="#44444c" stroke-width="2" filter="url(#shadow)"/>
+  <g fill="none" stroke-width="2"><rect x="107" y="112" width="74" height="74" rx="19" stroke="#80adff"/><rect x="275" y="112" width="74" height="74" rx="19" stroke="#dcb696"/></g>
+  <rect x="114" y="119" width="60" height="60" rx="14" fill="#608ee7"/>
+  <path d="m144 131 18 33h-36Z" fill="white"/>
+  <rect x="198" y="119" width="60" height="60" rx="14" fill="#433d56"/>
+  <path d="m228 132 17 17-17 17-17-17Z" fill="#b6a4ed"/>
+  <rect x="282" y="119" width="60" height="60" rx="14" fill="#efa875"/>
+  <path d="M294 147a18 18 0 0 1 36 0Zm0 5h36v5h-36zm6 10h24v4h-24z" fill="#472418"/>
+  <rect x="366" y="119" width="60" height="60" rx="14" fill="#26433e"/>
+  <circle cx="396" cy="149" r="13" fill="none" stroke="#86c4ae" stroke-width="7"/>
+  <path d="M470 133h13l5 6h19q4 0 4 5v17q0 4-4 4h-33q-4 0-4-4z" fill="none" stroke="#94949f" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M107 207h426" stroke="#35353c"/>
+  <rect x="107" y="228" width="206" height="57" rx="13" fill="#2c2c31"/><rect x="327" y="228" width="206" height="57" rx="13" fill="#2c2c31"/>
+  <circle cx="137" cy="256" r="7" fill="#8ab5ff"/><circle cx="357" cy="256" r="7" fill="#f2b577"/>
+  <g font-size="22" fill="#eaeaec"><text x="158" y="264">Working</text><text x="378" y="264">Waiting</text></g>
+  <g font-size="21" fill="#b2b2be"><text x="275" y="264">3</text><text x="495" y="264">2</text></g>
+</svg>

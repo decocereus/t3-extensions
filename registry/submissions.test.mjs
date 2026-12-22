@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateFrontendManifest, validateNamespace } from "./validate.mjs";
+import { validateCurated } from "./curated.mjs";
+import { CURATED_NAMESPACE, validateFrontendManifest, validateNamespace } from "./validate.mjs";
 
 const namespace = {
   namespace: "@alex",
@@ -31,6 +32,7 @@ test("namespace validation enforces @owner, HTTPS {name}.json template, and uniq
   validateNamespace(namespace, "alex.json");
   for (const patch of [
     { namespace: "alex" },
+    { namespace: CURATED_NAMESPACE },
     { url: "http://example.com/{name}.json" },
     { url: "https://example.com/static.json" },
     { url: "https://example.com/{name}.txt" },
@@ -40,6 +42,34 @@ test("namespace validation enforces @owner, HTTPS {name}.json template, and uniq
   ]) {
     assert.throws(() => validateNamespace({ ...namespace, ...patch }, "alex.json"));
   }
+});
+
+test("curation ties credit, guide, license and every archive to the reviewed repository", () => {
+  const revision = "d".repeat(40);
+  const item = {
+    ...manifest,
+    repo: `${manifest.repo}/tree/${revision}`,
+    homepage: "https://x.com/alex_dev/status/1234",
+    screenshots: [],
+  };
+  const validate = (changes) => validateCurated({ ...item, ...changes }, "workspace.json");
+  assert.equal(validate({}), `${manifest.repo}/blob/${revision}/LICENSE`);
+  const guide = { type: "llms", url: `${manifest.repo}/blob/${revision}/docs/README.md` };
+  validate({ install: guide });
+  const archive = { url: "https://example.org/release.zip", sha256: "e".repeat(64) };
+  for (const changes of [
+    { name: "another" },
+    { repo: `${manifest.repo}/tree/main` },
+    { author: { ...manifest.author, handle: "@another" } },
+    { author: { ...manifest.author, url: "https://github.com/another" } },
+    { homepage: "https://x.com/another/status/1234" },
+    { install: { ...guide, url: guide.url.replace(revision, "main") } },
+    { install: { ...guide, url: guide.url.replace("docs/", "../../") } },
+    { install: { ...manifest.install, ...archive } },
+    { install: { ...manifest.install, builds: { "0.1.18": archive } } },
+    { install: { ...manifest.install, sha256: "" } },
+    { screenshots: manifest.screenshots },
+  ]) assert.throws(() => validate(changes));
 });
 
 test("frontend manifest validation enforces safe URLs, author ownership, screenshots, and checksums", () => {

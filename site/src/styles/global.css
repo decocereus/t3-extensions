@@ -655,6 +655,27 @@ kbd {
   font-size: 16px;
 }
 
+.preview-credit {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 12px;
+}
+
+.preview-credit a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.preview-credit a:hover {
+  color: var(--fg);
+}
+
 .detail section > h2 {
   margin-bottom: 10px;
 }
@@ -816,6 +837,8 @@ kbd {
 .install-links {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-top: 10px;
 }
 

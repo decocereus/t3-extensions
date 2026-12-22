@@ -24,11 +24,14 @@ interface Props {
 
 const { item, avatar } = Astro.props;
 const cmd = installCommand(item);
+const release = item.curated && item.install.type === "github-release"
+  ? item.install.url.replace(/\/releases\/download\/([^/]+)\/[^/]+$/, "/releases/tag/$1")
+  : null;
 const prompt = agentPrompt(item);
 const { author } = item;
 const name = item.title.replace(/\s+/g, " ").trim();
 const subject = /\bT3 Code\b/i.test(name) ? name : `${name} for T3 Code`;
-const pageTitle = `${subject} (${item.ref})`;
+const pageTitle = item.curated ? `${subject} by ${author.name}` : `${subject} (${item.ref})`;
 const brandedTitle = `${pageTitle} | t3extensions`;
 const title = brandedTitle.length <= 60 ? brandedTitle : pageTitle;
 const shortTitle = [title, subject].find((value) => value.length <= 60) ?? name;
@@ -36,8 +39,8 @@ const initials = author.name.trim().split(/\s+/).map((word) => word[0]).join("")
 const credit = author.name.toLowerCase() === author.handle.slice(1).toLowerCase() ? author.handle : author.name;
 const profile = author.url ?? `https://github.com/${item.namespace.slice(1)}`;
 const x = author.twitter?.slice(1);
-const versions = item.t3Versions.map((v) => v.replace(/-nightly.*/, " nightly"));
-const tested = `Tested on T3 Code ${versions[0]}`;
+const versions = item.t3Versions.map((v) => v.replace(/-nightly\.\d+\.(\d+)$/, " Nightly $1"));
+const tested = `${item.curated ? "Based on" : "Tested on"} T3 Code ${versions[0]}`;
 const about = item.description.trim();
 // The CLI repeats the tagline and version when the author omits --description.
 const hasAbout = about !== item.tagline && about !== `${item.tagline} Built for T3 Code ${item.t3Versions[0]}.`;
@@ -52,6 +55,7 @@ const application = {
   name: item.title,
   url,
   applicationCategory: "DeveloperApplication",
+  license: item.curated?.licenseUrl,
   softwareRequirements: item.t3Versions.map((version) => `T3 Code ${version}`),
   description: item.description,
   dateModified: item.updatedAt,
@@ -61,6 +65,7 @@ const application = {
     "@type": "Person",
     name: author.name,
     url: profile,
+    sameAs: x ? [`https://x.com/${x}`] : undefined,
   },
 };
 const breadcrumb = {
@@ -85,7 +90,15 @@ const breadcrumb = {
         <h1>{item.title}</h1>
         <p class="tagline">{item.tagline}</p>
       </hgroup>
-      <div class="media"><ProductPreview item={item} /></div>
+      <div class="media">
+        <ProductPreview item={item} />
+        {item.curated && (
+          <div class="preview-credit">
+            <span>{screenshots.length ? `Screenshot by ${credit}` : "Illustration by t3extensions"}</span>
+            <a href={item.homepage}>Original post <ArrowUpRight aria-hidden="true" /></a>
+          </div>
+        )}
+      </div>
 
       <aside class="side" aria-label={`Install ${item.title}`}>
         <div class="author">
@@ -116,6 +129,7 @@ const breadcrumb = {
             <Command command={cmd} install />
             <div class="install-links">
               <a href="/docs#connect-t3-code">Connect T3 Code</a>
+              {release && <a href={release}>Release <ArrowUpRight aria-hidden="true" /></a>}
               <a href={item.manifestUrl}>Manifest <ArrowUpRight aria-hidden="true" /></a>
             </div>
           </details>
@@ -125,6 +139,11 @@ const breadcrumb = {
         <p class="permissions">
           Frontends can read your chats and run commands with your permissions. <a href={item.repo}>Review source <ArrowUpRight aria-hidden="true" /></a>
         </p>
+        {item.curated && (
+          <p class="permissions">
+            Curated by t3extensions · <a href={item.curated.licenseUrl}>{item.curated.license} license <ArrowUpRight aria-hidden="true" /></a>
+          </p>
+        )}
       </aside>
 
       {(hasAbout || item.highlights.length > 0) && (

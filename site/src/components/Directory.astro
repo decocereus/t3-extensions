@@ -19,13 +19,15 @@ const { listings } = registry;
   <div class="results">
     {listings.map((item) => {
       const terms = [item.title, item.name, item.ref, item.slug, item.tagline, item.author.name, item.author.handle,
-        item.author.twitter, ...item.tags].join(" ").toLowerCase();
+        item.author.twitter, item.description, ...item.tags].join(" ").toLowerCase();
       const by = item.author.twitter || item.author.handle;
       return (
         <a class="tile" href={`/${item.slug}`} data-search={terms}>
           <div class="shot"><ProductPreview item={item} compact /></div>
           <div class="cap"><b>{item.title}</b></div>
-          <div class="by">{by} · {item.ref} · T3&nbsp;{item.t3Versions[0]}</div>
+          <div class="by">
+            {by} · {item.curated ? "Curated" : `${item.ref} · T3\u00a0${item.t3Versions[0]}`}
+          </div>
         </a>
       );
     })}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "g3code",
+  "title": "G3code",
+  "tagline": "Group projects into Realms and see which agents need you.",
+  "description": "Give each workspace its own project list, then open the inbox to catch requests across all of them. This listing uses the web build from G3code preview 59 inside T3 Code.",
+  "author": {
+    "name": "Gaetan Semet",
+    "handle": "@gsemet",
+    "twitter": "@gsemetfr",
+    "url": "https://github.com/gsemet"
+  },
+  "repo": "https://github.com/gsemet/g3code/tree/343b0bf852d1066c5d8ae4aacaa77e60af6a2f45",
+  "homepage": "https://x.com/gsemetfr/status/2132148277017542962",
+  "t3Versions": [
+    "0.1.16"
+  ],
+  "tags": [
+    "sidebar",
+    "inbox",
+    "projects",
+    "realms",
+    "folders"
+  ],
+  "install": {
+    "type": "github-release",
+    "url": "https://github.com/gsemet/g3code/releases/download/g3code-v0.1.16-preview.20261218.59/g3code-web.zip",
+    "sha256": "6a7614dfd89f6dafe26153145c9895fae1ce564416934735b1f866a2a65097a5"
+  },
+  "screenshots": [
+    {
+      "src": "https://t3extensions.com/previews/g3code-realms.png",
+      "alt": "G3code’s Realms menu with Work, Personal and Association project groups."
+    },
+    {
+      "src": "https://t3extensions.com/previews/g3code-inbox.png",
+      "alt": "The G3code inbox groups threads by their current status."
+    }
+  ],
+  "updatedAt": "2026-12-22"
+}

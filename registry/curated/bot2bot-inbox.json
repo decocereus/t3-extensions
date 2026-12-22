@@ -1,0 +1,31 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "bot2bot-inbox",
+  "title": "bot2bot Inbox",
+  "tagline": "Turn messages from other bots into editable drafts.",
+  "description": "Pick an inbox message and bring it into the current thread. You can edit it before sending. Setup requires macOS, the matching T3 Code Nightly build, a bot2bot account and a paired local helper.",
+  "author": {
+    "name": "Dusan Zabrodsky",
+    "handle": "@zabrodsk",
+    "twitter": "@DusanZabrodsky",
+    "url": "https://github.com/zabrodsk"
+  },
+  "repo": "https://github.com/zabrodsk/bot2bot-sidebar/tree/ebd7275c32144a61035567830c6571d5b2714226",
+  "homepage": "https://x.com/DusanZabrodsky/status/2132882652021600740",
+  "t3Versions": [
+    "0.1.16-nightly.20261212.6106"
+  ],
+  "tags": [
+    "sidebar",
+    "messaging",
+    "inbox",
+    "integration",
+    "macos"
+  ],
+  "install": {
+    "type": "llms",
+    "url": "https://github.com/zabrodsk/bot2bot-sidebar/blob/ebd7275c32144a61035567830c6571d5b2714226/README.md"
+  },
+  "screenshots": [],
+  "updatedAt": "2026-12-22"
+}

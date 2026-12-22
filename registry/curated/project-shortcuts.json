@@ -1,0 +1,32 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "project-shortcuts",
+  "title": "Project Shortcuts",
+  "tagline": "Filter chats by project and by what your agents are doing.",
+  "description": "Select one or more project icons, then toggle Working and Waiting independently. The counts stay visible when you hide a group. The setup guide covers macOS and Linux.",
+  "author": {
+    "name": "VelVet",
+    "handle": "@thomasfevre",
+    "twitter": "@__finality__",
+    "url": "https://github.com/thomasfevre"
+  },
+  "repo": "https://github.com/thomasfevre/t3code/tree/da6ed34b2197d70ec9f4ce96a9f60d1792be1045",
+  "homepage": "https://x.com/__finality__/status/2134318353452024211",
+  "t3Versions": [
+    "0.1.16"
+  ],
+  "tags": [
+    "sidebar",
+    "shortcuts",
+    "filters",
+    "projects",
+    "macos",
+    "linux"
+  ],
+  "install": {
+    "type": "llms",
+    "url": "https://github.com/thomasfevre/t3code/blob/da6ed34b2197d70ec9f4ce96a9f60d1792be1045/SIDEBAR.md"
+  },
+  "screenshots": [],
+  "updatedAt": "2026-12-22"
+}

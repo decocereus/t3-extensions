@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" font-family="Inter, system-ui, sans-serif">
+  <title>A selected phrase and Aperture’s radial editing menu</title>
+  <defs>
+    <linearGradient id="back" x2="1" y2="1"><stop stop-color="#1c1b21"/><stop offset="1" stop-color="#2d2c36"/></linearGradient>
+    <filter id="shadow" x="-50%" width="200%" y="-50%" height="210%"><feDropShadow dy="9" stdDeviation="14" flood-opacity=".35"/></filter>
+  </defs>
+  <path fill="url(#back)" d="M0 0h640v400H0z"/>
+  <g stroke="#45454e" stroke-width="11" stroke-linecap="round">
+    <path d="M79 99h474M79 133h241M79 225h414M79 259h261M79 293h186"/>
+  </g>
+  <rect x="69" y="155" width="248" height="42" rx="5" fill="#5c4e92"/>
+  <text x="79" y="185" font-size="25" fill="#f4f0ff">Refine this passage</text>
+  <g transform="translate(440 211)">
+    <circle r="108" fill="#24242c" stroke="#52525c" stroke-width="2" filter="url(#shadow)"/>
+    <path d="M-74-75a105.5 105.5 0 0 1 148 0l-46 46a40 40 0 0 0-56 0Z" fill="#7d69c4"/>
+    <path d="M-76-76 76 76M-76 76 76-76" stroke="#505059" stroke-width="2"/>
+    <circle r="39" fill="#1a1a20" stroke="#484853" stroke-width="2"/>
+    <g stroke="#dcdce4" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-9-9 9 9M9-9-9 9"/>
+      <path d="M-86-11h26m-26 11h18m-18 11h22"/>
+      <path d="M70-12a13 13 0 1 1-9 16m-1-10 11-7-3-8"/>
+      <path d="M-14 74h28M0 60v28"/>
+      <path d="m-13-60 3-10 17-17 8 8-17 17zM4-84l8 8" stroke="white"/>
+    </g>
+  </g>
+  <path d="m308 183 10 40 7-12 10 14 6-5-10-13 14-3Z" fill="white" stroke="#17171b" stroke-width="2.6" stroke-linejoin="round"/>
+</svg>

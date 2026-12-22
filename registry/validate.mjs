@@ -2,6 +2,7 @@ const NAMESPACE = /^@[a-z0-9][a-z0-9-]{0,38}$/;
 const ITEM_NAME = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 const HASH = /^[a-f0-9]{64}$/;
 const SCREENSHOT = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
+export const CURATED_NAMESPACE = "@t3-curated";
 
 function https(value) {
   if (typeof value !== "string") return false;
@@ -30,6 +31,7 @@ export function validateNamespace(raw, file) {
     typeof raw.namespace === "string" && NAMESPACE.test(raw.namespace),
     "Invalid namespace (expected @github-username).",
   );
+  check(raw.namespace !== CURATED_NAMESPACE, "This name is reserved for the curated index.");
   check(
     typeof raw.url === "string" &&
       raw.url.includes("{name}") &&

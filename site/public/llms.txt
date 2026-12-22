@@ -8,6 +8,8 @@ A custom frontend replaces the T3 Code desktop interface and can access conversa
 
 Authors host the JSON manifest and archive in their own repository. Use an HTTPS manifest URL or a registered `@owner/name` with `npx t3extensions info` and `npx t3extensions install`. No public listing is required for URL installs.
 
+Entries under `@t3-curated` are indexed by t3extensions with credit to the original authors. Check the listing’s agent guide first. Some require an author-specific build and cannot be installed as archives.
+
 T3 Code watches `~/.t3-extensions/active` after you select it in View > Use Custom Frontend. Choose View > Restore Bundled Frontend to return to the built-in interface.
 
 ## Documentation
@@ -31,4 +33,12 @@ T3 Code watches `~/.t3-extensions/active` after you select it in View > Use Cust
 
 ## Current listings
 
-- [Focus](https://t3extensions.com/decocereus/focus) (@decocereus/focus, agent guide: https://t3extensions.com/decocereus/focus/llms.txt): A reading mode for long threads in T3 Code.
+- [Focus](https://t3extensions.com/decocereus/focus) by decocereus (@decocereus/focus, CLI install, agent guide: https://t3extensions.com/decocereus/focus/llms.txt): A reading mode for long threads in T3 Code.
+- [Aperture](https://t3extensions.com/t3-curated/aperture) by Roland Sherwin (@t3-curated/aperture, author guide, agent guide: https://t3extensions.com/t3-curated/aperture/llms.txt): Rewrite a selected passage in an agent reply.
+- [bot2bot Inbox](https://t3extensions.com/t3-curated/bot2bot-inbox) by Dusan Zabrodsky (@t3-curated/bot2bot-inbox, author guide, agent guide: https://t3extensions.com/t3-curated/bot2bot-inbox/llms.txt): Turn messages from other bots into editable drafts.
+- [G3code](https://t3extensions.com/t3-curated/g3code) by Gaetan Semet (@t3-curated/g3code, CLI install, agent guide: https://t3extensions.com/t3-curated/g3code/llms.txt): Group projects into Realms and see which agents need you.
+- [Pinned Messages](https://t3extensions.com/t3-curated/pinned-messages) by Vlad Knysh (@t3-curated/pinned-messages, author guide, agent guide: https://t3extensions.com/t3-curated/pinned-messages/llms.txt): Pin useful replies and jump back to them in a long thread.
+- [Project Shortcuts](https://t3extensions.com/t3-curated/project-shortcuts) by VelVet (@t3-curated/project-shortcuts, author guide, agent guide: https://t3extensions.com/t3-curated/project-shortcuts/llms.txt): Filter chats by project and by what your agents are doing.
+- [Sidebar Profiles](https://t3extensions.com/t3-curated/sidebar-profiles) by Yuri (@t3-curated/sidebar-profiles, CLI install, agent guide: https://t3extensions.com/t3-curated/sidebar-profiles/llms.txt): Switch between groups of projects in the sidebar.
+- [T3 UI](https://t3extensions.com/t3-curated/t3-ui) by Rayel (@t3-curated/t3-ui, author guide, agent guide: https://t3extensions.com/t3-curated/t3-ui/llms.txt): Switch projects from a Dock and keep files, Git and chats together.
+- [Vim Mode](https://t3extensions.com/t3-curated/vim-mode) by Leo (@t3-curated/vim-mode, author guide, agent guide: https://t3extensions.com/t3-curated/vim-mode/llms.txt): Edit prompts and navigate T3 Code with Vim keys.

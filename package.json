@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "registry:build": "node scripts/build-registry.mjs",
+    "registry:verify-curated": "node scripts/check-curated.mjs",
     "site:dev": "npm run dev --prefix site",
     "site:build": "npm run build --prefix site",
     "test": "node --test 'cli/test/*.test.mjs' 'registry/*.test.mjs'"

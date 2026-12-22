@@ -27,7 +27,7 @@ async function artwork(card: ShareCard): Promise<Node[]> {
     try {
       const bytes = readFileSync(`public${src}`);
       const { width, height, format } = await imageMetadata(bytes);
-      if (!["webp", "jpg", "jpeg"].includes(format) || width * height > 20_000_000) continue;
+      if (!["webp", "jpg", "jpeg", "png"].includes(format) || width * height > 20_000_000) continue;
       // A valid header doesn't guarantee that the renderer can decode a submitted image.
       if ((await renderer.measure({ type: "image", src: bytes })).width) screenshots.push(bytes);
     } catch {

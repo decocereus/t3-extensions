@@ -1,0 +1,42 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "sidebar-profiles",
+  "title": "Sidebar Profiles",
+  "tagline": "Switch between groups of projects in the sidebar.",
+  "description": "Keep work and personal projects in separate profiles. Switch profiles to change which projects you see without closing your threads.",
+  "author": {
+    "name": "Yuri",
+    "handle": "@1bye",
+    "twitter": "@MrBye32",
+    "url": "https://github.com/1bye"
+  },
+  "repo": "https://github.com/1bye/t3code/tree/7bfd09120796e4d619b32c2891a3fff76f81b1d8",
+  "homepage": "https://x.com/MrBye32/status/2134279226404606433",
+  "t3Versions": [
+    "0.1.17",
+    "0.1.16-nightly.20261211.6068"
+  ],
+  "tags": [
+    "sidebar",
+    "profiles",
+    "projects",
+    "workspaces"
+  ],
+  "install": {
+    "type": "github-release",
+    "url": "https://github.com/1bye/t3code/releases/download/profiles-v0.1.17/t3code-profiles-frontend-v0.1.17.zip",
+    "sha256": "8ed726950a7de9e6cbbb0f22f080e64369260d80ec4748294b1d3d225d9d8460",
+    "builds": {
+      "0.1.17": {
+        "url": "https://github.com/1bye/t3code/releases/download/profiles-v0.1.17/t3code-profiles-frontend-v0.1.17.zip",
+        "sha256": "8ed726950a7de9e6cbbb0f22f080e64369260d80ec4748294b1d3d225d9d8460"
+      },
+      "0.1.16-nightly.20261211.6068": {
+        "url": "https://github.com/1bye/t3code/releases/download/profiles-v0.1.16-nightly.20261211.6068/t3code-profiles-frontend-v0.1.16-nightly.20261211.6068.zip",
+        "sha256": "e78b99c0f302fa983ce9b9c9db142ff1d82233077949ca5b75efbb6314b60284"
+      }
+    }
+  },
+  "screenshots": [],
+  "updatedAt": "2026-12-22"
+}

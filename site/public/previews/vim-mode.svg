@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400" font-family="ui-monospace, monospace">
+  <title>Vim normal mode and movement keys in the composer</title>
+  <defs>
+    <radialGradient id="back" cx=".45" cy=".2" r=".9"><stop stop-color="#2b3131"/><stop offset="1" stop-color="#141619"/></radialGradient>
+    <linearGradient id="cap" x2="0" y2="1"><stop stop-color="#404447"/><stop offset="1" stop-color="#303335"/></linearGradient>
+    <g id="key">
+      <rect width="76" height="76" y="7" rx="15" fill="#0d0e10" stroke="#383c40"/>
+      <rect width="76" height="74" rx="14" fill="url(#cap)" stroke="#555a5b"/>
+    </g>
+  </defs>
+  <path fill="url(#back)" d="M0 0h640v400H0z"/>
+  <rect x="63" y="69" width="514" height="156" rx="22" fill="#1d2021" stroke="#495052" stroke-width="2"/>
+  <text x="92" y="126" font-size="25" fill="#eee">Review the latest changes</text>
+  <rect x="258" y="103" width="15" height="29" fill="#a5e4b8"/><text x="258" y="126" font-size="25" fill="#1b3526">l</text>
+  <rect x="92" y="161" width="105" height="35" rx="7" fill="#274332"/>
+  <text x="144" y="185" text-anchor="middle" font-weight="bold" font-size="19" fill="#a8e6b9">NORMAL</text>
+  <circle cx="530" cy="179" r="22" fill="#e2e6e6"/>
+  <path d="M530 189v-20m-9 9 9-9 9 9" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <use href="#key" x="147" y="258"/><use href="#key" x="237" y="258"/><use href="#key" x="327" y="258"/><use href="#key" x="417" y="258"/>
+  <g font-size="33" fill="#f0f3f5" text-anchor="middle">
+    <text x="185" y="305">h</text><text x="275" y="305">j</text><text x="365" y="305">k</text><text x="455" y="305">l</text>
+  </g>
+</svg>

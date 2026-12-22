@@ -29,9 +29,15 @@ The [namespace schema](/schema/namespace.json) describes a file under `registry/
 
 The CLI replaces `{name}` with `focus` when resolving `@alice/focus`. Keep the placeholder in the template and list each published name once. The file accepts up to 32 names.
 
+## Curated projects
+
+Listings marked **Curated** use `@t3-curated/name`. We maintain these listings separately from author registrations. Each one credits the creator and links to their source, license and original post. Some projects require a local build. Open the listing for the author's instructions.
+
+Authors can [request a correction or removal](https://github.com/decocereus/t3-extensions/issues/new) or [publish under their own name](/docs/publishing).
+
 ## Public endpoints
 
 - [Namespace map](/r/registries.json) maps each public namespace to its URL template.
-- [Directory index](/registry.json) contains the listings fetched when the site was built. Install and update commands read the author's manifest directly.
+- [Directory index](/registry.json) includes both author submissions and curated projects. The CLI resolves curated names from this index and checks for updates using the linked manifest.
 - [Agent index](/llms.txt) links to the setup and publishing instructions, documentation, and current listings.
 - [Full documentation](/llms-full.txt) provides these guides together as plain text.

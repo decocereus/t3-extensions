@@ -1,0 +1,30 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "aperture",
+  "title": "Aperture",
+  "tagline": "Rewrite a selected passage in an agent reply.",
+  "description": "Select text and pick an action from the ring to revise just that passage. The rest of the answer stays in place. Use the T3 Code adapter in the repository to build the frontend.",
+  "author": {
+    "name": "Roland Sherwin",
+    "handle": "@RolandSherwin",
+    "twitter": "@RolandSherwin",
+    "url": "https://github.com/RolandSherwin"
+  },
+  "repo": "https://github.com/RolandSherwin/aperture/tree/2f383f76928e328f070fd7b90ec822bbc63e05ac",
+  "homepage": "https://x.com/RolandSherwin/status/2132495916737421648",
+  "t3Versions": [
+    "0.1.16"
+  ],
+  "tags": [
+    "editing",
+    "chat",
+    "replies",
+    "writing"
+  ],
+  "install": {
+    "type": "llms",
+    "url": "https://github.com/RolandSherwin/aperture/blob/2f383f76928e328f070fd7b90ec822bbc63e05ac/adapters/t3-custom-frontend/README.md"
+  },
+  "screenshots": [],
+  "updatedAt": "2026-12-22"
+}

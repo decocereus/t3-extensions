@@ -1,0 +1,30 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "pinned-messages",
+  "title": "Pinned Messages",
+  "tagline": "Pin useful replies and jump back to them in a long thread.",
+  "description": "Click the bar at the top of a thread to cycle through pinned replies, or open the full list. Pins sync across devices. Build the frontend for the matching Nightly version.",
+  "author": {
+    "name": "Vlad Knysh",
+    "handle": "@vladknysh",
+    "twitter": "@ea_vlad_knysh",
+    "url": "https://github.com/vladknysh"
+  },
+  "repo": "https://github.com/vladknysh/t3code/tree/c1cd9cae5437139370d9ec5a53c7c62d5a41aeef",
+  "homepage": "https://x.com/ea_vlad_knysh/status/2134968501685113074",
+  "t3Versions": [
+    "0.1.18-nightly.20261220.6533"
+  ],
+  "tags": [
+    "chat",
+    "pinned-messages",
+    "bookmarks",
+    "replies"
+  ],
+  "install": {
+    "type": "llms",
+    "url": "https://github.com/vladknysh/t3code/blob/c1cd9cae5437139370d9ec5a53c7c62d5a41aeef/PINS.md"
+  },
+  "screenshots": [],
+  "updatedAt": "2026-12-22"
+}

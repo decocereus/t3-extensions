@@ -27,16 +27,17 @@ for (const item of registry.listings) {
   cards.set(`/${item.slug}`, {
     headline: `${name.length <= 24 ? name : "Custom frontend"}\nfor T3 Code`,
     action: item.install.type === "llms" ? "View setup guide" : "Install frontend",
-    // Only read screenshots already published by build-registry. Remote links stay on the listing.
+    // Only use local screenshots from the registry build or curated collection.
     screenshots: item.screenshots.map(({ src }) => src)
-      .filter((src) => /^\/listing-images\/[\da-f]{64}\.(webp|jpg)$/.test(src)).slice(0, 2),
+      .filter((src) => /^\/listing-images\/[\da-f]{64}\.(webp|jpg)$/.test(src)
+        || (item.curated && /^\/previews\/[a-z0-9-]+\.png$/.test(src))).slice(0, 2),
   });
 }
 
 export function shareImage(path: string, site: URL) {
   const card = cards.get(path) ?? home;
   const heading = card.headline.replace("\n", " ");
-  const art = card.screenshots ? "Frontend preview" : card.guide ? "A guide and terminal" : "Three T3 Code windows";
+  const art = card.screenshots?.length ? "Frontend preview" : card.guide ? "A guide and terminal" : "Three T3 Code windows";
   const version = createHash("sha256").update(JSON.stringify(card)).digest("hex").slice(0, 10);
   const route = card === home ? "" : path;
   return {

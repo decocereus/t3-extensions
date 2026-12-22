@@ -54,6 +54,364 @@
       "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/focus.json",
       "kind": "frontend",
       "trust": "frontend"
+    },
+    {
+      "name": "aperture",
+      "title": "Aperture",
+      "tagline": "Rewrite a selected passage in an agent reply.",
+      "description": "Select text and pick an action from the ring to revise just that passage. The rest of the answer stays in place. Use the T3 Code adapter in the repository to build the frontend.",
+      "author": {
+        "name": "Roland Sherwin",
+        "handle": "@RolandSherwin",
+        "twitter": "@RolandSherwin",
+        "url": "https://github.com/RolandSherwin"
+      },
+      "repo": "https://github.com/RolandSherwin/aperture/tree/2f383f76928e328f070fd7b90ec822bbc63e05ac",
+      "homepage": "https://x.com/RolandSherwin/status/2132495916737421648",
+      "t3Versions": [
+        "0.1.16"
+      ],
+      "tags": [
+        "editing",
+        "chat",
+        "replies",
+        "writing"
+      ],
+      "install": {
+        "type": "llms",
+        "url": "https://github.com/RolandSherwin/aperture/blob/2f383f76928e328f070fd7b90ec822bbc63e05ac/adapters/t3-custom-frontend/README.md"
+      },
+      "screenshots": [],
+      "updatedAt": "2026-12-22",
+      "slug": "t3-curated/aperture",
+      "ref": "@t3-curated/aperture",
+      "namespace": "@t3-curated",
+      "kind": "frontend",
+      "trust": "frontend",
+      "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/registry/curated/aperture.json",
+      "curated": {
+        "license": "MIT",
+        "licenseUrl": "https://github.com/RolandSherwin/aperture/blob/2f383f76928e328f070fd7b90ec822bbc63e05ac/LICENSE"
+      },
+      "highlights": []
+    },
+    {
+      "name": "bot2bot-inbox",
+      "title": "bot2bot Inbox",
+      "tagline": "Turn messages from other bots into editable drafts.",
+      "description": "Pick an inbox message and bring it into the current thread. You can edit it before sending. Setup requires macOS, the matching T3 Code Nightly build, a bot2bot account and a paired local helper.",
+      "author": {
+        "name": "Dusan Zabrodsky",
+        "handle": "@zabrodsk",
+        "twitter": "@DusanZabrodsky",
+        "url": "https://github.com/zabrodsk"
+      },
+      "repo": "https://github.com/zabrodsk/bot2bot-sidebar/tree/ebd7275c32144a61035567830c6571d5b2714226",
+      "homepage": "https://x.com/DusanZabrodsky/status/2132882652021600740",
+      "t3Versions": [
+        "0.1.16-nightly.20261212.6106"
+      ],
+      "tags": [
+        "sidebar",
+        "messaging",
+        "inbox",
+        "integration",
+        "macos"
+      ],
+      "install": {
+        "type": "llms",
+        "url": "https://github.com/zabrodsk/bot2bot-sidebar/blob/ebd7275c32144a61035567830c6571d5b2714226/README.md"
+      },
+      "screenshots": [],
+      "updatedAt": "2026-12-22",
+      "slug": "t3-curated/bot2bot-inbox",
+      "ref": "@t3-curated/bot2bot-inbox",
+      "namespace": "@t3-curated",
+      "kind": "frontend",
+      "trust": "frontend",
+      "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/registry/curated/bot2bot-inbox.json",
+      "curated": {
+        "license": "MIT",
+        "licenseUrl": "https://github.com/zabrodsk/bot2bot-sidebar/blob/ebd7275c32144a61035567830c6571d5b2714226/LICENSE"
+      },
+      "highlights": []
+    },
+    {
+      "name": "g3code",
+      "title": "G3code",
+      "tagline": "Group projects into Realms and see which agents need you.",
+      "description": "Give each workspace its own project list, then open the inbox to catch requests across all of them. This listing uses the web build from G3code preview 59 inside T3 Code.",
+      "author": {
+        "name": "Gaetan Semet",
+        "handle": "@gsemet",
+        "twitter": "@gsemetfr",
+        "url": "https://github.com/gsemet"
+      },
+      "repo": "https://github.com/gsemet/g3code/tree/343b0bf852d1066c5d8ae4aacaa77e60af6a2f45",
+      "homepage": "https://x.com/gsemetfr/status/2132148277017542962",
+      "t3Versions": [
+        "0.1.16"
+      ],
+      "tags": [
+        "sidebar",
+        "inbox",
+        "projects",
+        "realms",
+        "folders"
+      ],
+      "install": {
+        "type": "github-release",
+        "url": "https://github.com/gsemet/g3code/releases/download/g3code-v0.1.16-preview.20261218.59/g3code-web.zip",
+        "sha256": "6a7614dfd89f6dafe26153145c9895fae1ce564416934735b1f866a2a65097a5"
+      },
+      "screenshots": [
+        {
+          "src": "/previews/g3code-realms.png",
+          "alt": "G3code’s Realms menu with Work, Personal and Association project groups."
+        },
+        {
+          "src": "/previews/g3code-inbox.png",
+          "alt": "The G3code inbox groups threads by their current status."
+        }
+      ],
+      "updatedAt": "2026-12-22",
+      "slug": "t3-curated/g3code",
+      "ref": "@t3-curated/g3code",
+      "namespace": "@t3-curated",
+      "kind": "frontend",
+      "trust": "frontend",
+      "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/registry/curated/g3code.json",
+      "curated": {
+        "license": "MIT",
+        "licenseUrl": "https://github.com/gsemet/g3code/blob/343b0bf852d1066c5d8ae4aacaa77e60af6a2f45/LICENSE"
+      },
+      "highlights": []
+    },
+    {
+      "name": "pinned-messages",
+      "title": "Pinned Messages",
+      "tagline": "Pin useful replies and jump back to them in a long thread.",
+      "description": "Click the bar at the top of a thread to cycle through pinned replies, or open the full list. Pins sync across devices. Build the frontend for the matching Nightly version.",
+      "author": {
+        "name": "Vlad Knysh",
+        "handle": "@vladknysh",
+        "twitter": "@ea_vlad_knysh",
+        "url": "https://github.com/vladknysh"
+      },
+      "repo": "https://github.com/vladknysh/t3code/tree/c1cd9cae5437139370d9ec5a53c7c62d5a41aeef",
+      "homepage": "https://x.com/ea_vlad_knysh/status/2134968501685113074",
+      "t3Versions": [
+        "0.1.18-nightly.20261220.6533"
+      ],
+      "tags": [
+        "chat",
+        "pinned-messages",
+        "bookmarks",
+        "replies"
+      ],
+      "install": {
+        "type": "llms",
+        "url": "https://github.com/vladknysh/t3code/blob/c1cd9cae5437139370d9ec5a53c7c62d5a41aeef/PINS.md"
+      },
+      "screenshots": [],
+      "updatedAt": "2026-12-22",
+      "slug": "t3-curated/pinned-messages",
+      "ref": "@t3-curated/pinned-messages",
+      "namespace": "@t3-curated",
+      "kind": "frontend",
+      "trust": "frontend",
+      "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/registry/curated/pinned-messages.json",
+      "curated": {
+        "license": "MIT",
+        "licenseUrl": "https://github.com/vladknysh/t3code/blob/c1cd9cae5437139370d9ec5a53c7c62d5a41aeef/LICENSE"
+      },
+      "highlights": []
+    },
+    {
+      "name": "project-shortcuts",
+      "title": "Project Shortcuts",
+      "tagline": "Filter chats by project and by what your agents are doing.",
+      "description": "Select one or more project icons, then toggle Working and Waiting independently. The counts stay visible when you hide a group. The setup guide covers macOS and Linux.",
+      "author": {
+        "name": "VelVet",
+        "handle": "@thomasfevre",
+        "twitter": "@__finality__",
+        "url": "https://github.com/thomasfevre"
+      },
+      "repo": "https://github.com/thomasfevre/t3code/tree/da6ed34b2197d70ec9f4ce96a9f60d1792be1045",
+      "homepage": "https://x.com/__finality__/status/2134318353452024211",
+      "t3Versions": [
+        "0.1.16"
+      ],
+      "tags": [
+        "sidebar",
+        "shortcuts",
+        "filters",
+        "projects",
+        "macos",
+        "linux"
+      ],
+      "install": {
+        "type": "llms",
+        "url": "https://github.com/thomasfevre/t3code/blob/da6ed34b2197d70ec9f4ce96a9f60d1792be1045/SIDEBAR.md"
+      },
+      "screenshots": [],
+      "updatedAt": "2026-12-22",
+      "slug": "t3-curated/project-shortcuts",
+      "ref": "@t3-curated/project-shortcuts",
+      "namespace": "@t3-curated",
+      "kind": "frontend",
+      "trust": "frontend",
+      "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/registry/curated/project-shortcuts.json",
+      "curated": {
+        "license": "MIT",
+        "licenseUrl": "https://github.com/thomasfevre/t3code/blob/da6ed34b2197d70ec9f4ce96a9f60d1792be1045/LICENSE"
+      },
+      "highlights": []
+    },
+    {
+      "name": "sidebar-profiles",
+      "title": "Sidebar Profiles",
+      "tagline": "Switch between groups of projects in the sidebar.",
+      "description": "Keep work and personal projects in separate profiles. Switch profiles to change which projects you see without closing your threads.",
+      "author": {
+        "name": "Yuri",
+        "handle": "@1bye",
+        "twitter": "@MrBye32",
+        "url": "https://github.com/1bye"
+      },
+      "repo": "https://github.com/1bye/t3code/tree/7bfd09120796e4d619b32c2891a3fff76f81b1d8",
+      "homepage": "https://x.com/MrBye32/status/2134279226404606433",
+      "t3Versions": [
+        "0.1.17",
+        "0.1.16-nightly.20261211.6068"
+      ],
+      "tags": [
+        "sidebar",
+        "profiles",
+        "projects",
+        "workspaces"
+      ],
+      "install": {
+        "type": "github-release",
+        "url": "https://github.com/1bye/t3code/releases/download/profiles-v0.1.17/t3code-profiles-frontend-v0.1.17.zip",
+        "sha256": "8ed726950a7de9e6cbbb0f22f080e64369260d80ec4748294b1d3d225d9d8460",
+        "builds": {
+          "0.1.17": {
+            "url": "https://github.com/1bye/t3code/releases/download/profiles-v0.1.17/t3code-profiles-frontend-v0.1.17.zip",
+            "sha256": "8ed726950a7de9e6cbbb0f22f080e64369260d80ec4748294b1d3d225d9d8460"
+          },
+          "0.1.16-nightly.20261211.6068": {
+            "url": "https://github.com/1bye/t3code/releases/download/profiles-v0.1.16-nightly.20261211.6068/t3code-profiles-frontend-v0.1.16-nightly.20261211.6068.zip",
+            "sha256": "e78b99c0f302fa983ce9b9c9db142ff1d82233077949ca5b75efbb6314b60284"
+          }
+        }
+      },
+      "screenshots": [],
+      "updatedAt": "2026-12-22",
+      "slug": "t3-curated/sidebar-profiles",
+      "ref": "@t3-curated/sidebar-profiles",
+      "namespace": "@t3-curated",
+      "kind": "frontend",
+      "trust": "frontend",
+      "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/registry/curated/sidebar-profiles.json",
+      "curated": {
+        "license": "MIT",
+        "licenseUrl": "https://github.com/1bye/t3code/blob/7bfd09120796e4d619b32c2891a3fff76f81b1d8/LICENSE"
+      },
+      "highlights": []
+    },
+    {
+      "name": "t3-ui",
+      "title": "T3 UI",
+      "tagline": "Switch projects from a Dock and keep files, Git and chats together.",
+      "description": "Hover over a project to see which threads need attention. This frontend builds from T3 Code Nightly on your Mac using Python 3. The sidebar and setup prompts are in Chinese.",
+      "author": {
+        "name": "Rayel",
+        "handle": "@rayelzz",
+        "twitter": "@rayel_zz",
+        "url": "https://github.com/rayelzz"
+      },
+      "repo": "https://github.com/rayelzz/T3-UI/tree/a72ab1886783870cc31e37ed2b7a317c79049764",
+      "homepage": "https://x.com/rayel_zz/status/2132664358002204722",
+      "t3Versions": [
+        "0.1.17-nightly.20261217.6347"
+      ],
+      "tags": [
+        "dock",
+        "sidebar",
+        "git",
+        "files",
+        "macos",
+        "chinese"
+      ],
+      "install": {
+        "type": "llms",
+        "url": "https://github.com/rayelzz/T3-UI/blob/a72ab1886783870cc31e37ed2b7a317c79049764/README.en.md"
+      },
+      "screenshots": [
+        {
+          "src": "/previews/t3-ui-dock.png",
+          "alt": "The T3 UI project Dock above the composer with a project selected."
+        },
+        {
+          "src": "/previews/t3-ui-workspace.png",
+          "alt": "Active conversations and project icons in T3 UI’s left sidebar."
+        }
+      ],
+      "updatedAt": "2026-12-22",
+      "slug": "t3-curated/t3-ui",
+      "ref": "@t3-curated/t3-ui",
+      "namespace": "@t3-curated",
+      "kind": "frontend",
+      "trust": "frontend",
+      "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/registry/curated/t3-ui.json",
+      "curated": {
+        "license": "MIT",
+        "licenseUrl": "https://github.com/rayelzz/T3-UI/blob/a72ab1886783870cc31e37ed2b7a317c79049764/LICENSE"
+      },
+      "highlights": []
+    },
+    {
+      "name": "vim-mode",
+      "title": "Vim Mode",
+      "tagline": "Edit prompts and navigate T3 Code with Vim keys.",
+      "description": "Use Vim motions in the composer or follow keyboard hints to move around the app. Each has its own switch in Settings. The author’s guide explains how to build for your version.",
+      "author": {
+        "name": "Leo",
+        "handle": "@radiantjade",
+        "twitter": "@leojeon_",
+        "url": "https://github.com/radiantjade"
+      },
+      "repo": "https://github.com/radiantjade/t3code/tree/bedaca86cd4852a0d4c6262b657b43fd5e608e2a",
+      "homepage": "https://x.com/leojeon_/status/2133034631499042936",
+      "t3Versions": [
+        "0.1.17-nightly.20261215.6275"
+      ],
+      "tags": [
+        "vim",
+        "vimium",
+        "keyboard",
+        "navigation",
+        "composer"
+      ],
+      "install": {
+        "type": "llms",
+        "url": "https://github.com/radiantjade/t3code/blob/bedaca86cd4852a0d4c6262b657b43fd5e608e2a/VIM_MODE.md"
+      },
+      "screenshots": [],
+      "updatedAt": "2026-12-22",
+      "slug": "t3-curated/vim-mode",
+      "ref": "@t3-curated/vim-mode",
+      "namespace": "@t3-curated",
+      "kind": "frontend",
+      "trust": "frontend",
+      "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/registry/curated/vim-mode.json",
+      "curated": {
+        "license": "MIT",
+        "licenseUrl": "https://github.com/radiantjade/t3code/blob/bedaca86cd4852a0d4c6262b657b43fd5e608e2a/LICENSE"
+      },
+      "highlights": []
     }
   ]
 }

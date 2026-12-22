@@ -1,0 +1,41 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "t3-ui",
+  "title": "T3 UI",
+  "tagline": "Switch projects from a Dock and keep files, Git and chats together.",
+  "description": "Hover over a project to see which threads need attention. This frontend builds from T3 Code Nightly on your Mac using Python 3. The sidebar and setup prompts are in Chinese.",
+  "author": {
+    "name": "Rayel",
+    "handle": "@rayelzz",
+    "twitter": "@rayel_zz",
+    "url": "https://github.com/rayelzz"
+  },
+  "repo": "https://github.com/rayelzz/T3-UI/tree/a72ab1886783870cc31e37ed2b7a317c79049764",
+  "homepage": "https://x.com/rayel_zz/status/2132664358002204722",
+  "t3Versions": [
+    "0.1.17-nightly.20261217.6347"
+  ],
+  "tags": [
+    "dock",
+    "sidebar",
+    "git",
+    "files",
+    "macos",
+    "chinese"
+  ],
+  "install": {
+    "type": "llms",
+    "url": "https://github.com/rayelzz/T3-UI/blob/a72ab1886783870cc31e37ed2b7a317c79049764/README.en.md"
+  },
+  "screenshots": [
+    {
+      "src": "https://t3extensions.com/previews/t3-ui-dock.png",
+      "alt": "The T3 UI project Dock above the composer with a project selected."
+    },
+    {
+      "src": "https://t3extensions.com/previews/t3-ui-workspace.png",
+      "alt": "Active conversations and project icons in T3 UI’s left sidebar."
+    }
+  ],
+  "updatedAt": "2026-12-22"
+}

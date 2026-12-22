@@ -99,6 +99,41 @@ test("listing setup targets the selected frontend and keeps terminal commands op
   }
 });
 
+test("curated listings credit creators and link to their work without registering their names", () => {
+  const namespace = "@t3-curated";
+  const curated = listings.filter((item) => item.namespace === namespace);
+  assert.ok(curated.length);
+  assert.equal(JSON.parse(read("r/registries.json"))[namespace], undefined);
+  const index = read("llms.txt");
+  for (const item of curated) {
+    const html = pages.get("/" + item.slug);
+    const guide = read(item.slug + "/llms.txt");
+    assert.equal(item.ref, `${namespace}/${item.name}`);
+    assert.match(html, /Curated by t3extensions/);
+    assert.ok(pages.get("/").includes(item.author.twitter));
+    assert.ok(index.includes(`by ${item.author.name} (${item.ref}`));
+    for (const url of [item.author.url, item.homepage, item.repo, item.curated.licenseUrl]) {
+      assert.ok(html.includes(`href="${url}"`), url);
+      assert.ok(guide.includes(url), url);
+    }
+    assert.ok(html.includes(`href="https://x.com/${item.author.twitter.slice(1)}"`));
+    if (item.screenshots.length) {
+      assert.ok(read("THIRD-PARTY-NOTICES.txt").includes(item.repo));
+    } else {
+      assert.match(html, /Illustration by t3extensions/);
+      assert.ok(html.includes(`src="/previews/${item.name}.svg"`));
+    }
+    if (item.install.type === "llms") {
+      assert.ok(guide.includes(item.install.url));
+      assert.doesNotMatch(guide, /t3extensions@latest install/);
+    } else {
+      for (const { sha256 } of [item.install, ...Object.values(item.install.builds ?? {})]) {
+        assert.ok(guide.includes(sha256), item.ref);
+      }
+    }
+  }
+});
+
 test("listing copy follows the author manifest and publishing guides expose the About flag", () => {
   for (const path of ["publish.md", "docs/publishing.md", "submit/index.html"]) {
     assert.match(read(path), /--description/);

@@ -26,6 +26,14 @@ To get short `@owner/name` installs and a directory page on [t3extensions.com](h
 
 To upload a release and open that PR together, replace `init` with `publish` in the [example command](https://t3extensions.com/docs/publishing#check-the-package) and remove `--dry-run`. After the PR merges, update the manifest in your own repo for future releases.
 
+## Curated listings
+
+Maintainers can list MIT-licensed frontends under `@t3-curated` without registering the author's GitHub name. Store one manifest per project in `registry/curated/`. Credit the author, link the original post, and pin the source and setup guide to the reviewed commit. Use the author's versioned release with its SHA-256 when a standalone build is available. Otherwise use `install.type: "llms"` and link the build guide.
+
+Keep licensed screenshots in `site/public/previews/` and their notices in `site/public/THIRD-PARTY-NOTICES.txt`. For an original illustration, use `site/public/previews/<name>.svg` and leave the screenshot list empty.
+
+Run `npm run registry:verify-curated` before publishing or updating these entries. It compares license terms, checks guide links, and verifies release downloads with the same checksum and archive checks used for submissions. Authors can [request a correction or removal](https://github.com/decocereus/t3-extensions/issues/new) or register their own namespace.
+
 ## Build and verification
 
 `npm run registry:build` validates every file in `registry/namespaces/`, compiles `site/public/r/registries.json`, fetches each live manifest to generate `site/public/registry.json`, `site/src/data/registry.json`, and `llms.txt` guides.

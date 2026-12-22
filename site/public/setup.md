@@ -12,9 +12,11 @@ Inspect the actual target with `info`. The following name is a placeholder. Pass
 npx --yes t3extensions@latest info @owner/name --json
 ```
 
+The directory maintains `@t3-curated` listings and credits the original authors. Check the T3 Code version and the source revision in the listing. If `install.type` is `llms`, review the author's guide at `install.url` with the user, including any account or background service it requires. Skip the archive commands below.
+
 ## 2. Ask before installing
 
-Show the user the source repository, tested T3 Code versions, and this warning word for word.
+Show the user the source repository, target T3 Code versions, and this warning word for word.
 
 > A custom frontend has full access to your T3 Code desktop app. It can read your
 > conversations and projects, use your connected environments, and run commands with

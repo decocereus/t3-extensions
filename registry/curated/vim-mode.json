@@ -1,0 +1,31 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "vim-mode",
+  "title": "Vim Mode",
+  "tagline": "Edit prompts and navigate T3 Code with Vim keys.",
+  "description": "Use Vim motions in the composer or follow keyboard hints to move around the app. Each has its own switch in Settings. The author’s guide explains how to build for your version.",
+  "author": {
+    "name": "Leo",
+    "handle": "@radiantjade",
+    "twitter": "@leojeon_",
+    "url": "https://github.com/radiantjade"
+  },
+  "repo": "https://github.com/radiantjade/t3code/tree/bedaca86cd4852a0d4c6262b657b43fd5e608e2a",
+  "homepage": "https://x.com/leojeon_/status/2133034631499042936",
+  "t3Versions": [
+    "0.1.17-nightly.20261215.6275"
+  ],
+  "tags": [
+    "vim",
+    "vimium",
+    "keyboard",
+    "navigation",
+    "composer"
+  ],
+  "install": {
+    "type": "llms",
+    "url": "https://github.com/radiantjade/t3code/blob/bedaca86cd4852a0d4c6262b657b43fd5e608e2a/VIM_MODE.md"
+  },
+  "screenshots": [],
+  "updatedAt": "2026-12-22"
+}

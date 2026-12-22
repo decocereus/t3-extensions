@@ -32,6 +32,14 @@ const screenshot = item.screenshots[0];
       </div>
     )}
   </div>
+) : item.curated ? (
+  <div class:list={["gallery", { compact }]}>
+    <img
+      src={`/previews/${item.name}.svg`}
+      alt={`Illustration of ${item.title}. ${item.tagline}`}
+      loading={compact ? "lazy" : "eager"}
+    />
+  </div>
 ) : (
   <div class:list={["preview-fallback", { compact }]}>
     <span class="preview-slug">{item.ref}</span>

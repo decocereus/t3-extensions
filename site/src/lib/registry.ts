@@ -5,6 +5,7 @@ export interface RegistryListing {
   ref: string;
   namespace: string;
   manifestUrl: string;
+  curated?: { license: string; licenseUrl: string };
   kind: "frontend";
   name: string;
   title: string;
@@ -54,6 +55,9 @@ export const setupPrompt =
   "Follow https://t3extensions.com/setup.md to set up a T3 Code frontend. Show me the source and ask before installing.";
 
 export function agentPrompt(item: RegistryListing) {
+  if (item.curated && item.install.type === "llms") {
+    return `Help me set up ${item.title} (${item.ref}) in T3 Code. Review the guide at ${item.install.url} for this revision. Check my T3 Code version, show me the source, explain the required changes and ask before installing anything or running commands.`;
+  }
   const guide = item.install.type === "llms" ? item.install.url : `${listingLink(item)}/llms.txt`;
   return `Follow ${guide} to set up ${item.ref} in T3 Code. Show me the source and ask before installing.`;
 }
