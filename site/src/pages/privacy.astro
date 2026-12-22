@@ -1,0 +1,31 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { posthog } from "../lib/analytics-config";
+import "../styles/docs.css";
+---
+
+<Layout
+  title="Privacy | t3extensions"
+  description="How t3extensions handles manifest URLs, namespace drafts, external links, and website analytics."
+>
+  <article class="container prose">
+    <h1>Privacy</h1>
+    <p>This page covers t3extensions.com. Custom frontends and their authors run their own code. <a href="/docs#before-you-start">Review the permissions</a> before installing one.</p>
+    <h2>Install links and drafts</h2>
+    <p>The install command builder and namespace form run in your browser. The site doesn’t upload the URLs you paste or the JSON you draft.</p>
+    <p>When you choose <strong>Open GitHub</strong>, the link includes the repository path and your proposed filename. You decide what to paste into GitHub and when to submit it. Files in a public pull request are public.</p>
+    <h2>Website analytics</h2>
+    {posthog ? (
+      <>
+        <p>On t3extensions.com, we use PostHog to count page views, successful copies, and clicks on the GitHub star link. Events include the public page address without its query or fragment. Page views also include the site you came from, campaign tags in the link, and whether your screen is phone or desktop size. Events exclude form values and clipboard contents.</p>
+        <p>A visit ID in your tab’s session storage expires after 30 minutes of inactivity or 24 hours in total. We skip analytics when your browser sends Do Not Track or Global Privacy Control.</p>
+      </>
+    ) : <p>PostHog analytics are off for this build.</p>}
+    <h2>Other services</h2>
+    <p>Vercel serves this website. Some screenshots load from an author’s own server. These services receive ordinary web requests, including your IP address, when your browser loads their files.</p>
+  </article>
+</Layout>
+
+<style>
+  article { max-width: 740px; padding-block: 48px 72px; }
+</style>

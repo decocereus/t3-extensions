@@ -34,3 +34,4 @@ jobs:
         run: |
           npm ci --prefix site --no-audit --no-fund
           npm run site:build
+          npm test --prefix site

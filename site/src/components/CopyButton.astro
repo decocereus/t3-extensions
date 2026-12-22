@@ -1,42 +1,48 @@
 ---
-import { Check, Copy, Link } from "@lucide/astro";
+import { Check, Copy } from "@lucide/astro";
+
 interface Props {
   text: string;
   label?: string;
   visible?: boolean;
-  link?: boolean;
+  event?: "agent_prompt_copied" | "install_command_copied" | "command_copied" | "namespace_json_copied" | "docs_page_copied";
 }
-const { text, label = "Copy command", visible = false, link = false } = Astro.props;
-const Icon = link ? Link : Copy;
+
+const { text, label = "Copy command", visible = false, event = "command_copied" } = Astro.props;
 ---
 
 <button
+  class:list={["copy", { btn: visible }]}
   type="button"
-  class:list={["copy", { labeled: visible }]}
   data-copy={text}
+  data-copy-event={event}
   aria-label={label}
   title={label}
+  disabled={!text}
 >
-  <Icon />
-  <Check />
+  <Copy aria-hidden="true" />
+  <Check aria-hidden="true" />
   {visible && <span>{label}</span>}
   <span class="sr-only" role="status"></span>
 </button>
+
 <script>
   import { copyText } from "../lib/copy";
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
-    let timer: number;
-    button.addEventListener("click", async () => {
-      window.clearTimeout(timer);
-      const status = button.querySelector<HTMLElement>('[role="status"]')!;
-      if (await copyText(button.dataset.copy!)) {
-        button.dataset.copied = "true";
-        status.textContent = "Copied";
-        timer = window.setTimeout(() => {
-          delete button.dataset.copied;
-          status.textContent = "";
-        }, 1800);
-      }
-    });
-  }
+
+  const timers = new WeakMap<HTMLButtonElement, number>();
+  document.addEventListener("click", async (event) => {
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest<HTMLButtonElement>("button[data-copy]");
+    const value = button?.dataset.copy;
+    if (!button || !value || !(await copyText(value))) return;
+    window.clearTimeout(timers.get(button));
+    const status = button.querySelector<HTMLElement>('[role="status"]')!;
+    button.dataset.copied = "true";
+    status.textContent = "Copied";
+    button.dispatchEvent(new CustomEvent("copied", { bubbles: true }));
+    timers.set(button, window.setTimeout(() => {
+      delete button.dataset.copied;
+      status.textContent = "";
+    }, 1800));
+  });
 </script>

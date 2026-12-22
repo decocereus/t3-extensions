@@ -1,0 +1,12 @@
+---
+import CopyButton from "./CopyButton.astro";
+
+interface Props {
+  text: string;
+}
+const { text } = Astro.props;
+---
+<div class="code-panel">
+  <div class="code-heading">Agent prompt <CopyButton text={text} label="Copy agent prompt" event="agent_prompt_copied" /></div>
+  <pre><code>{text}</code></pre>
+</div>

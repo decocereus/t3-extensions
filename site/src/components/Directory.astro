@@ -1,0 +1,90 @@
+---
+import { Search } from "@lucide/astro";
+import ProductPreview from "./ProductPreview.astro";
+import { registry } from "../lib/registry";
+
+const { listings } = registry;
+---
+
+<section aria-labelledby="directory">
+  <div class="controls">
+    <h2 id="directory">Community frontends</h2>
+    <label class="search">
+      <Search aria-hidden="true" />
+      <input type="search" placeholder="Search frontends" aria-label="Search directory" aria-keyshortcuts="/" />
+      <kbd aria-hidden="true">/</kbd>
+    </label>
+  </div>
+
+  <div class="results">
+    {listings.map((item) => {
+      const terms = [item.title, item.name, item.ref, item.slug, item.tagline, item.author.name, item.author.handle,
+        item.author.twitter, ...item.tags].join(" ").toLowerCase();
+      const by = item.author.twitter || item.author.handle;
+      return (
+        <a class="tile" href={`/${item.slug}`} data-search={terms}>
+          <div class="shot"><ProductPreview item={item} compact /></div>
+          <h3>{item.title}</h3>
+          <p>{item.tagline}</p>
+          <div class="by">{by} · T3 Code {item.t3Versions[0]}</div>
+        </a>
+      );
+    })}
+  </div>
+  <p class="sr-only" role="status" data-count></p>
+  <div class="empty" data-empty hidden>
+    No matching frontends. <button type="button" data-reset>Clear search</button>
+  </div>
+</section>
+
+<script>
+  const rows = document.querySelectorAll<HTMLAnchorElement>("[data-search]");
+  const input = document.querySelector<HTMLInputElement>(".search input");
+  const empty = document.querySelector<HTMLElement>("[data-empty]");
+  const count = document.querySelector<HTMLElement>("[data-count]");
+
+  if (input && rows.length > 0) {
+    function update() {
+      const query = input!.value.trim().toLowerCase();
+      let matches = 0;
+      for (const row of rows) {
+        row.hidden = !row.dataset.search!.includes(query);
+        if (!row.hidden) matches++;
+      }
+      if (empty) empty.hidden = matches > 0;
+      if (count) count.textContent = `${matches} ${matches === 1 ? "frontend" : "frontends"}`;
+    }
+
+    input.addEventListener("input", update);
+    window.addEventListener("pageshow", update);
+    document.querySelector("[data-reset]")?.addEventListener("click", () => {
+      input.value = "";
+      update();
+      input.focus();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || (event.target instanceof HTMLElement && event.target.isContentEditable)) return;
+      event.preventDefault();
+      input.focus();
+    });
+  }
+</script>
+
+<style>
+  section { border-top: 1px solid var(--border); padding-block: 48px; }
+  .controls, .search { display: flex; align-items: center; gap: 16px; }
+  .controls { justify-content: space-between; flex-wrap: wrap; }
+  .search { position: relative; width: min(100%, 320px); color: var(--muted); }
+  .search svg, kbd { position: absolute; left: 12px; pointer-events: none; }
+  kbd { left: auto; right: 12px; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; font-size: 12px; }
+  input { padding-inline: 40px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 24px; }
+  .tile { margin-top: 25px; overflow-wrap: anywhere; }
+  .shot { border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+  .tile:hover .shot { border-color: #bbb; }
+  .empty button { text-decoration: underline; }
+  h3 { margin: 14px 0 5px; }
+  p { color: var(--body); }
+  .by { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .empty { padding: 40px 0; text-align: center; }
+</style>

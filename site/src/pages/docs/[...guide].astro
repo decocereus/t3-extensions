@@ -1,0 +1,131 @@
+---
+import { ArrowLeft, ArrowRight, ChevronDown, Menu, Star } from "@lucide/astro";
+import CopyButton from "../../components/CopyButton.astro";
+import GuideLinks from "../../components/GuideLinks.astro";
+import Layout from "../../layouts/Layout.astro";
+import { guides, guideMarkdown } from "../../lib/guides";
+import "../../styles/docs.css";
+
+export function getStaticPaths() {
+  return guides.map(({ slug }, index) => ({
+    params: { guide: slug },
+    props: { index },
+  }));
+}
+
+interface Props {
+  index: number;
+}
+const { index } = Astro.props;
+const { file, title, href, summary, description } = guides[index];
+const { Content } = file;
+const headings = file.getHeadings().filter(({ depth }) => depth === 2);
+const previous = guides[index - 1];
+const next = guides[index + 1];
+const markdown = guideMarkdown(guides[index], Astro.site!);
+
+const jsonLd = {
+  mainEntity: {
+    "@type": "TechArticle",
+    headline: title,
+    description,
+    url: new URL(href, Astro.site).href,
+    about: { "@type": "SoftwareApplication", name: "t3extensions", applicationCategory: "DeveloperApplication" },
+    articleSection: headings.map((heading) => heading.text),
+  },
+  breadcrumb: {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "t3extensions", item: Astro.site!.href },
+      { "@type": "ListItem", position: 2, name: "Docs", item: new URL("/docs", Astro.site).href },
+      ...(index ? [{ "@type": "ListItem", position: 3, name: title, item: new URL(href, Astro.site).href }] : []),
+    ],
+  },
+};
+---
+
+<Layout title={`${title} | T3 Code frontends | t3extensions`} description={description} jsonLd={jsonLd} markdown={`/docs/${guides[index].name}.md`}>
+  <div class="container guides">
+    <aside class="guide-sidebar">
+      <GuideLinks current={href} />
+    </aside>
+    <details class="guide-mobile">
+      <summary><Menu aria-hidden="true" /> Browse docs <ChevronDown aria-hidden="true" /></summary>
+      <GuideLinks current={href} />
+    </details>
+    <article class="guide">
+      <header>
+        <div class="guide-head">
+          <h1>{title}</h1>
+          <div class="guide-actions">
+            <CopyButton text={markdown} label="Copy page" event="docs_page_copied" visible />
+            {previous && <a class="btn" href={previous.href} aria-label={`Previous: ${previous.title}`}><ArrowLeft aria-hidden="true" /></a>}
+            {next && <a class="btn" href={next.href} aria-label={`Next: ${next.title}`}><ArrowRight aria-hidden="true" /></a>}
+          </div>
+        </div>
+        <p>{summary}</p>
+      </header>
+      <div class="prose">
+        <Content />
+      </div>
+      <nav class="pagination" aria-label="Adjacent guides">
+        {previous && <a rel="prev" href={previous.href}><ArrowLeft aria-hidden="true" /> {previous.title}</a>}
+        {next && <a rel="next" href={next.href}>{next.title} <ArrowRight aria-hidden="true" /></a>}
+      </nav>
+    </article>
+    <nav class="toc" aria-label="On this page">
+      <strong>On this page</strong>
+      {headings.map(({ slug, text }, index) => (
+        <a href={`#${slug}`} aria-current={index === 0 ? "location" : undefined}>{text}</a>
+      ))}
+      <a class="toc-star" href="https://github.com/decocereus/t3-extensions" data-event="github_star_clicked"><Star aria-hidden="true" /> Star on GitHub</a>
+    </nav>
+  </div>
+  <div id="code-copy" hidden>
+    <CopyButton text="" />
+  </div>
+</Layout>
+
+<script>
+  const template = document.querySelector<HTMLButtonElement>("#code-copy button")!;
+  for (const pre of document.querySelectorAll(".prose pre")) {
+    const button = template.cloneNode(true) as HTMLButtonElement;
+    const code = pre.querySelector("code")!;
+    button.dataset.copy = code.textContent!.trimEnd();
+    button.disabled = false;
+    if (code.classList.contains("language-text")) {
+      button.setAttribute("aria-label", "Copy agent prompt");
+      button.title = "Copy agent prompt";
+      button.dataset.copyEvent = "agent_prompt_copied";
+    } else if (code.classList.contains("language-json")) {
+      button.setAttribute("aria-label", "Copy JSON");
+      button.title = "Copy JSON";
+      button.dataset.copyEvent = "namespace_json_copied";
+    }
+    pre.append(button);
+  }
+
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>(".toc a[href^='#']"));
+  const headings = links.map((link) => document.getElementById(link.hash.slice(1))!);
+
+  function markSection() {
+    const last = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    let active = 0;
+    headings.forEach((heading, index) => {
+      if (heading.getBoundingClientRect().top <= 114) active = index;
+    });
+    if (last) {
+      const target = links.findIndex((link) => link.hash === location.hash);
+      active = target >= active ? target : headings.length - 1;
+    }
+    links.forEach((link, index) => {
+      if (index === active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  }
+
+  markSection();
+  window.addEventListener("scroll", markSection, { passive: true });
+  window.addEventListener("resize", markSection);
+  window.addEventListener("hashchange", markSection);
+</script>

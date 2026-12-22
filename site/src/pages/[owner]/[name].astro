@@ -1,7 +1,7 @@
 ---
 import { ArrowLeft, ArrowUpRight } from "@lucide/astro";
-import CopyButton from "../../components/CopyButton.astro";
 import Command from "../../components/Command.astro";
+import Prompt from "../../components/Prompt.astro";
 import ProductPreview from "../../components/ProductPreview.astro";
 import Layout from "../../layouts/Layout.astro";
 import { agentPrompt, installCommand, registry, type RegistryListing } from "../../lib/registry";
@@ -9,25 +9,19 @@ import { agentPrompt, installCommand, registry, type RegistryListing } from "../
 export function getStaticPaths() {
   return registry.listings.map((item) => {
     const [owner, name] = item.slug.split("/");
-    return {
-      params: { owner, name },
-      props: { item },
-    };
+    return { params: { owner, name }, props: { item } };
   });
 }
 
 const { item } = Astro.props as { item: RegistryListing };
 const cmd = installCommand(item);
-
-const jsonLd = {
-  "@context": "https://schema.org",
+const application = {
   "@type": "SoftwareApplication",
   name: item.title,
   applicationCategory: "DeveloperApplication",
-  operatingSystem: "macOS, Linux, Windows",
-  url: `https://t3extensions.com/${item.slug}`,
-  codeRepository: item.repo,
+  softwareRequirements: item.t3Versions.map((version) => `T3 Code ${version}`),
   description: item.description,
+  screenshot: item.screenshots.map(({ src }) => new URL(src, Astro.site).href),
   author: {
     "@type": "Person",
     name: item.author.name,
@@ -37,55 +31,70 @@ const jsonLd = {
 ---
 
 <Layout
-  title={`${item.title} (${item.ref}) — t3extensions`}
+  title={`${item.title} (${item.ref}) | T3 Code frontend | t3extensions`}
   description={item.tagline}
-  path={`/${item.slug}`}
-  jsonLd={jsonLd}
+  jsonLd={{ mainEntity: application }}
 >
-  <div class="container">
-    <a href="/" class="back-link"><ArrowLeft /> Directory</a>
-    <article class="detail">
+  <div class="container listing">
+    <a href="/#directory" class="text-link"><ArrowLeft aria-hidden="true" /> All frontends</a>
+    <article>
       <div>
         <h1>{item.title}</h1>
         <p class="tagline">{item.tagline}</p>
-        <div class="media"><ProductPreview item={item} /></div>
-
-        {item.highlights.length > 0 && (
-          <section>
-            <h2>What it changes</h2>
-            <ul class="changes">{item.highlights.map((line) => <li>{line}</li>)}</ul>
-          </section>
-        )}
-
+        <ProductPreview item={item} />
         <section>
-          <h2>Before you install</h2>
-          <p class="note">A custom frontend replaces the whole T3 Code interface, so it can read conversations, access connected environments, and run commands with your permissions. Review its source repository before trusting it.</p>
+          <h2>About {item.title}</h2>
+          <p>{item.description}</p>
+          {item.highlights.length > 0 && (
+            <ul>{item.highlights.map((line) => <li>{line}</li>)}</ul>
+          )}
         </section>
       </div>
-
-      <aside class="side">
-        <span class="label">Install</span>
-        {cmd && <Command command={cmd} />}
-        <div class="prompt"><span>{agentPrompt(item)}</span><CopyButton text={agentPrompt(item)} label="Copy for agent" /></div>
-        <p class="small">
-          {cmd
-            ? "First time only: open View → Use Custom Frontend in T3 Code and paste ~/.t3-extensions/active. Future switches, updates, and rollbacks reload automatically."
-            : "This frontend uses its own hosted agent setup guide. Paste the line above into your T3 Code agent."}
-        </p>
-        <dl class="facts">
-          <dt>Namespace</dt><dd><code>{item.ref}</code></dd>
-          <dt>Access</dt><dd>Full desktop frontend</dd>
-          <dt>Works with</dt><dd>T3 Code {item.t3Versions.map((v) => v.replace(/-nightly.*/, " nightly")).join(", ")}</dd>
-          <dt>Source</dt><dd><a href={item.repo}>GitHub <ArrowUpRight /></a></dd>
-          {item.manifestUrl && <><dt>Manifest</dt><dd><a href={item.manifestUrl}>JSON <ArrowUpRight /></a></dd></>}
+      <aside>
+        <h2>Install {item.title}</h2>
+        <p>Review the <a href={item.repo}>source code <ArrowUpRight aria-hidden="true" /></a> first. A custom frontend can read your conversations, access connected environments, and run commands with your permissions.</p>
+        {cmd && <Command command={cmd} install />}
+        <Prompt text={agentPrompt(item)} />
+        {cmd ? (
+          <p>First time? <a href="/docs#connect-t3-code">Connect T3 Code</a> to the active folder after you install.</p>
+        ) : (
+          <p>Paste the prompt into your coding agent to use the author's own setup guide.</p>
+        )}
+        <dl>
+          <dt>Author</dt>
+          <dd>
+            <a href={item.author.url ?? item.repo}>{item.author.name}</a>
+            {item.author.twitter && <a href={`https://x.com/${item.author.twitter.slice(1)}`}>{item.author.twitter} on X</a>}
+          </dd>
+          <dt>Short name</dt><dd><code>{item.ref}</code></dd>
+          <dt>Tested on</dt><dd>T3 Code {item.t3Versions.join(", ")}</dd>
+          <dt>Updated</dt><dd><time datetime={item.updatedAt}>{item.updatedAt}</time></dd>
+          <dt>Manifest</dt><dd><a href={item.manifestUrl}>View JSON <ArrowUpRight aria-hidden="true" /></a></dd>
         </dl>
-        <div class="author">
-          <span class="avatar">{item.author.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</span>
-          <span><b>{item.author.name}</b>{item.author.twitter
-            ? <a href={`https://x.com/${item.author.twitter.replace(/^@/, "")}`}><small>{item.author.twitter} on X</small></a>
-            : <small>{item.author.handle}</small>}</span>
-        </div>
       </aside>
     </article>
   </div>
 </Layout>
+
+<style>
+  .listing { padding-block: 32px 64px; overflow-wrap: anywhere; }
+  article { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 36%); gap: 6%; margin-top: 30px; }
+  .tagline { margin: 10px 0 26px; font-size: 17px; }
+  p, ul { color: var(--body); }
+  section { margin-top: 32px; line-height: 1.75; }
+  section p, ul { margin-top: 12px; }
+  ul { padding-left: 20px; }
+  li + li { margin-top: 6px; }
+  aside { min-width: 0; display: grid; grid-template-columns: 100%; align-content: start; gap: 18px; }
+  aside a { color: var(--fg); text-decoration: underline; text-decoration-color: #b8b8b8; text-underline-offset: 4px; }
+  aside a:hover { text-decoration-color: currentColor; }
+  aside svg { vertical-align: middle; width: 15px; height: 15px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 14px 20px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 14px; }
+  dt { color: var(--muted); }
+  dd a { display: block; }
+  dd code { background: none; padding: 0; }
+  @media (max-width: 880px) {
+    article { grid-template-columns: 100%; gap: 34px; }
+    .listing { max-width: 680px; }
+  }
+</style>

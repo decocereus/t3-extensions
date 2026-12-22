@@ -1,0 +1,19 @@
+---
+import { ArrowRight } from "@lucide/astro";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="Page not found | t3extensions" description="Find custom T3 Code frontends, setup instructions, and publishing guides." noindex>
+  <section class="container">
+    <h1>Page not found</h1>
+    <p>If you're looking for a frontend, you can install it directly from the author's manifest URL.</p>
+    <div class="actions">
+      <a class="btn primary" href="/">Go home <ArrowRight aria-hidden="true" /></a>
+      <a class="btn" href="/docs">Read the docs</a>
+    </div>
+  </section>
+</Layout>
+<style>
+  section { padding-block: 16vh; }
+  p { color: var(--body); font-size: 18px; margin: 16px 0 24px; max-width: 48ch; }
+</style>
