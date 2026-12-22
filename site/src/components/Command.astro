@@ -11,5 +11,5 @@ const { command, placeholder, install } = Astro.props;
 
 <div class="command">
   <code>{command || placeholder}</code>
-  <CopyButton text={command} event={install ? "install_command_copied" : "command_copied"} />
+  <CopyButton text={command} label={install ? "Copy install command" : "Copy command"} event={install ? "install_command_copied" : "command_copied"} />
 </div>

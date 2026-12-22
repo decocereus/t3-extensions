@@ -1,7 +1,9 @@
 ---
 import { ArrowLeft, ArrowRight, ChevronDown, Menu } from "@lucide/astro";
+import AgentButton from "../../components/AgentButton.astro";
 import CopyButton from "../../components/CopyButton.astro";
 import GuideLinks from "../../components/GuideLinks.astro";
+import Install from "../../components/Install.astro";
 import Layout from "../../layouts/Layout.astro";
 import { guides, guideMarkdown } from "../../lib/guides";
 import "../../styles/docs.css";
@@ -17,9 +19,11 @@ interface Props {
   index: number;
 }
 const { index } = Astro.props;
-const { file, title, href, summary, description } = guides[index];
+const { file, title, href, summary, description, advanced } = guides[index];
 const { Content } = file;
+const Advanced = advanced?.Content;
 const headings = file.getHeadings().filter(({ depth }) => depth === 2);
+if (advanced) headings.push({ depth: 2, slug: "advanced", text: "Advanced setup" });
 const previous = guides[index - 1];
 const next = guides[index + 1];
 const markdown = guideMarkdown(guides[index], Astro.site!);
@@ -63,10 +67,17 @@ const jsonLd = {
             {next && <a class="btn" href={next.href} aria-label={`Next: ${next.title}`}><ArrowRight aria-hidden="true" /></a>}
           </div>
         </div>
-        <p>{summary}</p>
+        {!advanced && <p>{summary}</p>}
       </header>
       <div class="prose">
         <Content />
+        {Advanced && (
+          <details class="advanced" id="advanced">
+            <summary>Advanced setup <span>Permissions and manual installation</span><ChevronDown aria-hidden="true" /></summary>
+            <Advanced />
+            <Install />
+          </details>
+        )}
       </div>
       <nav class="pagination" aria-label="Adjacent guides">
         {previous && <a rel="prev" href={previous.href}><ArrowLeft aria-hidden="true" /> {previous.title}</a>}
@@ -82,21 +93,26 @@ const jsonLd = {
   </div>
   <div id="code-copy" hidden>
     <CopyButton text="" />
+    {advanced && <AgentButton />}
   </div>
 </Layout>
 
 <script>
   const template = document.querySelector<HTMLButtonElement>("#code-copy button")!;
+  const agent = document.querySelector<HTMLButtonElement>('#code-copy [data-copy-event="agent_prompt_copied"]');
   for (const pre of document.querySelectorAll(".prose pre")) {
-    const button = template.cloneNode(true) as HTMLButtonElement;
     const code = pre.querySelector("code")!;
-    button.dataset.copy = code.textContent!.trimEnd();
+    const value = code.textContent!.trimEnd();
+    if (agent && code.classList.contains("language-text")) {
+      pre.classList.add("agent-prompt");
+      agent.dataset.copy = value;
+      pre.append(agent);
+      continue;
+    }
+    const button = template.cloneNode(true) as HTMLButtonElement;
+    button.dataset.copy = value;
     button.disabled = false;
-    if (code.classList.contains("language-text")) {
-      button.setAttribute("aria-label", "Copy agent prompt");
-      button.title = "Copy agent prompt";
-      button.dataset.copyEvent = "agent_prompt_copied";
-    } else if (code.classList.contains("language-json")) {
+    if (code.classList.contains("language-json")) {
       button.setAttribute("aria-label", "Copy JSON");
       button.title = "Copy JSON";
       button.dataset.copyEvent = "namespace_json_copied";
@@ -106,9 +122,20 @@ const jsonLd = {
 
   const links = Array.from(document.querySelectorAll<HTMLAnchorElement>(".toc a[href^='#']"));
   const headings = links.map((link) => document.getElementById(link.hash.slice(1))!);
+  const details = document.querySelector<HTMLDetailsElement>("#advanced");
+
+  // Links from the CLI guide and the privacy page can point inside the disclosure.
+  function revealSection() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (target && details?.contains(target)) {
+      details.open = true;
+      target.scrollIntoView();
+    }
+    markSection();
+  }
 
   function markSection() {
-    const last = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    const last = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
     let active = 0;
     headings.forEach((heading, index) => {
       if (heading.getBoundingClientRect().top <= 48) active = index;
@@ -123,8 +150,15 @@ const jsonLd = {
     });
   }
 
-  markSection();
+  // An unchanged fragment won't fire hashchange if a reader closed the disclosure.
+  if (details) {
+    links.find((link) => link.hash === "#" + details.id)?.addEventListener("click", () => {
+      details.open = true;
+    });
+    details.addEventListener("toggle", markSection);
+  }
+  revealSection();
   window.addEventListener("scroll", markSection, { passive: true });
   window.addEventListener("resize", markSection);
-  window.addEventListener("hashchange", markSection);
+  window.addEventListener("hashchange", revealSection);
 </script>

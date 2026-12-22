@@ -1,11 +1,11 @@
 ---
-import CopyButton from "../components/CopyButton.astro";
+import AgentButton from "../components/AgentButton.astro";
+import Command from "../components/Command.astro";
 import Directory from "../components/Directory.astro";
-import Install from "../components/Install.astro";
+import FrontendStack from "../components/FrontendStack.astro";
 import Layout from "../layouts/Layout.astro";
-import { listingLink, registry, setupPrompt } from "../lib/registry";
+import { listingLink, registry } from "../lib/registry";
 
-const focus = registry.listings.find((item) => item.slug === "decocereus/focus" && item.install.type !== "llms");
 const jsonLd = registry.listings.length ? {
   "@type": "CollectionPage",
   name: "Custom frontends for T3 Code",
@@ -34,18 +34,21 @@ const jsonLd = registry.listings.length ? {
 
 <Layout
   title="Custom frontends for T3 Code | t3extensions"
-  description="Install, switch, and publish community frontends for T3 Code desktop. Use a manifest URL or a registered @owner/name with the t3extensions CLI or your coding agent."
+  description="Browse custom frontends for T3 Code desktop. Choose a new interface, install it with your coding agent or the t3extensions CLI, and switch back at any time."
   jsonLd={jsonLd}
 >
   <div class="container">
     <section class="intro" aria-labelledby="title">
-      <h1 id="title">Custom frontends for T3&nbsp;Code</h1>
-      <p>Paste a manifest URL or <code>@owner/name</code> into the command below. <a href="/docs#before-you-start">Check&nbsp;permissions</a> before installing. You can switch back to the built-in interface at any time.</p>
-      <div class="row">
-        <Install example={focus?.ref} />
-        <CopyButton text={setupPrompt} label="Copy agent setup" event="agent_prompt_copied" visible />
+      <div>
+        <h1 id="title">Make T3&nbsp;Code yours.</h1>
+        <p>Pick a frontend below. Set it up with your agent or <a href="/docs#install-with-the-cli">in the terminal</a>.</p>
+        <div class="row">
+          <AgentButton />
+          <noscript><a href="/docs#install-with-an-agent">Read the agent prompt</a></noscript>
+          <Command command="npm install -g t3extensions" install />
+        </div>
       </div>
-      <noscript><a href="/docs#install-with-the-cli">Follow the CLI instructions to install a frontend.</a></noscript>
+      <FrontendStack />
     </section>
 
     {registry.listings.length ? <Directory /> : (
@@ -54,13 +57,14 @@ const jsonLd = registry.listings.length ? {
         <a href="/docs#install-with-the-cli">Read the installation guide</a>
       </div>
     )}
-
-    <section class="cta">
-      <div>
-        <b>Made a custom frontend?</b>
-        <p>Host your manifest and release in your own repo. Share the URL or register your <code>@namespace</code> once.</p>
-      </div>
-      <a class="btn" href="/submit#by-web">Register namespace</a>
-    </section>
   </div>
 </Layout>
+
+<script>
+  // Existing links to the command builder still work after its move to the docs.
+  function redirectInstaller() {
+    if (location.hash === "#install") location.replace("/docs#install");
+  }
+  redirectInstaller();
+  window.addEventListener("hashchange", redirectInstaller);
+</script>

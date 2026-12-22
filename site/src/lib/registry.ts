@@ -51,7 +51,7 @@ export function listingLink(item: RegistryListing) {
 }
 
 export const setupPrompt =
-  "Read https://t3extensions.com/setup.md and set up a custom T3 Code frontend for me.";
+  "Follow https://t3extensions.com/setup.md to set up a T3 Code frontend. Show me the source and ask before installing.";
 
 export function agentPrompt(item: RegistryListing) {
   if (item.install.type === "llms") {

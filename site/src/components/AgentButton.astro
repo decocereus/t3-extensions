@@ -1,0 +1,32 @@
+---
+import CopyButton from "./CopyButton.astro";
+import ClaudeCode from "../icons/claudecode.svg";
+import Codex from "../icons/codex.svg";
+import Cursor from "../icons/cursor.svg";
+import OpenCode from "../icons/opencode.svg";
+import { setupPrompt } from "../lib/registry";
+---
+
+<CopyButton text={setupPrompt} label="Copy for your agent" event="agent_prompt_copied" visible>
+  <span class="agent-logos" aria-hidden="true" title="Claude Code, Codex, Cursor, OpenCode">
+    <ClaudeCode width="20" height="20" />
+    <Codex width="17" height="17" />
+    <Cursor width="16" height="16" />
+    <OpenCode width="17" height="17" />
+  </span>
+</CopyButton>
+
+<style>
+  .agent-logos {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-left: 5px;
+    padding-left: 12px;
+    border-left: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  }
+  @media (max-width: 380px) {
+    .agent-logos { margin-left: 1px; padding-left: 8px; gap: 5px; }
+    .agent-logos svg { width: 15px; }
+  }
+</style>

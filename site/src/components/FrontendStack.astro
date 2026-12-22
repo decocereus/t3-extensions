@@ -1,0 +1,47 @@
+<svg class="frontends" viewBox="0 0 360 210" fill="none" aria-hidden="true">
+  <defs>
+    <g id="window">
+      <rect width="204" height="136" rx="10" fill="var(--surface)" stroke="var(--line)" />
+      <path d="M0 20h204" stroke="var(--border)" />
+      <path d="M11 10h.1m6 0h.1m6 0h.1" stroke="var(--faint)" stroke-linecap="round" stroke-width="3" />
+    </g>
+  </defs>
+
+  <g opacity=".64" transform="translate(22 43) rotate(-10 102 68)">
+    <use href="#window" />
+    <path d="M10 34h46M10 44h31M10 54h41M10 64h24M10 112h34M10 122h21" stroke="var(--line)" stroke-width="3" />
+  </g>
+  <g opacity=".85" transform="translate(136 38) rotate(10 102 68)">
+    <use href="#window" />
+    <path d="M129 34h63M129 44h52M129 54h60M129 64h31M129 96h49M129 106h62" stroke="var(--line)" stroke-width="3" />
+  </g>
+
+  <g transform="translate(78 29)">
+    <use href="#window" />
+    <path d="M56 20v116" stroke="var(--border)" />
+    <path d="M10 35h30M10 47h36M10 59h23M10 71h28M10 123h28" stroke="var(--line)" stroke-width="3" stroke-linecap="round" />
+    <rect x="5" y="42" width="46" height="10" rx="3" fill="var(--primary-soft)" />
+    <path d="M10 47h26" stroke="var(--primary)" stroke-width="3" stroke-linecap="round" />
+    <rect x="120" y="31" width="72" height="17" rx="5" fill="var(--hover)" />
+    <path d="M129 39h53M86 64h95M86 73h72M86 82h45" stroke="var(--faint)" opacity=".67" stroke-width="3" stroke-linecap="round" />
+    <path transform="translate(68 58) scale(.36)" fill="var(--fg)" d="M1 6a2 2 0 0 1 2-2h12v11H1zM17 4h12a2 2 0 0 1 2 2v9H17zM1 17h14v11H3a2 2 0 0 1-2-2zm21-1h4v5h5v4h-5v5h-4v-5h-5v-4h5z" />
+    <rect x="67" y="100" width="125" height="25" rx="6" stroke="var(--line)" />
+    <path d="M76 110v6m-3-3h6" stroke="var(--muted)" stroke-linecap="round" />
+    <circle cx="179" cy="112.5" r="7" fill="var(--fg)" />
+    <path d="M179 116v-7m-3 3 3-3 3 3" stroke="var(--bg)" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <path d="m103 78 5.5 20 4-7 7.5 7.5 3.5-3.5-7.5-7.5 7-4Z" fill="var(--primary)" stroke="var(--surface)" stroke-width="1.7" stroke-linejoin="round" />
+</svg>
+
+<style>
+  .frontends {
+    --line: color-mix(in srgb, var(--fg) 20%, var(--surface));
+    width: min(32%, 340px);
+    margin: -24px 2% -24px 0;
+    pointer-events: none;
+  }
+  @media (max-width: 1020px) {
+    .frontends { display: none; }
+  }
+</style>

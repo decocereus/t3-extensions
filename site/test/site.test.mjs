@@ -40,6 +40,47 @@ test("the installer builds a single argument for a namespace or HTTPS JSON manif
   }
 });
 
+test("the homepage and guide copy the same setup prompt without choosing a frontend", () => {
+  const hero = pages.get("/").match(/<section class="intro"[^>]*>([\s\S]*?)<\/section>/)[1];
+  const guide = read("docs/installation.md");
+  const prompt = guide.match(/`{3}text\n([^\n]+)\n`{3}/)[1];
+  assert.ok(prompt.includes(base + "/setup.md"));
+  assert.ok(existsSync(new URL("setup.md", dist)));
+  for (const page of [hero, pages.get("/docs")]) {
+    assert.ok(page.includes(`data-copy="${prompt}"`));
+    assert.match(page, /aria-label="Copy for your agent"/);
+  }
+  assert.match(hero, /data-copy="npm install -g t3extensions"/);
+  assert.doesNotMatch(hero, /<input|@decocereus\/focus/);
+});
+
+test("installation keeps agent and connection instructions visible and manual setup expandable", () => {
+  const guide = pages.get("/docs");
+  const manual = guide.match(/<details[^>]*id="advanced"[^>]*>[\s\S]*?<\/details>/)[0];
+  const intro = guide.slice(0, guide.indexOf(manual));
+  assert.match(intro, /id="install-with-an-agent"[\s\S]*id="connect-t3-code"/);
+  assert.doesNotMatch(manual, /^<details[^>]*\bopen\b/);
+  for (const id of ["before-you-start", "install-with-the-cli", "install"]) {
+    assert.ok(manual.includes(`id="${id}"`), id);
+  }
+  for (const command of ["npx t3extensions info @owner/name", "npx t3extensions install @owner/name", "npx t3extensions path"]) {
+    assert.ok(manual.includes(command));
+    assert.ok(read("docs/installation.md").includes(command));
+  }
+});
+
+test("the project star links stay distinct from the creator's social profiles", () => {
+  const home = pages.get("/");
+  const footer = home.match(/<footer>([\s\S]*?)<\/footer>/)[1];
+  assert.match(footer, /href="https:\/\/x\.com\/decocereus"/);
+  assert.match(footer, /href="https:\/\/github\.com\/decocereus"/);
+  assert.match(footer, /href="\/privacy"/);
+  for (const area of [home.match(/<header>([\s\S]*?)<\/header>/)[1], footer]) {
+    const starLink = area.match(/<a [^>]*data-event="github_star_clicked"[^>]*>/)[0];
+    assert.ok(starLink.includes('href="https://github.com/decocereus/t3-extensions"'));
+  }
+});
+
 test("public pages have matching canonicals, sitemap entries, share metadata, and JSON-LD", () => {
   const sitemap = new Set([...read("sitemap-0.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]));
   const titles = new Set();

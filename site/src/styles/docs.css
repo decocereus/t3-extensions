@@ -31,7 +31,7 @@
 .guide header p { font-size: 16px; line-height: 1.6; margin-top: 12px; color: var(--muted); text-wrap: pretty; }
 
 .prose { color: var(--fg-2); font-size: 15px; line-height: 1.75; overflow-wrap: anywhere; }
-.prose > * + * { margin-top: 18px; }
+.prose > * + *, .advanced > * + * { margin-top: 18px; }
 .prose h2 { margin-top: 44px; font-size: 20px; }
 .guide .prose h2:first-child { margin-top: 36px; }
 .prose :is(h1, h2, h3, strong) { color: var(--fg); }
@@ -57,11 +57,42 @@
 }
 .prose pre code { font-size: inherit; display: block; }
 .prose pre button.copy { position: absolute; top: 8px; right: 8px; }
+.prose pre.agent-prompt {
+  padding: 16px;
+  background: var(--surface);
+  color: var(--fg-2);
+  white-space: normal;
+}
+.prose pre.agent-prompt button.copy { position: static; margin-top: 16px; }
+.prose pre.agent-prompt + p { margin-top: 14px; color: var(--muted); font-size: 14px; }
+.prose pre.agent-prompt + p strong { color: var(--fg-2); font-weight: 500; }
 .prose table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.6; }
 .prose th { padding: 0 16px 8px 0; color: var(--muted); font-weight: 500; text-align: left; }
 .prose td { padding: 10px 16px 10px 0; border-top: 1px solid var(--border); vertical-align: top; }
 .prose td:first-child { width: 34%; }
 .prose td code { padding: 0.08em 0.32em; border-radius: 4px; background: var(--soft); color: var(--fg); }
+
+.advanced {
+  margin-top: 36px;
+  border-block: 1px solid var(--border);
+}
+.advanced[open] { padding-bottom: 26px; }
+.advanced summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  color: var(--fg);
+  font-weight: 500;
+  cursor: pointer;
+}
+.advanced summary::-webkit-details-marker { display: none; }
+.advanced summary span { color: var(--muted); font-size: 13px; font-weight: 400; }
+.advanced summary svg { margin-left: auto; color: var(--muted); }
+.advanced summary:hover svg { color: var(--fg); }
+.advanced[open] summary svg { transform: rotate(180deg); }
+.advanced summary + h2 { margin-top: 14px; }
+.advanced .command { width: 100%; }
 
 .pagination { display: flex; margin-top: 56px; gap: 18px; font-size: 14px; font-weight: 500; }
 .pagination a { display: flex; gap: 8px; align-items: center; }
@@ -81,4 +112,13 @@
   .guide-mobile[open] summary svg:last-child { transform: rotate(180deg); }
   .guide h1, .prose h1 { font-size: 28px; }
   .guide-actions a.btn { display: none; }
+}
+@media (max-width: 520px) {
+  .advanced summary { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; }
+  .advanced summary span { grid-column: 1; }
+  .advanced summary svg { grid-row: 1 / 3; grid-column: 2; }
+  .prose pre.agent-prompt button.copy { width: 100%; justify-content: center; }
+}
+@media (max-width: 380px) {
+  .prose pre.agent-prompt { padding: 12px; font-size: 12px; }
 }

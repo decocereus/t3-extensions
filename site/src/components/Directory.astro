@@ -6,8 +6,9 @@ import { registry } from "../lib/registry";
 const { listings } = registry;
 ---
 
-<section id="directory" aria-label="Community frontends">
+<section id="directory" aria-labelledby="frontends-title">
   <div class="controls">
+    <h2 id="frontends-title">Community frontends</h2>
     <label class="search">
       <Search aria-hidden="true" />
       <input type="search" placeholder="Search frontends" aria-label="Search directory" aria-keyshortcuts="/" />
@@ -24,7 +25,7 @@ const { listings } = registry;
         <a class="tile" href={`/${item.slug}`} data-search={terms}>
           <div class="shot"><ProductPreview item={item} compact /></div>
           <div class="cap"><b>{item.title}</b></div>
-          <div class="by">{by} · {item.ref} · T3 {item.t3Versions[0]}</div>
+          <div class="by">{by} · {item.ref} · T3&nbsp;{item.t3Versions[0]}</div>
         </a>
       );
     })}
