@@ -165,32 +165,73 @@ test("the project star links stay distinct from the creator's social profiles", 
   }
 });
 
-test("public pages have matching canonicals, sitemap entries, share metadata, and JSON-LD", () => {
+function meta(html, key) {
+  const tags = [...html.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]*)"/g)]
+    .filter(([, name]) => name === key);
+  assert.equal(tags.length, 1, key);
+  return decodeText(tags[0][2]);
+}
+
+test("public pages have unique search titles, matching canonicals, sitemap entries, and JSON-LD", () => {
   const sitemap = new Set([...read("sitemap-0.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]));
   const titles = new Set();
+  assert.match(read("robots.txt"), /Sitemap: https:\/\/t3extensions\.com\/sitemap-index\.xml/);
+  assert.ok(read("sitemap-index.xml").includes(`<loc>${base}/sitemap-0.xml</loc>`));
+  assert.equal(sitemap.size, pages.size);
   for (const [path, html] of pages) {
     const canonical = base + path;
     assert.ok(sitemap.has(canonical), canonical);
     assert.ok(html.includes(`rel="canonical" href="${canonical}"`), path);
-    assert.ok(html.includes(`property="og:url" content="${canonical}"`), path);
-    assert.ok(html.includes(`property="og:image" content="${base}/og.png"`), path);
-    assert.match(html, /<meta name="description" content="[^"]+"/);
+    assert.equal(meta(html, "robots"), "max-image-preview:large");
+    const description = meta(html, "description");
+    assert.ok(description.trim(), path);
     assert.equal(html.match(/<h1[ >]/g)?.length, 1, path);
-    const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+    const title = decodeText(html.match(/<title>([^<]+)<\/title>/)[1]);
     assert.ok(title && !titles.has(title), path);
     titles.add(title);
     const structured = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)?.[1]);
     const page = structured["@graph"].find((entry) => entry.url === canonical && entry["@type"] !== "WebSite");
     assert.ok(page?.name, path);
+    assert.equal(page.description, description, path);
+    assert.equal(page.primaryImageOfPage.url, meta(html, "og:image"), path);
     if (guides.includes(path)) {
       assert.equal(page.mainEntity["@type"], "TechArticle");
+      assert.ok(title.startsWith(page.mainEntity.headline), path);
+    }
+    if (guides.includes(path) || listings.some((item) => path === "/" + item.slug)) {
       assert.equal(page.breadcrumb.itemListElement.at(-1).item, canonical);
     }
   }
-  const png = readFileSync(new URL("og.png", dist));
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
   assert.match(read("404.html"), /name="robots" content="noindex"/);
   assert.ok(!sitemap.has(base + "/404"));
+});
+
+test("Open Graph and X share a short description and a real 1200 × 630 PNG for each page", () => {
+  const images = new Set();
+  for (const [path, html] of pages) {
+    assert.equal(meta(html, "og:url"), base + path, path);
+    assert.equal(meta(html, "og:type"), guides.includes(path) ? "article" : "website");
+    assert.equal(meta(html, "twitter:card"), "summary_large_image");
+    for (const field of ["title", "description", "image", "image:alt"]) {
+      const value = meta(html, `og:${field}`);
+      assert.ok(value.trim(), path);
+      assert.equal(meta(html, `twitter:${field}`), value, path);
+    }
+    assert.ok(meta(html, "og:title").length <= 60, path);
+    assert.ok(meta(html, "og:description").length <= 125, path);
+    assert.equal(meta(html, "og:image:type"), "image/png");
+    assert.equal(meta(html, "og:image:width"), "1200");
+    assert.equal(meta(html, "og:image:height"), "630");
+    const image = new URL(meta(html, "og:image"));
+    assert.equal(image.origin, base);
+    assert.ok(!images.has(image.pathname), path);
+    images.add(image.pathname);
+    const png = readFileSync(new URL(image.pathname.slice(1), dist));
+    assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", path);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], path);
+  }
+  assert.match(meta(pages.get("/"), "og:image:alt"), /Browse frontends/);
+  assert.match(meta(pages.get("/docs"), "og:image:alt"), /Get started/);
 });
 
 test("every page loads PostHog and the privacy page says so", () => {

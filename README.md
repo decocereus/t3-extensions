@@ -79,6 +79,8 @@ npm run site:dev
 
 The site commands regenerate the directory and agent index. Edit the guides in [site/src/guides](site/src/guides) to update the documentation pages and [llms-full.txt](https://t3extensions.com/llms-full.txt) together.
 
+The build generates a 1200 × 630 share image at `/og.png` and at `<page>/og.png` for each public page. A guide’s `headline` sets its search title and the two lines of text on its image. Use `\n` between lines. Listing cards use the first two uploaded screenshots when available. The build never fetches external screenshot URLs for these images.
+
 ### Analytics
 
 The site sends events to PostHog. The public project token is in [analytics-config.ts](site/src/lib/analytics-config.ts). To use your own project, replace the token and host there.

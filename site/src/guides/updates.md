@@ -1,7 +1,8 @@
 ---
 title: Updates & recovery
+headline: "Update or restore\na T3 Code frontend"
 summary: Switch frontends, check for new builds, or restore the built-in interface.
-description: Check a T3 Code frontend for updates, roll back a broken build, or restore the bundled interface from the desktop View menu, even if the frontend won't load.
+description: Update a T3 Code frontend, roll back a change, or restore the built-in interface even if the app opens to a blank screen.
 ---
 
 ## Restore the built-in UI

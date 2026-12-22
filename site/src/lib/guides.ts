@@ -1,7 +1,7 @@
 import type { MarkdownInstance } from "astro";
 import * as manual from "../guides/installation/manual.md";
 
-type GuideFile = MarkdownInstance<{ title: string; summary: string; description: string }>;
+type GuideFile = MarkdownInstance<{ title: string; headline: string; summary: string; description: string }>;
 const files = import.meta.glob<GuideFile>("../guides/*.md", { eager: true });
 
 const sections = [

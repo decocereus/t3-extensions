@@ -27,11 +27,12 @@ if (advanced) headings.push({ depth: 2, slug: "advanced", text: "Advanced setup"
 const previous = guides[index - 1];
 const next = guides[index + 1];
 const markdown = guideMarkdown(guides[index], Astro.site!);
+const headline = guides[index].headline.replace("\n", " ");
 
 const jsonLd = {
   mainEntity: {
     "@type": "TechArticle",
-    headline: title,
+    headline,
     description,
     url: new URL(href, Astro.site).href,
     about: { "@type": "SoftwareApplication", name: "t3extensions", applicationCategory: "DeveloperApplication" },
@@ -48,7 +49,7 @@ const jsonLd = {
 };
 ---
 
-<Layout title={`${title} | T3 Code frontends | t3extensions`} description={description} jsonLd={jsonLd} markdown={`/docs/${guides[index].name}.md`}>
+<Layout title={`${headline} | t3extensions`} description={description} jsonLd={jsonLd} markdown={`/docs/${guides[index].name}.md`}>
   <div class="container guides">
     <aside class="guide-sidebar">
       <GuideLinks current={href} />

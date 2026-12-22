@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="920" viewBox="0 0 560 460" fill="none" stroke-linecap="round">
+  <defs>
+    <linearGradient id="paper" x1=".2" x2=".75" y2="1">
+      <stop stop-color="#30323a"/><stop offset="1" stop-color="#16171b"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#969bab"/><stop offset="1" stop-color="#434653"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".2" y2="1">
+      <stop stop-color="#86aaff"/><stop offset="1" stop-color="#477cf5"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="220%"><feDropShadow dy="14" dx="0" stdDeviation="14" flood-opacity=".62"/></filter>
+    <g id="page"><rect width="288" height="342" rx="21" stroke="url(#edge)" stroke-width="2" fill="url(#paper)"/></g>
+  </defs>
+  <g transform="translate(102 72) rotate(-12 144 171)" opacity=".74">
+    <use href="#page"/>
+    <path d="M25 60h126M25 82h165M25 104h165M25 126h182" stroke="#575a66" stroke-width="7"/>
+  </g>
+  <g transform="translate(136 48)">
+    <rect width="288" height="342" rx="21" filter="url(#shadow)" fill="#131416"/>
+    <use href="#page"/>
+    <path d="M205 0h42v76l-21-14-21 14Z" fill="url(#blue)"/>
+    <path d="M39 61h107" stroke-width="15" stroke="#f7f8fa"/>
+    <path d="M36 111h207M36 134h184M36 157h126" stroke-width="8" stroke="#828591"/>
+    <path d="M36 209h151M36 232h209M36 255h141M36 279h194" stroke-width="8" stroke="#555963"/>
+  </g>
+  <g transform="translate(243 234) rotate(6 116 74)">
+    <rect width="232" height="148" rx="17" fill="#09090a" filter="url(#shadow)"/>
+    <rect width="232" height="148" rx="17" fill="#0f1014" stroke="url(#edge)" stroke-width="2"/>
+    <path d="M0 34h232" stroke="#42454e" stroke-width="1.5"/>
+    <path d="M18 17h.1m12 0h.1m12 0h.1" stroke="#7b7e87" stroke-width="6"/>
+    <path d="m32 65 24 20-24 20M73 106h41" stroke="#82a8ff" stroke-linejoin="round" stroke-width="9"/>
+  </g>
+</svg>

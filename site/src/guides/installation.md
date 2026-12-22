@@ -1,7 +1,8 @@
 ---
 title: Installation
+headline: "Install a custom\nT3 Code frontend"
 summary: Ask your agent to install a frontend, then connect it to T3 Code once.
-description: Install a T3 Code frontend from a manifest URL or registered name. Check the source, connect the active folder, and switch interfaces without a background server.
+description: Install a frontend with your coding agent or the CLI, then connect it to T3 Code desktop in three steps.
 ---
 
 ## Install with an agent

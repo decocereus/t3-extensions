@@ -1,7 +1,8 @@
 ---
 title: Publishing
+headline: "Publish a T3 Code\nfrontend on GitHub"
 summary: Share a frontend from your repository and optionally list it under your GitHub username.
-description: Package a T3 Code frontend with t3extensions init, publish a GitHub Release, share the raw manifest URL, and register a namespace for short installs.
+description: Package a T3 Code frontend, publish a GitHub release, and share a link people can use to install it.
 ---
 
 ## Prepare your build

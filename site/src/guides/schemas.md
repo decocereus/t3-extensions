@@ -1,7 +1,8 @@
 ---
 title: Schemas
+headline: "T3 Code frontend\nJSON schemas"
 summary: The manifest describes one build family. The namespace maps short names to manifest URLs.
-description: Find JSON schemas for T3 Code frontend manifests and namespaces, plus the public registry index, namespace map, and installation guides for coding agents.
+description: Validate T3 Code frontend manifests and namespaces with JSON schemas. Find the public registry and agent setup guides.
 ---
 
 ## Frontend manifest

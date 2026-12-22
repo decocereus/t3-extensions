@@ -1,7 +1,8 @@
 ---
 title: CLI reference
+headline: "CLI commands for\nT3 Code frontends"
 summary: Run t3extensions with npx, or use the t3ext alias after installing the package.
-description: Look up t3extensions commands for discovery, installs, local builds, updates, recovery, namespaces, and publishing. See CLI flags and environment variables.
+description: Find commands, flags, and examples for installing, switching, updating, and publishing T3 Code frontends.
 ---
 
 ## Commands

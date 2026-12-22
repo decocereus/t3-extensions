@@ -1,7 +1,8 @@
 ---
 title: Private registries
+headline: "Private registries\nfor T3 Code"
 summary: Give your team a short install name without adding a public listing.
-description: Configure a local @team namespace in t3extensions, resolve a name to a hosted JSON manifest, and remove the override when you finish.
+description: Set up a private registry so your team can install T3 Code frontends by name without listing them publicly.
 ---
 
 ## Add a namespace
