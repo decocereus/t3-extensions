@@ -22,12 +22,12 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-3/sorted-reply.tar.gz",
-    "sha256": "129967cf0841c2f30ccfaa7056ef0ae95e5df11278154f354571342a0b4fb929",
+    "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-4/sorted-reply.tar.gz",
+    "sha256": "82b1087e80f6a2444b359e189c5566ad37ee162e2e017397863aedebbd4620a3",
     "builds": {
       "0.1.17": {
-        "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-3/sorted-reply.tar.gz",
-        "sha256": "129967cf0841c2f30ccfaa7056ef0ae95e5df11278154f354571342a0b4fb929"
+        "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-4/sorted-reply.tar.gz",
+        "sha256": "82b1087e80f6a2444b359e189c5566ad37ee162e2e017397863aedebbd4620a3"
       }
     }
   },
