@@ -36,7 +36,7 @@ npx t3extensions init ./apps/web/dist \
 
 Use `--summary` for the line under the title and `--description` for **About**. In 10–2,000 characters of plain text, tell people what they can try that the screenshot doesn't show.
 
-To change just the copy, edit `tagline` or `description` in `t3/<name>.json` and push the file. The directory picks up the changes on its next build. You don't need a new release.
+To change just the copy, edit `tagline` or `description` in `t3/<name>.json` and push the file. The directory checks for changes about every 30 minutes. You don't need a new release.
 
 Set `--author-name` for your display name and `--twitter @yourhandle` to link your X profile. The site uses your GitHub picture by default. To use your X picture first, set `author.url` to your X profile. The site fetches X pictures through [Unavatar](https://unavatar.io) at build time and shows initials if neither picture loads.
 
@@ -54,8 +54,10 @@ For a short name like `@alice/focus`, open the [namespace form](/submit#by-web) 
 
 The `publish` command can also open the pull request. It runs `init` again, so use the form if you've already uploaded your release. Check that the pushed manifest matches the archive before the registry verifies it.
 
+The registry checks your pull request automatically and merges it when everything passes. If something fails, it comments with the reason and checks again about every 30 minutes. New GitHub accounts are reviewed by hand.
+
 ## Release an update
 
 Run `init` with your new build and tested version. Use the same frontend name and a fresh release tag. Pass your description and author flags again because `init` rewrites these fields. Push the updated manifest to the same path. Existing users can now [check for updates](/docs/updates#update-a-build).
 
-A new release of a listed frontend needs no registry change. To add another frontend, include its name in your namespace's `items` list and keep the names already registered.
+A new release of a listed frontend needs no registry change. The directory checks your manifest about every 30 minutes and shows the new version once the archive passes verification. Until then, it keeps the last verified version. To add another frontend, include its name in your namespace's `items` list and keep the names already registered.

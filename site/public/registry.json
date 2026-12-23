@@ -2,9 +2,10 @@
   "schemaVersion": 2,
   "site": "https://t3extensions.com",
   "registriesUrl": "https://t3extensions.com/r/registries.json",
-  "generatedAt": "2026-12-22",
+  "generatedAt": "2026-12-23",
   "registries": {
-    "@decocereus": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/{name}.json"
+    "@decocereus": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/{name}.json",
+    "@tzachbon": "https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/{name}.json"
   },
   "listings": [
     {
@@ -52,6 +53,61 @@
       "ref": "@decocereus/focus",
       "namespace": "@decocereus",
       "manifestUrl": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/focus.json",
+      "kind": "frontend",
+      "trust": "frontend"
+    },
+    {
+      "highlights": [],
+      "name": "agent-map",
+      "title": "Agent Map",
+      "tagline": "See every session's side chats and subagents in the sidebar.",
+      "description": "Use the chevrons to open or close any session, subagent or group, or collapse everything at once. Side chats come first, and clicking one opens it beside its main chat. Subagents nest under the agent that started them, and settled ones stay behind a count. Also draws a chat's workflow runs as a graph.",
+      "author": {
+        "name": "Zach",
+        "handle": "@tzachbon",
+        "twitter": "@tzachbonfil",
+        "url": "https://github.com/tzachbon"
+      },
+      "repo": "https://github.com/tzachbon/custom-frontends",
+      "t3Versions": [
+        "0.1.17"
+      ],
+      "tags": [
+        "sidebar",
+        "side-chats",
+        "subagents",
+        "workflows"
+      ],
+      "install": {
+        "type": "github-release",
+        "url": "https://github.com/tzachbon/custom-frontends/releases/download/agent-map-0.1.17-2/agent-map.tar.gz",
+        "sha256": "e118e9ecc135571de12540fc6de3a196f63b749b49e0bc46dbf16c1f4ab44bda",
+        "builds": {
+          "0.1.17": {
+            "url": "https://github.com/tzachbon/custom-frontends/releases/download/agent-map-0.1.17-2/agent-map.tar.gz",
+            "sha256": "e118e9ecc135571de12540fc6de3a196f63b749b49e0bc46dbf16c1f4ab44bda"
+          }
+        }
+      },
+      "screenshots": [
+        {
+          "src": "/listing-images/3787d75b8d53f8e5d2d0f900fca75aa0082e20e3c0287773f43d46eef0c4797a.webp",
+          "alt": "Preview screenshot"
+        },
+        {
+          "src": "/listing-images/1e6867a784eaf61ee36a802c685b0d85c6df96277044a9f61bfada0816e153ab.webp",
+          "alt": "Preview screenshot"
+        },
+        {
+          "src": "/listing-images/6e5b7a54b50ab2a1a5bfaf9399dfdb5ea01321789adfccf3fa51a70da831c115.webp",
+          "alt": "Preview screenshot"
+        }
+      ],
+      "updatedAt": "2026-12-23",
+      "slug": "tzachbon/agent-map",
+      "ref": "@tzachbon/agent-map",
+      "namespace": "@tzachbon",
+      "manifestUrl": "https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/agent-map.json",
       "kind": "frontend",
       "trust": "frontend"
     },

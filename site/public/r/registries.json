@@ -1,3 +1,4 @@
 {
-  "@decocereus": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/{name}.json"
+  "@decocereus": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/{name}.json",
+  "@tzachbon": "https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/{name}.json"
 }

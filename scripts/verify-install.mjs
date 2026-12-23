@@ -6,6 +6,25 @@ import * as NodePath from "node:path";
 const MAX_BYTES = 128 * 1024 * 1024;
 const FORBIDDEN = new Set(["studio-connect.json", ".env", ".env.local", ".env.production"]);
 
+// Stops reading at maxBytes so an oversized response can't exhaust memory.
+export async function download(url, { maxBytes = MAX_BYTES, signal } = {}) {
+  const response = await fetch(url, {
+    headers: { "user-agent": "t3extensions-registry-ci/1.0" },
+    redirect: "follow",
+    signal,
+  });
+  if (!response.ok) throw new Error(`Download failed with HTTP ${response.status} (${url}).`);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength;
+    if (size > maxBytes) throw new Error(`Download is larger than ${maxBytes} bytes (${url}).`);
+    chunks.push(chunk);
+  }
+  if (size === 0) throw new Error(`Download is empty (${url}).`);
+  return Buffer.concat(chunks);
+}
+
 function inspectArchive(archiveFile) {
   const lower = archiveFile.toLowerCase();
   const isZip = lower.endsWith(".zip");
@@ -55,17 +74,9 @@ function inspectArchive(archiveFile) {
   return entries.length;
 }
 
-export async function verifyInstall({ install, ref, manifestUrl }, tmp) {
+export async function verifyInstall({ install, ref, manifestUrl }, tmp, signal) {
   if (install.type === "llms") {
-    const res = await fetch(install.url, {
-      headers: { "user-agent": "t3extensions-registry-ci/1.0" },
-      redirect: "follow",
-    });
-    if (!res.ok) {
-      throw new Error(
-        `${manifestUrl}: setup guide failed with HTTP ${res.status} (${install.url}).`,
-      );
-    }
+    await download(install.url, { signal });
     console.log(`Verified ${ref} [llms]: ${install.url}`);
     return;
   }
@@ -82,21 +93,7 @@ export async function verifyInstall({ install, ref, manifestUrl }, tmp) {
   for (const target of targets) {
     if (seenUrls.has(`${target.url}#${target.sha256}`)) continue;
     seenUrls.add(`${target.url}#${target.sha256}`);
-    const response = await fetch(target.url, {
-      headers: { "user-agent": "t3extensions-registry-ci/1.0" },
-      redirect: "follow",
-    });
-    if (!response.ok) {
-      throw new Error(
-        `${manifestUrl} (${target.label}): download failed with HTTP ${response.status} (${target.url}).`,
-      );
-    }
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) {
-      throw new Error(
-        `${manifestUrl} (${target.label}): archive size (${bytes.byteLength} bytes) is out of bounds.`,
-      );
-    }
+    const bytes = await download(target.url, { signal });
     const actualHash = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
     if (actualHash !== target.sha256) {
       throw new Error(

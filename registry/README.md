@@ -26,6 +26,16 @@ To get short `@owner/name` installs and a directory page on [t3extensions.com](h
 
 To upload a release and open that PR together, replace `init` with `publish` in the [example command](https://t3extensions.com/docs/publishing#check-the-package) and remove `--dry-run`. After the PR merges, update the manifest in your own repo for future releases.
 
+## Automatic merges and updates
+
+`.github/workflows/registry.yml` runs when a namespace PR changes and about every 30 minutes.
+
+1. **Review:** `scripts/review-listings.mjs` checks each open namespace PR with code from `main`. The PR may change only its author's namespace file, and every archive must match its SHA-256.
+2. **Merge:** `scripts/merge-listings.mjs` merges PRs that pass and comments on the rest. GitHub accounts under 30 days old wait for a maintainer.
+3. **Sync:** `scripts/sync-listings.mjs` copies changed author manifests into `registry/manifests/` after verifying them. That commit deploys the site. A broken manifest keeps its last verified copy.
+
+To hold a PR, convert it to a draft. To stop all automation, disable the Registry workflow in the Actions tab.
+
 ## Curated listings
 
 Maintainers can list MIT-licensed frontends under `@t3-curated` without registering the author's GitHub name. Store one manifest per project in `registry/curated/`. Credit the author, link the original post, and pin the source and setup guide to the reviewed commit. Use the author's versioned release with its SHA-256 when a standalone build is available. Otherwise use `install.type: "llms"` and link the build guide.
@@ -36,4 +46,4 @@ Run `npm run registry:verify-curated` before publishing or updating these entrie
 
 ## Build and verification
 
-`npm run registry:build` validates every file in `registry/namespaces/`, compiles `site/public/r/registries.json`, fetches each live manifest to generate `site/public/registry.json`, `site/src/data/registry.json`, and `llms.txt` guides.
+`npm run registry:build` validates every file in `registry/namespaces/`, compiles `site/public/r/registries.json`, and reads the verified copies in `registry/manifests/` to generate `site/public/registry.json`, `site/src/data/registry.json`, and `llms.txt` guides. Run `npm run registry:sync` first to pull authors' latest manifests.

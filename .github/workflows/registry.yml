@@ -1,0 +1,101 @@
+name: Registry
+
+# Merges listing PRs that pass every check, then copies authors' new releases into the site.
+# pull_request_target runs this file and the scripts from main, never from the PR.
+# Don't check out or run PR code here.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "registry/namespaces/**"
+  push:
+    branches: [main]
+    paths:
+      - "registry/namespaces/**"
+      - "t3/**"
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: registry
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      results: ${{ steps.review.outputs.results }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check open listing PRs
+        id: review
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/review-listings.mjs
+
+  merge:
+    needs: review
+    if: needs.review.outputs.results != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Merge approved listings and report the rest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RESULTS: ${{ needs.review.outputs.results }}
+        run: node scripts/merge-listings.mjs
+
+  sync:
+    needs: merge
+    # Run even when there was nothing to merge or a PR failed.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify new author releases
+        run: node scripts/sync-listings.mjs
+      - name: Commit verified manifests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git add registry/manifests
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(registry): sync author manifests"
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git pull --rebase "$remote" main
+          git push "$remote" HEAD:main
