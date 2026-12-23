@@ -35,9 +35,11 @@ To upload a release and open that PR together, replace `init` with `publish` in 
 3. **Sync:** `scripts/sync-listings.mjs` copies changed author manifests into `registry/manifests/` after verifying them. That commit deploys the site. A broken manifest keeps its last verified copy.
 4. **Report:** `scripts/report-listings.mjs` opens an issue mentioning the author when an update fails or a download is missing, and closes it once fixed. Network errors only show in the run log.
 
+GitHub skips most scheduled runs for this repository, so a Cloudflare Worker in `scheduler/` starts the workflow every 30 minutes. GitHub's own schedule stays on as a backup. The Worker needs a fine-grained GitHub token for this repository with only **Actions: write**. To replace an expired token, run `npx wrangler secret put GITHUB_TOKEN --config scheduler/wrangler.jsonc`. To deploy changes, run `npx wrangler deploy --config scheduler/wrangler.jsonc`.
+
 To block an author, add their GitHub username in lowercase and account ID to `registry/blocked.json`, such as `{ "alice": 12345 }`, and push. Get the ID with `gh api users/alice -q .id`. This removes their listings and stops automatic merges, even if they rename the account. Anyone who already installed their frontend keeps it.
 
-To hold a PR, convert it to a draft. To stop all automation, disable the Registry workflow in the Actions tab.
+To hold a PR, convert it to a draft. To stop all automation, disable the Registry workflow in the Actions tab. The Worker can't start a disabled workflow.
 
 ## Curated listings
 

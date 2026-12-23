@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { applyResult } from "../scripts/merge-listings.mjs";
+import scheduler from "../scheduler/worker.mjs";
 import { applyReport } from "../scripts/report-listings.mjs";
 import { reviewPull } from "../scripts/review-listings.mjs";
 import { readNamespaces } from "../scripts/listings.mjs";
@@ -170,4 +171,16 @@ test("each broken listing gets one issue that closes when it works again", async
   assert.deepEqual((await report([{ ...broken, message: "SHA-256 mismatch" }])).map((c) => [c.method, c.path]), [["PATCH", "/issues/3"]]);
   assert.deepEqual((await report([])).map((c) => c.path), ["/issues/3/comments", "/issues/3"]);
   assert.match((await report([], []))[0].body.body, /removed/);
+});
+
+test("the timer starts the registry workflow on main and fails loudly when GitHub refuses", async (t) => {
+  let status = 204;
+  const { mock } = t.mock.method(globalThis, "fetch", async () => new Response(null, { status }));
+  await scheduler.scheduled({}, { GITHUB_TOKEN: "token" });
+  const [url, options] = mock.calls[0].arguments;
+  assert.match(url, /decocereus\/t3-extensions\/actions\/workflows\/registry\.yml\/dispatches$/);
+  assert.equal(options.headers.authorization, "Bearer token");
+  assert.deepEqual(JSON.parse(options.body), { ref: "main" });
+  status = 401;
+  await assert.rejects(scheduler.scheduled({}, { GITHUB_TOKEN: "expired" }), /HTTP 401/);
 });
