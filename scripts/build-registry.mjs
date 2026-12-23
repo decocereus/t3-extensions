@@ -3,14 +3,10 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import { curatedListings } from "../registry/curated.mjs";
-import {
-  resolveNamespaceUrl,
-  validateFrontendManifest,
-  validateNamespace,
-} from "../registry/validate.mjs";
+import { resolveNamespaceUrl, validateFrontendManifest } from "../registry/validate.mjs";
+import { manifestsDir, readNamespaces } from "./listings.mjs";
 
 const root = NodePath.join(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
-const namespacesDir = NodePath.join(root, "registry/namespaces");
 const registriesOut = NodePath.join(root, "site/public/r/registries.json");
 const publicOut = NodePath.join(root, "site/public/registry.json");
 const dataOut = NodePath.join(root, "site/src/data/registry.json");
@@ -116,45 +112,23 @@ function buildListingLlms(item) {
   ].join("\n");
 }
 
-async function readManifest(url, itemName) {
-  // Build this repository's listings from the same revision as the site.
-  if (url === `https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/${itemName}.json`) {
-    return JSON.parse(NodeFS.readFileSync(NodePath.join(root, "t3", `${itemName}.json`), "utf8"));
-  }
-  const response = await fetch(url, {
-    headers: { accept: "application/json", "user-agent": "t3extensions-indexer/1.0" },
-    redirect: "follow",
-  });
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status} fetching ${url}`);
-  }
-  return await response.json();
-}
-
 export async function buildRegistry() {
-  const files = NodeFS.existsSync(namespacesDir)
-    ? NodeFS.readdirSync(namespacesDir)
-        .filter((name) => name.endsWith(".json"))
-        .sort()
-    : [];
-
   const registriesMap = {};
   const listings = [];
   const seenSlugs = new Set();
 
-  for (const file of files) {
-    const full = NodePath.join(namespacesDir, file);
-    const ns = JSON.parse(NodeFS.readFileSync(full, "utf8"));
-    validateNamespace(ns, file);
-    const owner = ns.namespace.slice(1);
-    if (file !== `${owner}.json`) {
-      throw new Error(`${file}: filename must match namespace (${owner}.json).`);
-    }
+  for (const ns of readNamespaces()) {
+    const { owner } = ns;
     registriesMap[ns.namespace] = ns.url;
 
     for (const itemName of ns.items) {
       const manifestUrl = resolveNamespaceUrl(ns.url, itemName);
-      const raw = await readManifest(manifestUrl, itemName);
+      const file = NodePath.join(manifestsDir, owner, `${itemName}.json`);
+      if (!NodeFS.existsSync(file)) {
+        console.warn(`${ns.namespace}/${itemName} has no verified manifest yet. Run npm run registry:sync.`);
+        continue;
+      }
+      const raw = JSON.parse(NodeFS.readFileSync(file, "utf8"));
       validateFrontendManifest(raw, manifestUrl, { owner });
       if (raw.name !== itemName) {
         throw new Error(`${manifestUrl}: manifest name "${raw.name}" must match "${itemName}".`);

@@ -34,6 +34,7 @@ T3 Code watches `~/.t3-extensions/active` after you select it in View > Use Cust
 ## Current listings
 
 - [Focus](https://t3extensions.com/decocereus/focus) by decocereus (@decocereus/focus, CLI install, agent guide: https://t3extensions.com/decocereus/focus/llms.txt): A reading mode for long threads in T3 Code.
+- [Agent Map](https://t3extensions.com/tzachbon/agent-map) by Zach (@tzachbon/agent-map, CLI install, agent guide: https://t3extensions.com/tzachbon/agent-map/llms.txt): See every session's side chats and subagents in the sidebar.
 - [Aperture](https://t3extensions.com/t3-curated/aperture) by Roland Sherwin (@t3-curated/aperture, author guide, agent guide: https://t3extensions.com/t3-curated/aperture/llms.txt): Rewrite a selected passage in an agent reply.
 - [bot2bot Inbox](https://t3extensions.com/t3-curated/bot2bot-inbox) by Dusan Zabrodsky (@t3-curated/bot2bot-inbox, author guide, agent guide: https://t3extensions.com/t3-curated/bot2bot-inbox/llms.txt): Turn messages from other bots into editable drafts.
 - [G3code](https://t3extensions.com/t3-curated/g3code) by Gaetan Semet (@t3-curated/g3code, CLI install, agent guide: https://t3extensions.com/t3-curated/g3code/llms.txt): Group projects into Realms and see which agents need you.
