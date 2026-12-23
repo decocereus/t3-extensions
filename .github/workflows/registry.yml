@@ -16,6 +16,7 @@ on:
       - "registry/namespaces/**"
       - "registry/blocked.json"
       - "t3/**"
+  # GitHub skips most of these. scheduler/ starts the workflow on time through workflow_dispatch.
   schedule:
     - cron: "7,37 * * * *"
   workflow_dispatch:
