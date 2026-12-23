@@ -82,7 +82,7 @@ export async function fetchJsonSource(sourceUrl) {
     throw new Error(`Invalid JSON source: ${sourceUrl}`);
   }
   const response = await fetch(sourceUrl, {
-    headers: { accept: "application/json", "user-agent": "t3extensions-cli/0.6.0" },
+    headers: { accept: "application/json", "user-agent": "t3extensions-cli/0.6.1" },
     redirect: "follow",
   });
   if (!response.ok) {

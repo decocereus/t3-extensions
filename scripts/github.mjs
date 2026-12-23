@@ -1,5 +1,10 @@
 const repository = process.env.GITHUB_REPOSITORY ?? "decocereus/t3-extensions";
 
+// Author-controlled text goes in a code block so it can't mention people or add formatting.
+export function codeBlock(text) {
+  return `\`\`\`text\n${text.replaceAll("`", "'")}\n\`\`\``;
+}
+
 export async function github(path, { method = "GET", body, repo = true } = {}) {
   const url = `https://api.github.com${repo ? `/repos/${repository}` : ""}${path}`;
   const response = await fetch(url, {

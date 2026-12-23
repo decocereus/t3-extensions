@@ -12,7 +12,12 @@ const LISTING_TIMEOUT = 5 * 60_000;
 export const namespacesDir = NodePath.join(root, "registry/namespaces");
 export const manifestsDir = NodePath.join(root, "registry/manifests");
 
-export function readNamespaces(dir = namespacesDir) {
+// Maps blocked GitHub usernames to account IDs. The ID still matches if the account is renamed.
+export function readBlocked() {
+  return JSON.parse(NodeFS.readFileSync(NodePath.join(root, "registry/blocked.json"), "utf8"));
+}
+
+export function readNamespaces(dir = namespacesDir, blocked = readBlocked()) {
   return NodeFS.readdirSync(dir)
     .filter((name) => name.endsWith(".json"))
     .sort()
@@ -24,7 +29,8 @@ export function readNamespaces(dir = namespacesDir) {
         throw new Error(`${file}: filename must match namespace (${owner}.json).`);
       }
       return { ...ns, owner };
-    });
+    })
+    .filter((ns) => !Object.hasOwn(blocked, ns.owner));
 }
 
 export async function fetchManifest(ns, itemName) {

@@ -6,20 +6,54 @@ import * as NodePath from "node:path";
 const MAX_BYTES = 128 * 1024 * 1024;
 const FORBIDDEN = new Set(["studio-connect.json", ".env", ".env.local", ".env.production"]);
 
+// `temporary` marks failures that aren't the author's fault, so nobody gets an issue for them.
+function networkError(url, cause) {
+  return Object.assign(new Error(`Could not reach ${url}: ${cause.message}`, { cause }), { temporary: true });
+}
+
+async function request(url, options) {
+  try {
+    return await fetch(url, {
+      headers: { "user-agent": "t3extensions-registry-ci/1.0" },
+      redirect: "follow",
+      ...options,
+    });
+  } catch (error) {
+    throw networkError(url, error);
+  }
+}
+
+// Confirms the files still exist without downloading them again.
+export async function checkDownloads({ install }) {
+  const urls = new Set([install.url, ...Object.values(install.builds ?? {}).map((build) => build.url)]);
+  for (const url of urls) {
+    const { status } = await request(url, { method: "HEAD", signal: AbortSignal.timeout(30_000) });
+    if (status === 404 || status === 410) throw new Error(`Download is missing: HTTP ${status} (${url}).`);
+  }
+}
+
 // Stops reading at maxBytes so an oversized response can't exhaust memory.
 export async function download(url, { maxBytes = MAX_BYTES, signal } = {}) {
-  const response = await fetch(url, {
-    headers: { "user-agent": "t3extensions-registry-ci/1.0" },
-    redirect: "follow",
-    signal,
-  });
-  if (!response.ok) throw new Error(`Download failed with HTTP ${response.status} (${url}).`);
+  const response = await request(url, { signal });
+  if (!response.ok) {
+    throw Object.assign(new Error(`Download failed with HTTP ${response.status} (${url}).`), {
+      temporary: response.status >= 500 || [403, 408, 429].includes(response.status),
+    });
+  }
   const chunks = [];
   let size = 0;
-  for await (const chunk of response.body ?? []) {
-    size += chunk.byteLength;
-    if (size > maxBytes) throw new Error(`Download is larger than ${maxBytes} bytes (${url}).`);
-    chunks.push(chunk);
+  const body = (response.body ?? new Blob([]).stream()).getReader();
+  for (;;) {
+    const { done, value } = await body.read().catch((error) => {
+      throw networkError(url, error);
+    });
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await body.cancel();
+      throw new Error(`Download is larger than ${maxBytes} bytes (${url}).`);
+    }
+    chunks.push(value);
   }
   if (size === 0) throw new Error(`Download is empty (${url}).`);
   return Buffer.concat(chunks);

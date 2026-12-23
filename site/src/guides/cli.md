@@ -50,6 +50,8 @@ npx t3extensions install @owner/name
 
 `install` accepts the same inputs as `info`. The CLI uses a build for your exact T3 Code version when one is available. Otherwise, it uses the default build. Check any compatibility warning before trusting the interface.
 
+Every install and update from the web prints the source and a reminder that a frontend can read your chats and run commands. Press Ctrl+C to stop if you don't recognize the source.
+
 Use `use` for a local build folder, a local archive, or an HTTPS archive URL. A build folder must contain `index.html`.
 
 ```sh

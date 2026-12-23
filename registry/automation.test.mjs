@@ -4,8 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { applyResult } from "../scripts/merge-listings.mjs";
+import { applyReport } from "../scripts/report-listings.mjs";
 import { reviewPull } from "../scripts/review-listings.mjs";
+import { readNamespaces } from "../scripts/listings.mjs";
 import { syncListings } from "../scripts/sync-listings.mjs";
+import { checkDownloads, download } from "../scripts/verify-install.mjs";
 
 const now = Date.parse("2026-12-23T00:00:00Z");
 const namespace = {
@@ -18,17 +21,17 @@ const pull = {
   draft: false,
   base: { ref: "main" },
   head: { sha: "abc" },
-  user: { login: "Alex" },
+  user: { login: "Alex", id: 42 },
 };
 const added = { filename: "registry/namespaces/alex.json", status: "added", sha: "blob" };
 
-function review({ files = [added], ns = namespace, created = "2020-01-01", verify = async () => {}, ...changes } = {}) {
+function review({ files = [added], ns = namespace, created = "2020-01-01", verify = async () => {}, blocked = {}, ...changes } = {}) {
   const api = async (path) => {
     if (path.includes("/files")) return files;
     if (path.startsWith("/users/")) return { created_at: created };
     return { content: Buffer.from(typeof ns === "string" ? ns : JSON.stringify(ns)).toString("base64") };
   };
-  return reviewPull({ ...pull, ...changes }, { api, verify, now });
+  return reviewPull({ ...pull, ...changes }, { api, verify, blocked, now });
 }
 
 test("a verified PR that only edits its author's namespace is approved at the reviewed commit", async () => {
@@ -89,11 +92,13 @@ test("sync saves verified updates, keeps the last good copy on failure and drops
     const namespaces = [{ ...namespace, owner: "alex" }];
     let version = 1;
     const fetchLive = async () => ({ version });
-    const run = (options) => syncListings({ namespaces, manifestsDir, fetchLive, verify: async () => {}, ...options });
+    const run = (options) => syncListings({ namespaces, manifestsDir, fetchLive, verify: async () => {}, check: async () => {}, ...options });
 
     assert.deepEqual((await run()).updated, ["@alex/workspace"]);
     const verify = async () => { throw new Error("SHA-256 mismatch"); };
-    assert.deepEqual(await run({ verify }), { updated: [], removed: [], failed: [] });
+    assert.deepEqual(await run({ verify }), { listed: ["@alex/workspace"], updated: [], removed: [], failed: [] });
+    const check = async () => { throw new Error("HTTP 404"); };
+    assert.equal((await run({ check })).failed[0].temporary, false);
     version = 2;
     assert.equal((await run({ verify })).failed.length, 1);
     assert.equal((await run({ fetchLive: async () => { throw new Error("HTTP 404"); } })).failed.length, 1);
@@ -104,4 +109,65 @@ test("sync saves verified updates, keeps the last good copy on failure and drops
   } finally {
     rmSync(manifestsDir, { recursive: true, force: true });
   }
+});
+
+test("a blocked author can't be merged after renaming the account, and their listings are dropped", async () => {
+  const verify = async () => assert.fail("blocked PRs must not be downloaded");
+  assert.equal((await review({ blocked: { alex: 1 }, verify })).status, "blocked");
+  assert.equal((await review({ blocked: { "old-name": 42 }, verify })).status, "blocked");
+  assert.equal((await review({ blocked: { someone: 7 } })).status, "approved");
+  const owners = (blocked) => readNamespaces(undefined, blocked).map((ns) => ns.owner);
+  assert.ok(owners({}).includes("decocereus"));
+  assert.ok(!owners({ decocereus: 1 }).includes("decocereus"));
+});
+
+test("only failures the author can fix count as broken", async (t) => {
+  const reply = (status, body = "x") => t.mock.method(globalThis, "fetch", async () => new Response(body, { status }));
+  const failure = (promise) => promise.then(() => null, (error) => Boolean(error.temporary));
+  const url = "https://example.com/a.tar.gz";
+  for (const [status, temporary] of [[200, null], [404, false], [410, false], [403, true], [429, true], [503, true]]) {
+    reply(status);
+    assert.equal(await failure(download(url)), temporary, `HTTP ${status}`);
+  }
+  const install = { url: "https://example.com/new", builds: { "0.1.17": { url } } };
+  reply(503);
+  assert.equal(await failure(checkDownloads({ install })), null);
+  t.mock.method(globalThis, "fetch", async (target) => new Response(null, { status: target === url ? 404 : 200 }));
+  assert.equal(await failure(checkDownloads({ install })), false);
+  t.mock.method(globalThis, "fetch", async () => { throw new TypeError("fetch failed"); });
+  assert.equal(await failure(download(url)), true);
+  assert.equal(await failure(checkDownloads({ install })), true);
+});
+
+test("each broken listing gets one issue that closes when it works again", async () => {
+  let issues = [];
+  let calls = [];
+  const api = async (path, { method = "GET", body } = {}) => {
+    if (method === "GET") return issues;
+    calls.push({ path, method, body });
+    return {};
+  };
+  const ref = "@alex/workspace";
+  const report = async (failed, listed = [ref]) => {
+    calls = [];
+    await applyReport({ listed, failed }, api);
+    return calls;
+  };
+  const broken = { ref, message: "HTTP 404 ``` @team", temporary: false };
+
+  assert.equal((await report([{ ...broken, temporary: true }])).length, 0);
+  const [created] = await report([broken]);
+  assert.equal(created.path, "/issues");
+  assert.match(created.body.body, /^<!-- [^\n]+ -->\n@alex,/);
+  assert.equal(created.body.body.match(/```/g).length, 2);
+
+  issues = [
+    { number: 3, body: created.body.body, user: { login: "github-actions[bot]" } },
+    { number: 4, body: created.body.body, user: { login: "someone" } },
+  ];
+  assert.equal((await report([broken])).length, 0);
+  assert.equal((await report([{ ...broken, temporary: true, message: "timeout" }])).length, 0);
+  assert.deepEqual((await report([{ ...broken, message: "SHA-256 mismatch" }])).map((c) => [c.method, c.path]), [["PATCH", "/issues/3"]]);
+  assert.deepEqual((await report([])).map((c) => c.path), ["/issues/3/comments", "/issues/3"]);
+  assert.match((await report([], []))[0].body.body, /removed/);
 });
