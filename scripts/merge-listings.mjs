@@ -1,6 +1,6 @@
 // Merges the PRs review-listings.mjs approved and keeps one status comment on each PR.
 import * as NodeURL from "node:url";
-import { github } from "./github.mjs";
+import { codeBlock, github } from "./github.mjs";
 
 const MARKER = "<!-- t3extensions-registry -->";
 
@@ -19,13 +19,14 @@ export function statusComment(result) {
   if (result.status === "manual") {
     return `${MARKER}\nYour listing passed the checks. New GitHub accounts are reviewed by hand, so a maintainer will merge this one.`;
   }
+  if (result.status === "blocked") {
+    return `${MARKER}\nThis account can't add listings automatically, so a maintainer needs to look at this pull request.`;
+  }
   return [
     MARKER,
     "This listing didn't pass the checks:",
     "",
-    "```text",
-    result.message.replaceAll("`", "'"),
-    "```",
+    codeBlock(result.message),
     "",
     "Once you fix it, the checks run again within about 30 minutes. If the problem is in your own repository, you don't need to update this pull request.",
   ].join("\n");

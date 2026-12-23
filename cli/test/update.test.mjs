@@ -151,7 +151,9 @@ test("update pulls directly from author manifest, matches T3-version builds, and
   );
 
   // Install via @demo/app namespace -> saves manifestUrl so future updates hit author's manifest directly
-  await runInstall({ target: "@demo/app", env, out: () => {}, warn: () => {} });
+  const warnings = [];
+  const warn = (line) => warnings.push(line);
+  await runInstall({ target: "@demo/app", env, out: () => {}, warn });
   assert.equal(
     NodeFS.readFileSync(NodePath.join(home, "active/index.html"), "utf8"),
     "<!doctype html><h1>V1</h1>",
@@ -166,7 +168,10 @@ test("update pulls directly from author manifest, matches T3-version builds, and
   assert.equal(check.updateAvailable, true);
   assert.equal(check.latestSha256, v2Match.sha256);
 
-  const updated = await runUpdate({ env, out: () => {}, warn: () => {} });
+  const updated = await runUpdate({ env, out: () => {}, warn });
+  const access = warnings.filter((line) => /read your chats and run commands/.test(line));
+  assert.equal(access.length, 2, "both the install and the update name the source");
+  assert.ok(access.every((line) => line.includes("https://")));
   assert.equal(updated.updated, true);
   assert.equal(
     NodeFS.readFileSync(NodePath.join(home, "active/index.html"), "utf8"),

@@ -33,6 +33,9 @@ To upload a release and open that PR together, replace `init` with `publish` in 
 1. **Review:** `scripts/review-listings.mjs` checks each open namespace PR with code from `main`. The PR may change only its author's namespace file, and every archive must match its SHA-256.
 2. **Merge:** `scripts/merge-listings.mjs` merges PRs that pass and comments on the rest. GitHub accounts under 30 days old wait for a maintainer.
 3. **Sync:** `scripts/sync-listings.mjs` copies changed author manifests into `registry/manifests/` after verifying them. That commit deploys the site. A broken manifest keeps its last verified copy.
+4. **Report:** `scripts/report-listings.mjs` opens an issue mentioning the author when an update fails or a download is missing, and closes it once fixed. Network errors only show in the run log.
+
+To block an author, add their GitHub username in lowercase and account ID to `registry/blocked.json`, such as `{ "alice": 12345 }`, and push. Get the ID with `gh api users/alice -q .id`. This removes their listings and stops automatic merges, even if they rename the account. Anyone who already installed their frontend keeps it.
 
 To hold a PR, convert it to a draft. To stop all automation, disable the Registry workflow in the Actions tab.
 

@@ -3,7 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 import { validateNamespace } from "../registry/validate.mjs";
 import { github } from "./github.mjs";
-import { fetchManifest, verifyManifest } from "./listings.mjs";
+import { fetchManifest, readBlocked, verifyManifest } from "./listings.mjs";
 
 const MIN_ACCOUNT_DAYS = 30;
 
@@ -12,13 +12,16 @@ async function verifyNamespace(ns) {
 }
 
 // Returns null for PRs that don't touch the registry.
-export async function reviewPull(pull, { api = github, verify = verifyNamespace, now = Date.now() } = {}) {
+export async function reviewPull(pull, { api = github, verify = verifyNamespace, blocked = readBlocked(), now = Date.now() } = {}) {
   if (pull.draft || pull.base.ref !== "main" || !pull.user) return null;
   const files = await api(`/pulls/${pull.number}/files?per_page=100`);
   if (!files.some((file) => file.filename.startsWith("registry/namespaces/"))) return null;
 
   const owner = pull.user.login.toLowerCase();
   const result = { number: pull.number, sha: pull.head.sha, owner };
+  if (Object.hasOwn(blocked, owner) || Object.values(blocked).includes(pull.user.id)) {
+    return { ...result, status: "blocked" };
+  }
   const expected = `registry/namespaces/${owner}.json`;
   const [file] = files;
   if (files.length !== 1 || file.filename !== expected || !["added", "modified"].includes(file.status)) {

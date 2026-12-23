@@ -1,6 +1,7 @@
 name: Registry
 
-# Merges listing PRs that pass every check, then copies authors' new releases into the site.
+# Merges listing PRs that pass every check, copies authors' new releases into the site,
+# and opens an issue when a listing breaks.
 # pull_request_target runs this file and the scripts from main, never from the PR.
 # Don't check out or run PR code here.
 on:
@@ -13,6 +14,7 @@ on:
     branches: [main]
     paths:
       - "registry/namespaces/**"
+      - "registry/blocked.json"
       - "t3/**"
   schedule:
     - cron: "7,37 * * * *"
@@ -77,6 +79,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+    outputs:
+      results: ${{ steps.sync.outputs.results }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,6 +90,7 @@ jobs:
         with:
           node-version: "22"
       - name: Verify new author releases
+        id: sync
         run: node scripts/sync-listings.mjs
       - name: Commit verified manifests
         env:
@@ -99,3 +104,25 @@ jobs:
           remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git pull --rebase "$remote" main
           git push "$remote" HEAD:main
+
+  report:
+    needs: sync
+    if: ${{ !cancelled() && needs.sync.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Open or close issues for broken listings
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RESULTS: ${{ needs.sync.outputs.results }}
+        run: node scripts/report-listings.mjs

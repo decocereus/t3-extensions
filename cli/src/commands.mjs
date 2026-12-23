@@ -162,8 +162,15 @@ export async function runInstall({
   return installFromManifest({ resolved, sha256, paths, env, out, warn });
 }
 
+function warnAboutAccess(name, source, warn) {
+  warn(
+    `Warning: ${name} will be able to read your chats and run commands with your permissions. Only use it if you trust ${source}`,
+  );
+}
+
 async function installFromManifest({ resolved, sha256, paths, env, out, warn }) {
   const { manifest, manifestUrl, slug, ref } = resolved;
+  warnAboutAccess(ref, manifest.repo ?? manifestUrl, warn);
   const staging = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3ext-stage-"));
   try {
     const installedT3 = detectT3Version(env);
@@ -254,6 +261,7 @@ export async function runUse({
         manifestUrl: null,
       };
     } else if (isHttpUrl(target)) {
+      warnAboutAccess("this frontend", target, warn);
       const ext = new URL(target).pathname.toLowerCase().endsWith(".zip") ? ".zip" : ".tar.gz";
       const downloaded = await downloadArchive(
         target,
