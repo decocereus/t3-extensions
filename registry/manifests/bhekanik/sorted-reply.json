@@ -3,7 +3,7 @@
   "name": "sorted-reply",
   "title": "Sorted Reply",
   "tagline": "Split long agent replies into decisions, checkable tasks, and folded details.",
-  "description": "Sorts each finished agent reply into a short result, questions you answer in place, tasks you can tick or hand back to the agent, and folded details. Commands are copied from the reply exactly. The original reply stays one click away. Needs you (Cmd+Shift+Y or Ctrl+Shift+Y) collects the questions and tasks from every thread, with dates, checklists and private notes. It also shows new results, long replies in a comfortable reader, and every pull request, file and link. The setup helps you choose a sorting model: a free one on your computer with Ollama or LM Studio, an API key from OpenAI, Anthropic, Google Gemini, OpenRouter and seven other services, or your own OpenAI-compatible server.",
+  "description": "Sorts each finished agent reply into a short result, questions you answer in place, tasks you can tick or hand back to the agent, and folded details. Commands are copied from the reply exactly. If it is not sure whether something needs you, it shows it to you. The original reply stays one click away. Needs you (Cmd+Shift+Y or Ctrl+Shift+Y) collects the questions and tasks from every thread, with dates, checklists and private notes. It also shows new results, long replies in a comfortable reader, and every pull request, file and link. The setup helps you choose a sorting model: a free one on your computer with Ollama or LM Studio, an API key from OpenAI, Anthropic, Google Gemini, OpenRouter and seven other services, or your own OpenAI-compatible server.",
   "author": {
     "name": "Bhekani Khumalo",
     "handle": "@bhekanik",
@@ -22,12 +22,12 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-6/sorted-reply.tar.gz",
-    "sha256": "9764739bd5bd76d57c71f4fe516e402ba08be2f17dbba65430967c1738deba05",
+    "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-7/sorted-reply.tar.gz",
+    "sha256": "d670f5bf6ee801c40cbd5f227a9235dd8b91b16588bc1b516dc75d431da36a83",
     "builds": {
       "0.1.17": {
-        "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-6/sorted-reply.tar.gz",
-        "sha256": "9764739bd5bd76d57c71f4fe516e402ba08be2f17dbba65430967c1738deba05"
+        "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-7/sorted-reply.tar.gz",
+        "sha256": "d670f5bf6ee801c40cbd5f227a9235dd8b91b16588bc1b516dc75d431da36a83"
       }
     }
   },
