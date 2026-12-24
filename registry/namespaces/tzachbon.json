@@ -3,5 +3,5 @@
   "namespace": "@tzachbon",
   "url": "https://raw.githubusercontent.com/tzachbon/custom-frontends/main/t3/{name}.json",
   "homepage": "https://github.com/tzachbon/custom-frontends",
-  "items": ["agent-map"]
+  "items": ["agent-map", "voice-call"]
 }
