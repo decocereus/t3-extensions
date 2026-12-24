@@ -2,25 +2,14 @@
   "$schema": "https://t3extensions.com/schema/frontend.json",
   "name": "dot-moon",
   "title": "Dot Moon",
-  "tagline": "Drag threads onto agents with faces, see all their work on one board, and watch the moon wane as your context fills up.",
-  "description": "Every agent gets a face, a job and its own threads. Drop a thread on one, press Hand over, and it carries on from there. The board shows who is doing what and turns orange when something is waiting for you. The moon is the context meter, and your limits, CPU, memory and disk sit on the same card. Based on Captains by SoulSniper-V2.",
-  "screenshots": [
-    {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.1.1/media/hero.webp",
-      "alt": "Dragging a thread onto an agent, then handing the work over so it starts running"
-    },
-    {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.1.1/media/board.webp",
-      "alt": "The board: a chief on top, five captains under it, and the threads each one is working on"
-    },
-    {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.1.1/media/meter.webp",
-      "alt": "The moon going from full to a thin crescent as the context goes from 12% to 91%"
-    },
-    {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.1.1/media/light.webp",
-      "alt": "Dot Moon in light mode"
-    }
+  "tagline": "A cockpit for your agents: your limits, a board you can drag, and a moon that wanes as your context fills up.",
+  "description": "Open the Cockpit and one page shows what is left of your limits, what is running and what is waiting for you. The board has five columns, and moving a card really starts, pauses or finishes the work. Every agent you keep gets a face, a job and its own threads. Drop a thread on one, press Hand over, and it carries on from there. The small moon in the thread is the context meter. Dot Moon speaks 11 languages. Based on Captains by SoulSniper-V2.",
+  "highlights": [
+    "Limits, running work, waiting work and your computer's free room on one page",
+    "A board where moving a card starts, pauses or finishes the work",
+    "Agents with a face, a job and their own threads. Drop work on one to hand it over",
+    "The moon is the context meter: full at 0%, almost gone at 92%",
+    "11 languages, following the one you picked in T3 Code"
   ],
   "author": {
     "name": "404-nan",
@@ -28,21 +17,40 @@
     "url": "https://github.com/404-nan"
   },
   "repo": "https://github.com/404-nan/t3-dot-moon",
+  "tags": [
+    "agents",
+    "kanban",
+    "usage-limits",
+    "dashboard",
+    "sidebar",
+    "theme",
+    "drag-and-drop"
+  ],
+  "screenshots": [
+    {
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.2.0/media/hero.webp",
+      "alt": "Dragging a thread onto an agent and handing the work over, then opening the cockpit to see how much of each limit is left"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.2.0/media/board.webp",
+      "alt": "The board: five columns from Up next to Done, with a card on its way to Working"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.2.0/media/meter.webp",
+      "alt": "The moon going from full to a thin crescent as the context goes from 12% to 91%"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.2.0/media/light.webp",
+      "alt": "Dot Moon in light mode"
+    }
+  ],
   "t3Versions": [
     "0.1.17"
   ],
-  "tags": [
-    "captains",
-    "board",
-    "drag-and-drop",
-    "sidebar",
-    "theme",
-    "japanese"
-  ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/404-nan/t3-dot-moon/releases/download/v1.1.1/dot-moon-en.tgz",
-    "sha256": "77b649eb219569fa00f31519b010d0f8a07c5034461a7cc37aa9c206cf020685"
+    "url": "https://github.com/404-nan/t3-dot-moon/releases/download/v1.2.0/dot-moon.tgz",
+    "sha256": "f33f99a776dd61ef47d29a5d6ff135d45a8927c4d70d400e7a701bc5e8a39f43"
   },
   "updatedAt": "2026-12-24"
 }
