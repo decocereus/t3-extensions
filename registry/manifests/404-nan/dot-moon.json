@@ -1,0 +1,48 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "dot-moon",
+  "title": "Dot Moon",
+  "tagline": "Drag threads onto agents with faces, see all their work on one board, and watch the moon wane as your context fills up.",
+  "description": "Every agent gets a face, a job and its own threads. Drop a thread on one, press Hand over, and it carries on from there. The board shows who is doing what and turns orange when something is waiting for you. The moon is the context meter, and your limits, CPU, memory and disk sit on the same card. Based on Captains by SoulSniper-V2.",
+  "screenshots": [
+    {
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.1.1/media/hero.webp",
+      "alt": "Dragging a thread onto an agent, then handing the work over so it starts running"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.1.1/media/board.webp",
+      "alt": "The board: a chief on top, five captains under it, and the threads each one is working on"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.1.1/media/meter.webp",
+      "alt": "The moon going from full to a thin crescent as the context goes from 12% to 91%"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.1.1/media/light.webp",
+      "alt": "Dot Moon in light mode"
+    }
+  ],
+  "author": {
+    "name": "404-nan",
+    "handle": "@404-nan",
+    "url": "https://github.com/404-nan"
+  },
+  "repo": "https://github.com/404-nan/t3-dot-moon",
+  "t3Versions": [
+    "0.1.17"
+  ],
+  "tags": [
+    "captains",
+    "board",
+    "drag-and-drop",
+    "sidebar",
+    "theme",
+    "japanese"
+  ],
+  "install": {
+    "type": "github-release",
+    "url": "https://github.com/404-nan/t3-dot-moon/releases/download/v1.1.1/dot-moon-en.tgz",
+    "sha256": "77b649eb219569fa00f31519b010d0f8a07c5034461a7cc37aa9c206cf020685"
+  },
+  "updatedAt": "2026-12-24"
+}
