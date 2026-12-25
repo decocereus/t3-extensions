@@ -3,5 +3,5 @@
   "namespace": "@decocereus",
   "url": "https://raw.githubusercontent.com/decocereus/t3-extensions/main/t3/{name}.json",
   "homepage": "https://github.com/decocereus/t3-extensions",
-  "items": ["focus"]
+  "items": ["blood-code", "focus"]
 }
