@@ -10,7 +10,7 @@
     "twitter": "@tzachbonfil",
     "url": "https://github.com/tzachbon"
   },
-  "repo": "https://github.com/tzachbon/custom-frontends",
+  "repo": "https://github.com/tzachbon/t3code-custom-frontends",
   "t3Versions": [
     "0.1.17"
   ],
@@ -22,11 +22,11 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/tzachbon/custom-frontends/releases/download/agent-map-0.1.17-4/agent-map.tar.gz",
+    "url": "https://github.com/tzachbon/t3code-custom-frontends/releases/download/agent-map-0.1.17-4/agent-map.tar.gz",
     "sha256": "2bce20938ccff0baae643151ad8f2835234912abd2411090dda308a8dadbcc53",
     "builds": {
       "0.1.17": {
-        "url": "https://github.com/tzachbon/custom-frontends/releases/download/agent-map-0.1.17-4/agent-map.tar.gz",
+        "url": "https://github.com/tzachbon/t3code-custom-frontends/releases/download/agent-map-0.1.17-4/agent-map.tar.gz",
         "sha256": "2bce20938ccff0baae643151ad8f2835234912abd2411090dda308a8dadbcc53"
       }
     }

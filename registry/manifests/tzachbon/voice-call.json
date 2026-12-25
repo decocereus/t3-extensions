@@ -10,7 +10,7 @@
     "twitter": "@tzachbonfil",
     "url": "https://github.com/tzachbon"
   },
-  "repo": "https://github.com/tzachbon/custom-frontends",
+  "repo": "https://github.com/tzachbon/t3code-custom-frontends",
   "t3Versions": [
     "0.1.17"
   ],
@@ -22,18 +22,18 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/tzachbon/custom-frontends/releases/download/voice-call-0.1.17-2/voice-call.tar.gz",
+    "url": "https://github.com/tzachbon/t3code-custom-frontends/releases/download/voice-call-0.1.17-2/voice-call.tar.gz",
     "sha256": "d3ace263717477027e087b0f5abe4a8385d597a73bd458beee64e4d52b012e7d",
     "builds": {
       "0.1.17": {
-        "url": "https://github.com/tzachbon/custom-frontends/releases/download/voice-call-0.1.17-2/voice-call.tar.gz",
+        "url": "https://github.com/tzachbon/t3code-custom-frontends/releases/download/voice-call-0.1.17-2/voice-call.tar.gz",
         "sha256": "d3ace263717477027e087b0f5abe4a8385d597a73bd458beee64e4d52b012e7d"
       }
     }
   },
   "screenshots": [
     {
-      "src": "https://raw.githubusercontent.com/tzachbon/custom-frontends/main/previews/voice-call.gif",
+      "src": "https://raw.githubusercontent.com/tzachbon/t3code-custom-frontends/main/previews/voice-call.gif",
       "alt": "Clicking the sound wave opens a voice call, the spoken request becomes a message in the chat, and the agent answers that the button is now green"
     },
     {
