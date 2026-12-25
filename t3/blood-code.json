@@ -12,7 +12,8 @@
   },
   "repo": "https://github.com/decocereus/blood-code",
   "t3Versions": [
-    "0.1.18-nightly.20261224.6733"
+    "0.1.17",
+    "0.1.18-nightly.20261225.6774"
   ],
   "tags": [
     "blood",
@@ -22,12 +23,16 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/decocereus/blood-code/releases/download/v1.1.0/blood-code.tar.gz",
-    "sha256": "41987470ff08ee2dfa3d4b882654410989f5a05d69041abe30dffd3a21b1c2c8",
+    "url": "https://github.com/decocereus/blood-code/releases/download/v1.2.0/blood-code.tar.gz",
+    "sha256": "886f8aa9f0609a045971bb0667effb5cf8f34a3b9e2c4d0538095290cac596e7",
     "builds": {
-      "0.1.18-nightly.20261224.6733": {
-        "url": "https://github.com/decocereus/blood-code/releases/download/v1.1.0/blood-code.tar.gz",
-        "sha256": "41987470ff08ee2dfa3d4b882654410989f5a05d69041abe30dffd3a21b1c2c8"
+      "0.1.17": {
+        "url": "https://github.com/decocereus/blood-code/releases/download/v1.2.0/blood-code.tar.gz",
+        "sha256": "886f8aa9f0609a045971bb0667effb5cf8f34a3b9e2c4d0538095290cac596e7"
+      },
+      "0.1.18-nightly.20261225.6774": {
+        "url": "https://github.com/decocereus/blood-code/releases/download/v1.2.0/blood-code.tar.gz",
+        "sha256": "886f8aa9f0609a045971bb0667effb5cf8f34a3b9e2c4d0538095290cac596e7"
       }
     }
   },
