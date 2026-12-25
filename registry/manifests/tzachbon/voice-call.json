@@ -3,7 +3,7 @@
   "name": "voice-call",
   "title": "Voice Call",
   "tagline": "Talk to any chat out loud while its agent works.",
-  "description": "Click the sound wave in the message box and start talking. Ask what happened in the chat, or ask for work: it goes to that chat's own agent, Codex or Claude, and the voice tells you when it's done. Drag the call anywhere in the chat, and mute your microphone or the agent's voice separately. Needs Node.js and a Codex CLI signed in with ChatGPT on the same PC. Your voice and the chat's recent messages go to OpenAI, even in Claude chats. The character is adapted from Particle Agent by Ahmed Raza (movin.design), MIT License.",
+  "description": "Click the sound wave in the message box and start talking, in a new chat or an open one. Ask what happened in the chat, or ask for work: it goes to that chat's own agent, Codex or Claude, and the voice tells you when it's done. Drag the call anywhere in the chat, and mute your microphone or the agent's voice separately. Needs Node.js and a Codex CLI signed in with ChatGPT on the same PC. Your voice, the chat's recent messages and its project, plan and latest steps go to OpenAI, even in Claude chats. The character is adapted from Particle Agent by Ahmed Raza (movin.design), MIT License.",
   "author": {
     "name": "Zach",
     "handle": "@tzachbon",
@@ -22,12 +22,12 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/tzachbon/custom-frontends/releases/download/voice-call-0.1.17-1/voice-call.tar.gz",
-    "sha256": "da4d38221b642783f20d83c73d59de1e2ec37338baf200cb88fa65cebf61ccff",
+    "url": "https://github.com/tzachbon/custom-frontends/releases/download/voice-call-0.1.17-2/voice-call.tar.gz",
+    "sha256": "d3ace263717477027e087b0f5abe4a8385d597a73bd458beee64e4d52b012e7d",
     "builds": {
       "0.1.17": {
-        "url": "https://github.com/tzachbon/custom-frontends/releases/download/voice-call-0.1.17-1/voice-call.tar.gz",
-        "sha256": "da4d38221b642783f20d83c73d59de1e2ec37338baf200cb88fa65cebf61ccff"
+        "url": "https://github.com/tzachbon/custom-frontends/releases/download/voice-call-0.1.17-2/voice-call.tar.gz",
+        "sha256": "d3ace263717477027e087b0f5abe4a8385d597a73bd458beee64e4d52b012e7d"
       }
     }
   },
