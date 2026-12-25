@@ -17,9 +17,9 @@ import { runInit, runPublish } from "../src/publish.mjs";
 const HELP = `t3extensions (alias: t3ext) - Decentralized custom frontends for T3 Code
 
 Usage:
-  npx t3extensions install <@owner/name | https://.../t3frontend.json | listing-link> [--sha256 <hex>]
-  npx t3extensions use <@owner/name | manifest-url | archive-url | local-dir> [--sha256 <hex>]
-  npx t3extensions update [--check] [--force] [--json]
+  npx t3extensions install <@owner/name | https://.../t3frontend.json | listing-link> [--t3-version <ver>] [--sha256 <hex>]
+  npx t3extensions use <@owner/name | manifest-url | archive-url | local-dir> [--t3-version <ver>] [--sha256 <hex>]
+  npx t3extensions update [--t3-version <ver>] [--check] [--force] [--json]
   npx t3extensions rollback [--json]
   npx t3extensions registry <list | add @ns https://.../{name}.json | remove @ns> [--json]
   npx t3extensions init <dist-dir | archive> --title <title> --summary <text> --t3-version <ver> --screenshot <webp|jpg|url> [--out t3/name.json] [--dry-run]
@@ -80,17 +80,22 @@ async function main() {
       await runList({ query: rest.join(" "), json: values.json });
       return;
     case "install":
-      await runInstall({ target: rest[0], sha256: values.sha256 });
+      await runInstall({ target: rest[0], sha256: values.sha256, t3Version: values["t3-version"] });
       return;
     case "info":
       if (!rest[0]) throw new Error("Usage: t3ext info <@owner/name | manifest-url>");
       await runInfo({ target: rest[0], json: values.json });
       return;
     case "use":
-      await runUse({ target: rest[0], sha256: values.sha256 });
+      await runUse({ target: rest[0], sha256: values.sha256, t3Version: values["t3-version"] });
       return;
     case "update":
-      await runUpdate({ check: values.check, force: values.force, json: values.json });
+      await runUpdate({
+        check: values.check,
+        force: values.force,
+        t3Version: values["t3-version"],
+        json: values.json,
+      });
       return;
     case "rollback":
       runRollback({ json: values.json });

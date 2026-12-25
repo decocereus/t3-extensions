@@ -141,21 +141,35 @@ export function filterListings(registry, { query } = {}) {
   });
 }
 
-export function detectT3Version(env = process.env) {
-  if (env.T3_VERSION) return env.T3_VERSION.trim();
+const T3_APPS = [
+  "T3 Code (Nightly).app",
+  "T3 Code Nightly.app",
+  "T3 Code (Beta).app",
+  "T3 Code.app",
+];
+
+/** Every T3 Code on this computer, Nightly first. Empty when none can be found. */
+export function detectT3Versions(env = process.env, applications = "/Applications") {
+  if (env.T3_VERSION?.trim()) return [env.T3_VERSION.trim()];
+  const found = [];
   if (process.platform === "darwin") {
-    for (const appName of ["T3 Code Nightly.app", "T3 Code.app"]) {
-      const plist = `/Applications/${appName}/Contents/Info.plist`;
+    for (const appName of T3_APPS) {
+      const plist = `${applications}/${appName}/Contents/Info.plist`;
       if (!NodeFS.existsSync(plist)) continue;
       const result = NodeChildProcess.spawnSync(
         "/usr/libexec/PlistBuddy",
         ["-c", "Print :CFBundleShortVersionString", plist],
         { encoding: "utf8" },
       );
-      if (result.status === 0 && result.stdout.trim()) return result.stdout.trim();
+      const version = result.status === 0 ? result.stdout.trim() : "";
+      if (version && !found.includes(version)) found.push(version);
     }
   }
-  return null;
+  return found;
+}
+
+export function detectT3Version(env = process.env) {
+  return detectT3Versions(env)[0] ?? null;
 }
 
 export function isVersionCompatible(t3Versions, installedVersion) {
@@ -180,15 +194,22 @@ export function selectBuild(manifest, installedVersion) {
   const builds = manifest?.install?.builds;
   if (installedVersion && builds && typeof builds === "object") {
     const clean = installedVersion.replace(/^v/, "");
-    for (const [ver, entry] of Object.entries(builds)) {
-      if (ver.replace(/^v/, "") === clean && entry?.url && entry?.sha256) {
-        return {
-          url: entry.url,
-          sha256: entry.sha256,
-          matchedVersion: ver,
-          exact: true,
-        };
-      }
+    const usable = Object.entries(builds)
+      .filter(([, entry]) => entry?.url && entry?.sha256)
+      .map(([ver, entry]) => ({ ver, spec: ver.replace(/^v/, ""), entry }));
+    // A build that names this version wins. Then the closest "0.1.18-nightly.*".
+    const match =
+      usable.find(({ spec }) => spec === clean) ??
+      usable
+        .filter(({ spec }) => spec.endsWith(".*") && clean.startsWith(spec.slice(0, -1)))
+        .sort((a, b) => b.spec.length - a.spec.length)[0];
+    if (match) {
+      return {
+        url: match.entry.url,
+        sha256: match.entry.sha256,
+        matchedVersion: match.ver,
+        exact: true,
+      };
     }
   }
   return {
@@ -196,5 +217,21 @@ export function selectBuild(manifest, installedVersion) {
     sha256: manifest?.install?.sha256 ?? null,
     matchedVersion: manifest?.t3Versions?.[0] ?? null,
     exact: false,
+  };
+}
+/**
+ * The build for the T3 Code versions on this computer. One that has a build of its own decides.
+ * With several installed, it is enough when the listing was tested with one of them.
+ */
+export function selectBuildFor(manifest, versions) {
+  for (const installed of versions) {
+    const build = selectBuild(manifest, installed);
+    if (build.exact) return { ...build, installed, compatible: true };
+  }
+  const tested = versions.find((version) => isVersionCompatible(manifest?.t3Versions, version));
+  return {
+    ...selectBuild(manifest, null),
+    installed: tested ?? versions[0] ?? null,
+    compatible: versions.length === 0 || tested !== undefined,
   };
 }

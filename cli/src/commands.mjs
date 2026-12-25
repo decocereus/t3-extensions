@@ -13,6 +13,7 @@ import { readConfig, readState, resolvePaths, writeConfig, writeState } from "./
 import {
   NAMESPACE_PATTERN,
   detectT3Version,
+  detectT3Versions,
   fetchJsonSource,
   fetchRegistriesMap,
   fetchRegistry,
@@ -20,10 +21,9 @@ import {
   findListing,
   isHttpUrl,
   isManifestUrl,
-  isVersionCompatible,
   parseNamespaceRef,
   resolveNamespaceTemplate,
-  selectBuild,
+  selectBuildFor,
 } from "./registry.mjs";
 
 const pad = (text, width) => (text.length >= width ? text : text + " ".repeat(width - text.length));
@@ -145,9 +145,15 @@ export async function runInfo({ target, json = false, env = process.env, out = c
   return payload;
 }
 
+/** A version given with --t3-version, or what is installed. */
+function installedVersions(t3Version, env) {
+  return t3Version?.trim() ? [t3Version.trim()] : detectT3Versions(env);
+}
+
 export async function runInstall({
   target,
   sha256,
+  t3Version,
   env = process.env,
   out = console.log,
   warn = console.error,
@@ -159,7 +165,7 @@ export async function runInstall({
   const resolved = await resolveTargetManifest(target, paths);
   const reason = checkManifestAvailability(resolved.manifest);
   if (reason) throw new Error(reason);
-  return installFromManifest({ resolved, sha256, paths, env, out, warn });
+  return installFromManifest({ resolved, sha256, t3Version, paths, env, out, warn });
 }
 
 function warnAboutAccess(name, source, warn) {
@@ -168,16 +174,18 @@ function warnAboutAccess(name, source, warn) {
   );
 }
 
-async function installFromManifest({ resolved, sha256, paths, env, out, warn }) {
+async function installFromManifest({ resolved, sha256, t3Version, paths, env, out, warn }) {
   const { manifest, manifestUrl, slug, ref } = resolved;
   warnAboutAccess(ref, manifest.repo ?? manifestUrl, warn);
   const staging = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3ext-stage-"));
   try {
-    const installedT3 = detectT3Version(env);
-    const selected = selectBuild(manifest, installedT3);
-    if (installedT3 && !selected.exact && !isVersionCompatible(manifest.t3Versions, installedT3)) {
+    const selected = selectBuildFor(manifest, installedVersions(t3Version, env));
+    if (selected.installed && selected.exact) {
+      out(`Using the build for T3 Code ${selected.installed}. Pass --t3-version for another one.`);
+    }
+    if (!selected.compatible) {
       warn(
-        `Warning: your T3 Code version (${installedT3}) is outside ${ref}'s tested versions (${(manifest.t3Versions ?? []).join(", ")}).`,
+        `Warning: your T3 Code version (${selected.installed}) is outside ${ref}'s tested versions (${(manifest.t3Versions ?? []).join(", ")}).`,
       );
     }
     const bundleUrl = selected.url;
@@ -229,13 +237,14 @@ function activateDirectory({ sourceDir, metadata, paths, out }) {
 export async function runUse({
   target,
   sha256,
+  t3Version,
   env = process.env,
   out = console.log,
   warn = console.error,
 }) {
   if (!target) throw new Error("Usage: t3ext use <@owner/name | manifest-url | archive-url | dir>");
   if (isManifestUrl(target) || parseNamespaceRef(target)) {
-    return runInstall({ target, sha256, env, out, warn });
+    return runInstall({ target, sha256, t3Version, env, out, warn });
   }
   const paths = resolvePaths(env);
   const staging = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3ext-stage-"));
@@ -291,6 +300,7 @@ export async function runUse({
 export async function runUpdate({
   check = false,
   force = false,
+  t3Version,
   json = false,
   env = process.env,
   out = console.log,
@@ -312,10 +322,7 @@ export async function runUpdate({
   const reason = checkManifestAvailability(resolved.manifest);
   if (reason) throw new Error(reason);
 
-  const installedT3 = detectT3Version(env);
-  const selected = selectBuild(resolved.manifest, installedT3);
-  const compatible =
-    !installedT3 || selected.exact || isVersionCompatible(resolved.manifest.t3Versions, installedT3);
+  const selected = selectBuildFor(resolved.manifest, installedVersions(t3Version, env));
 
   if (selected.sha256 && active.sha256 && selected.sha256 === active.sha256) {
     const result = {
@@ -330,9 +337,9 @@ export async function runUpdate({
     return result;
   }
 
-  if (!compatible && !force) {
+  if (!selected.compatible && !force) {
     throw new Error(
-      `Refusing to update ${active.ref ?? active.slug}: the published build targets T3 Code ${(resolved.manifest.t3Versions ?? []).join(", ")}, but your installed version is ${installedT3}. Pass --force to install anyway.`,
+      `Refusing to update ${active.ref ?? active.slug}: the published build targets T3 Code ${(resolved.manifest.t3Versions ?? []).join(", ")}, but your installed version is ${selected.installed}. Pass --force to install anyway.`,
     );
   }
 
@@ -358,6 +365,7 @@ export async function runUpdate({
   const next = await installFromManifest({
     resolved: { ...resolved, ref: active.ref ?? resolved.ref, slug: active.slug ?? resolved.slug },
     sha256: selected.sha256,
+    t3Version,
     paths,
     env,
     out: json ? () => {} : out,

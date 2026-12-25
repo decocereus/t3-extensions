@@ -1,6 +1,6 @@
 {
   "name": "t3extensions",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Decentralized custom frontend CLI and registry for T3 Code, modeled after shadcn registries.",
   "keywords": [
     "cli",
