@@ -2,10 +2,11 @@
   "$schema": "https://t3extensions.com/schema/frontend.json",
   "name": "dot-moon",
   "title": "Dot Moon",
-  "tagline": "A cockpit for your agents: your limits, a board you can drag, and a moon that wanes as your context fills up.",
-  "description": "Open the Cockpit and one page shows what is left of your limits, what is running and what is waiting for you. The board has five columns, and moving a card really starts, pauses or finishes the work. Every agent you keep gets a face, a job and its own threads. Drop a thread on one, press Hand over, and it carries on from there. The small moon in the thread is the context meter. Dot Moon speaks 11 languages. Based on Captains by SoulSniper-V2.",
+  "tagline": "A cockpit for your agents: every one that's running, what waits for you, your limits, and a moon that wanes as your context fills up.",
+  "description": "Open the Cockpit and one page shows what is waiting for you, every agent that is running and what is left of your limits. Subagents, swarms, workflows and agents in the cloud are listed under what started them. The board has five columns, and moving a card really starts, pauses or finishes the work. Every agent you keep gets a face, a job and its own threads. Drag a thread onto one, press Hand over, and it carries on from there. The small moon in the thread is the context meter. Dot Moon speaks 11 languages. Based on Captains by SoulSniper-V2.",
   "highlights": [
-    "Limits, running work, waiting work and your computer's free room on one page",
+    "Every running agent under what started it: subagents, swarms, workflows, goals and agents in the cloud",
+    "Your limits, what waits for you and your computer's free room on the same page",
     "A board where moving a card starts, pauses or finishes the work",
     "Agents with a face, a job and their own threads. Drop work on one to hand it over",
     "The moon is the context meter: full at 0%, almost gone at 92%",
@@ -28,19 +29,19 @@
   ],
   "screenshots": [
     {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.2.1/media/hero.webp",
-      "alt": "Dragging a thread onto an agent and handing the work over, then opening the cockpit to see how much of each limit is left"
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.3.0/media/hero.webp",
+      "alt": "Dragging a thread onto an agent that stands on the moon"
     },
     {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.2.1/media/board.webp",
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.3.0/media/board.webp",
       "alt": "The board: five columns from Up next to Done, with a card on its way to Working"
     },
     {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.2.1/media/meter.webp",
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.3.0/media/meter.webp",
       "alt": "The moon going from full to a thin crescent as the context goes from 12% to 91%"
     },
     {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.2.1/media/light.webp",
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.3.0/media/light.webp",
       "alt": "Dot Moon in light mode"
     }
   ],
@@ -49,8 +50,8 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/404-nan/t3-dot-moon/releases/download/v1.2.1/dot-moon.tgz",
-    "sha256": "077d18bc3cca2e816e95fef8d9c8b03c92c4acf931d0cc09ed9323ce40e6457f"
+    "url": "https://github.com/404-nan/t3-dot-moon/releases/download/v1.3.0/dot-moon.tgz",
+    "sha256": "4049fa2b5e2bca64df1ac8ca064da5150b72a5b856cc890e895c5ab7fb7d97b8"
   },
-  "updatedAt": "2026-12-24"
+  "updatedAt": "2026-12-25"
 }
