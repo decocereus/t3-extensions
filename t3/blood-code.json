@@ -2,7 +2,7 @@
   "$schema": "https://t3extensions.com/schema/frontend.json",
   "name": "blood-code",
   "title": "Blood Code",
-  "tagline": "A high-performance frontend for T3 Code, written in Blood and compiled to WebAssembly.",
+  "tagline": "Custom frontend for T3 Code, written in Blood and compiled to WebAssembly.",
   "description": "Blood Code connects to your existing T3 Code server. The client uses Blood to process incoming messages, highlight code and render diffs. As agents stream replies, the renderer updates only the parts of the page that change.",
   "author": {
     "name": "decocereus",
