@@ -1,0 +1,7 @@
+{
+  "$schema": "https://t3extensions.com/schema/namespace.json",
+  "namespace": "@mba380",
+  "url": "https://raw.githubusercontent.com/MBA380/vi3code/main/t3/{name}.json",
+  "homepage": "https://github.com/MBA380/vi3code",
+  "items": ["vi3code"]
+}
