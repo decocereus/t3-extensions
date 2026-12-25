@@ -1,0 +1,59 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "vi3code",
+  "title": "vi3code",
+  "tagline": "Keyboard-first, Vim-native custom frontend for T3 Code with split panes.",
+  "description": "A standalone, keyboard-first custom frontend for T3 Code with full Vim modal navigation, leader/which-key chords, vertical split workspaces, inline code-review comments, per-turn diffs, prompt stash, fuzzy switching, full slash command & skill discovery, and integrated diff/files/browser/terminal inspector panes—built directly against the upstream T3 Code protocol with no fork required.",
+  "author": {
+    "name": "MBA380",
+    "handle": "@MBA380",
+    "url": "https://github.com/MBA380"
+  },
+  "repo": "https://github.com/MBA380/vi3code",
+  "t3Versions": [
+    "0.1.18"
+  ],
+  "tags": [
+    "vim",
+    "keyboard",
+    "split-panes",
+    "frontend"
+  ],
+  "install": {
+    "type": "github-release",
+    "url": "https://github.com/MBA380/vi3code/releases/download/v0.2.2/vi3code.tar.gz",
+    "sha256": "d72e9307767752e07b0624113884ac6102c845a5c3112c0a1a0d102e38835966",
+    "builds": {
+      "0.1.18": {
+        "url": "https://github.com/MBA380/vi3code/releases/download/v0.2.2/vi3code.tar.gz",
+        "sha256": "d72e9307767752e07b0624113884ac6102c845a5c3112c0a1a0d102e38835966"
+      }
+    }
+  },
+  "highlights": [
+    "Full Vim modal navigation, leader/which-key chords, jump-list (Ctrl+o/i), and Ex commands",
+    "Vertical split panes for side-by-side worktrees and /btw side chats",
+    "Inline code-review comments, per-turn & full-thread diffs, and Unified/Split toggle",
+    "Full upstream slash commands (/btw, /side, /clear, /secret, /fork, /model, /usage-limits) & workspace skill discovery",
+    "Integrated Diff, Files/Ripgrep, live-port Browser preview, and multi-tab xterm PTY inspector"
+  ],
+  "screenshots": [
+    {
+      "src": "https://raw.githubusercontent.com/MBA380/vi3code/main/docs/screenshots/t3ext-hero-workspace.webp",
+      "alt": "vi3code workspace with Orca-inspired sidebar, Mermaid diagram rendering, thread details rail, and Vim status line"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/MBA380/vi3code/main/docs/screenshots/t3ext-split-whichkey.webp",
+      "alt": "Side-by-side vertical split panes with the Space leader Which-Key shortcut overlay"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/MBA380/vi3code/main/docs/screenshots/t3ext-diff-review.webp",
+      "alt": "Diff inspector with per-turn and full-thread scopes, inline review comments, and composer review chips"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/MBA380/vi3code/main/docs/screenshots/t3ext-slash-commands.webp",
+      "alt": "Composer slash command menu showing /model, /secret, /side, /btw, /fork, /clear, and provider commands"
+    }
+  ],
+  "updatedAt": "2026-12-25"
+}
