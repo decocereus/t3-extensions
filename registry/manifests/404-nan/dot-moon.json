@@ -29,19 +29,19 @@
   ],
   "screenshots": [
     {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.5.2/media/hero.webp",
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.5.3/media/hero.webp",
       "alt": "Dragging a thread onto an agent that stands on the moon"
     },
     {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.5.2/media/board.webp",
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.5.3/media/board.webp",
       "alt": "The board: five columns from Up next to Done, with a card on its way to Working"
     },
     {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.5.2/media/meter.webp",
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.5.3/media/meter.webp",
       "alt": "The moon going from full to a thin crescent as the context goes from 12% to 91%"
     },
     {
-      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.5.2/media/light.webp",
+      "src": "https://raw.githubusercontent.com/404-nan/t3-dot-moon/v1.5.3/media/light.webp",
       "alt": "Dot Moon in light mode"
     }
   ],
@@ -50,8 +50,8 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/404-nan/t3-dot-moon/releases/download/v1.5.2/dot-moon.tgz",
-    "sha256": "f0f07a015a6dbbce064bf76b29d841ea6cec36458a6c5602c92c10d5080b8712"
+    "url": "https://github.com/404-nan/t3-dot-moon/releases/download/v1.5.3/dot-moon.tgz",
+    "sha256": "ae1c610c557d27975d0022a074d9dae9d9d83b9191878d4f0e1dc7399b2ec115"
   },
   "updatedAt": "2026-12-25"
 }
