@@ -54,8 +54,8 @@
   ],
   "updatedAt": "2026-12-26",
   "highlights": [
-    "Create thread groups in the sidebar to keep related work together, from a bug report to its fix and release notes.",
-    "See active agents across connected machines in All agents. Follow a yellow branch to answer a question or review a command.",
-    "Choose Dark Blood, Light Blood or your T3 Code theme. Customize projects and groups with animated Blood Icons."
+    "Group related threads in the sidebar and see active agents across connected machines in All agents. Follow a yellow branch to answer a question or review a command.",
+    "In Chrome on an M4 Pro, a long conversation reloads without cache in 344 ms versus 744 ms in T3 Code Nightly. Page memory after a reload is 132 MB versus 179 MB.",
+    "Choose Dark Blood, Light Blood or your T3 Code theme, and customize projects and groups with animated Blood Icons. Blood Mode opens with a one-minute ride."
   ]
 }
