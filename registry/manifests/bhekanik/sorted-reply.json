@@ -22,12 +22,12 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-10/sorted-reply.tar.gz",
-    "sha256": "9c9266528f83a7fed32fef78ff84f50f291527738a71206086228be55d607f1c",
+    "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-11/sorted-reply.tar.gz",
+    "sha256": "c1b0ff153970d6019f168477ab44560f199ea5b66a170a461965e16a62e24ba6",
     "builds": {
       "0.1.17": {
-        "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-10/sorted-reply.tar.gz",
-        "sha256": "9c9266528f83a7fed32fef78ff84f50f291527738a71206086228be55d607f1c"
+        "url": "https://github.com/bhekanik/t3-extensions/releases/download/sorted-reply-0.1.17-11/sorted-reply.tar.gz",
+        "sha256": "c1b0ff153970d6019f168477ab44560f199ea5b66a170a461965e16a62e24ba6"
       }
     }
   },
@@ -49,5 +49,5 @@
       "alt": "The setup with five choices: a model you already use in T3 Code, Ollama, an API key, LM Studio and another server. Each says what it needs and where replies go."
     }
   ],
-  "updatedAt": "2026-12-25"
+  "updatedAt": "2026-12-26"
 }
