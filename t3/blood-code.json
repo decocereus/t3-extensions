@@ -13,7 +13,8 @@
   "repo": "https://github.com/decocereus/blood-code",
   "t3Versions": [
     "0.1.17",
-    "0.1.18-nightly.20261225.6774"
+    "0.1.18-nightly.20261225.6774",
+    "0.1.19-nightly.20261226.6820"
   ],
   "tags": [
     "blood",
@@ -31,12 +32,20 @@
         "sha256": "1977f615b5185c4d7e6096ebfccd465be86870b7a3ef407d44638e721a929c18"
       },
       "0.1.18-nightly.20261225.6774": {
-        "url": "https://github.com/decocereus/blood-code/releases/download/v1.2.1/blood-code.tar.gz",
-        "sha256": "1977f615b5185c4d7e6096ebfccd465be86870b7a3ef407d44638e721a929c18"
+        "url": "https://github.com/decocereus/blood-code/releases/download/v1.3.0/blood-code.tar.gz",
+        "sha256": "3e12f0d3d187f525b4c80793fb36ddc6252bf1e84cce9f772c0fd1b6b1aac14a"
       },
       "0.1.18-nightly.*": {
-        "url": "https://github.com/decocereus/blood-code/releases/download/v1.2.1/blood-code.tar.gz",
-        "sha256": "1977f615b5185c4d7e6096ebfccd465be86870b7a3ef407d44638e721a929c18"
+        "url": "https://github.com/decocereus/blood-code/releases/download/v1.3.0/blood-code.tar.gz",
+        "sha256": "3e12f0d3d187f525b4c80793fb36ddc6252bf1e84cce9f772c0fd1b6b1aac14a"
+      },
+      "0.1.19-nightly.20261226.6820": {
+        "url": "https://github.com/decocereus/blood-code/releases/download/v1.3.0/blood-code.tar.gz",
+        "sha256": "3e12f0d3d187f525b4c80793fb36ddc6252bf1e84cce9f772c0fd1b6b1aac14a"
+      },
+      "0.1.19-nightly.*": {
+        "url": "https://github.com/decocereus/blood-code/releases/download/v1.3.0/blood-code.tar.gz",
+        "sha256": "3e12f0d3d187f525b4c80793fb36ddc6252bf1e84cce9f772c0fd1b6b1aac14a"
       }
     }
   },
@@ -58,7 +67,7 @@
       "alt": "The search performance thread in Light Blood."
     }
   ],
-  "updatedAt": "2026-12-25",
+  "updatedAt": "2026-12-26",
   "highlights": [
     "Create thread groups in the sidebar to keep related work together, from a bug report to its fix and release notes.",
     "See active agents across connected machines in All agents. Follow a yellow branch to answer a question or review a command.",
