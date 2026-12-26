@@ -12,6 +12,7 @@
   },
   "repo": "https://github.com/tzachbon/t3code-custom-frontends",
   "t3Versions": [
+    "0.1.18",
     "0.1.17"
   ],
   "tags": [
@@ -22,9 +23,13 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/tzachbon/t3code-custom-frontends/releases/download/voice-call-0.1.17-2/voice-call.tar.gz",
-    "sha256": "d3ace263717477027e087b0f5abe4a8385d597a73bd458beee64e4d52b012e7d",
+    "url": "https://github.com/tzachbon/t3code-custom-frontends/releases/download/voice-call-0.1.18-1/voice-call.tar.gz",
+    "sha256": "138e21ac34ace779bc7898cbace0b72f0a54b303b252a9eb5f09377fed5e4400",
     "builds": {
+      "0.1.18": {
+        "url": "https://github.com/tzachbon/t3code-custom-frontends/releases/download/voice-call-0.1.18-1/voice-call.tar.gz",
+        "sha256": "138e21ac34ace779bc7898cbace0b72f0a54b303b252a9eb5f09377fed5e4400"
+      },
       "0.1.17": {
         "url": "https://github.com/tzachbon/t3code-custom-frontends/releases/download/voice-call-0.1.17-2/voice-call.tar.gz",
         "sha256": "d3ace263717477027e087b0f5abe4a8385d597a73bd458beee64e4d52b012e7d"
@@ -49,5 +54,5 @@
       "alt": "Preview screenshot"
     }
   ],
-  "updatedAt": "2026-12-24"
+  "updatedAt": "2026-12-26"
 }
