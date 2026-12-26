@@ -54,8 +54,8 @@
   ],
   "updatedAt": "2026-12-26",
   "highlights": [
-    "Create thread groups in the sidebar to keep related work together, from a bug report to its fix and release notes.",
-    "See active agents across connected machines in All agents. Follow a yellow branch to answer a question or review a command.",
-    "Choose Dark Blood, Light Blood or your T3 Code theme. Customize projects and groups with animated Blood Icons."
+    "Group related threads, see agents on every connected machine, and follow a yellow branch to answer a question or review a command.",
+    "A long conversation reloads in 344 ms versus 744 ms in T3 Code Nightly, without cache in Chrome on an M4 Pro.",
+    "Choose Dark Blood, Light Blood or your T3 Code theme, with animated Blood Icons. Blood Mode opens with a one-minute ride."
   ]
 }
