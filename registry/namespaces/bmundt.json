@@ -1,0 +1,9 @@
+{
+  "$schema": "https://t3extensions.com/schema/namespace.json",
+  "namespace": "@bmundt",
+  "url": "https://raw.githubusercontent.com/bmundt/t3code/cli-ergonomics/t3/{name}.json",
+  "homepage": "https://github.com/bmundt/t3code/blob/cli-ergonomics/t3/README.md",
+  "items": [
+    "cli-ergonomics"
+  ]
+}
