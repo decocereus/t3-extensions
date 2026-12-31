@@ -1,0 +1,44 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "t3-reset-watch",
+  "title": "T3 Reset Watch",
+  "tagline": "See announced Codex resets and unofficial forecasts in Usage → Limits.",
+  "description": "This unofficial frontend adds a Reset Watch card below your existing Codex quota bars. Track announced resets with a local countdown and see community forecasts from codex-resets.com. Personal reset times and controls stay separate. The public status request sends no account details, credentials or referrer.",
+  "author": {
+    "name": "pyushjain",
+    "handle": "@pyushjain",
+    "url": "https://github.com/pyushjain"
+  },
+  "repo": "https://github.com/pyushjain/t3-reset-watch",
+  "t3Versions": [
+    "0.1.18",
+    "0.1.16"
+  ],
+  "tags": [
+    "codex",
+    "usage",
+    "limits"
+  ],
+  "install": {
+    "type": "github-release",
+    "url": "https://github.com/pyushjain/t3-reset-watch/releases/download/v0.1.0/t3-reset-watch-t3-0.1.18.tar.gz",
+    "sha256": "37b865af6659d24c27b93772c20be351b6d3d3cc4dd1966a1a9f3ab26b000adf",
+    "builds": {
+      "0.1.16": {
+        "url": "https://github.com/pyushjain/t3-reset-watch/releases/download/v0.1.0/t3-reset-watch-t3-0.1.16.tar.gz",
+        "sha256": "0557ac729e4ca9b3a3fd01af29324f9b22018ee8daec2c3bbed89dfd6583f661"
+      },
+      "0.1.18": {
+        "url": "https://github.com/pyushjain/t3-reset-watch/releases/download/v0.1.0/t3-reset-watch-t3-0.1.18.tar.gz",
+        "sha256": "37b865af6659d24c27b93772c20be351b6d3d3cc4dd1966a1a9f3ab26b000adf"
+      }
+    }
+  },
+  "screenshots": [
+    {
+      "src": "https://github.com/pyushjain/t3-reset-watch/releases/download/v0.1.0/preview.jpg",
+      "alt": "Codex quota bars and a separate Reset Watch countdown in Usage → Limits"
+    }
+  ],
+  "updatedAt": "2026-12-31"
+}
