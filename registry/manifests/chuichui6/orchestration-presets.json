@@ -1,0 +1,56 @@
+{
+  "$schema": "https://t3extensions.com/schema/frontend.json",
+  "name": "orchestration-presets",
+  "title": "Orchestration Presets",
+  "tagline": "Switch multi-model Lead / Plan / Build / Review presets and parallel limits right from the composer bar.",
+  "description": "A pure-frontend multi-model orchestration manager for official T3 Code with zero companion server or backend changes. Save and switch named presets that assign different enabled providers and models to Lead, Plan, Build, and optional post-execution Review roles, cap parallel delegated workers (1-5), set restricted models to avoid auto-delegating to, or toggle Single-Agent Lock to prevent subagent delegation. Outgoing prompts automatically include a compact orchestration policy that stays hidden in chat bubbles and prompt history recall.",
+  "author": {
+    "name": "chuichui6",
+    "handle": "@chuichui6",
+    "url": "https://github.com/chuichui6"
+  },
+  "repo": "https://github.com/chuichui6/t3-orchestration-presets",
+  "homepage": "https://github.com/chuichui6/t3-orchestration-presets#readme",
+  "t3Versions": [
+    "0.1.18"
+  ],
+  "tags": [
+    "orchestration",
+    "presets",
+    "multi-agent",
+    "workflow",
+    "composer"
+  ],
+  "install": {
+    "type": "github-release",
+    "url": "https://github.com/chuichui6/t3-orchestration-presets/releases/download/v0.1.0/orchestration-presets-v0.1.0.tar.gz",
+    "sha256": "ea9af856f50ca8b389d8d3aee363558bed73f16406f399673e2eac51fccddf8d"
+  },
+  "highlights": [
+    "100% pure frontend: zero companion daemon, zero backend fork, works out of the box",
+    "Save, apply, update, rename, and JSON import/export custom multi-model presets",
+    "Assign any live T3 Code provider and model to Lead, Plan, Build, and Review roles",
+    "Control max parallel workers (1 serial to 5) and restricted models to avoid auto-delegating",
+    "Single-Agent Lock mode to temporarily stop subagent delegation without editing AGENTS.md",
+    "Hidden policy injection with live preview; chat bubbles and Up-arrow history stay spotless"
+  ],
+  "screenshots": [
+    {
+      "src": "https://raw.githubusercontent.com/chuichui6/t3-orchestration-presets/main/media/panel-en.webp",
+      "alt": "Orchestration Presets popover in English showing mode switch, parallel worker cap, and Lead/Plan/Build role selectors"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/chuichui6/t3-orchestration-presets/main/media/rules-preview-en.webp",
+      "alt": "Advanced routing rules, restricted model list, extra routing note, and live injected policy preview in English"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/chuichui6/t3-orchestration-presets/main/media/panel-zh.webp",
+      "alt": "Orchestration Presets popover switched to Simplified Chinese with one-click EN/中文 language toggle"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/chuichui6/t3-orchestration-presets/main/media/rules-preview-zh.webp",
+      "alt": "Advanced routing rules and live injected policy preview in Simplified Chinese"
+    }
+  ],
+  "updatedAt": "2026-12-31"
+}
