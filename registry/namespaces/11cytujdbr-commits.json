@@ -1,0 +1,9 @@
+{
+  "$schema": "https://t3extensions.com/schema/namespace.json",
+  "namespace": "@11cytujdbr-commits",
+  "url": "https://raw.githubusercontent.com/11cytujdbr-commits/autorouter-for-t3/main/t3/{name}.json",
+  "homepage": "https://github.com/11cytujdbr-commits/autorouter-for-t3",
+  "items": [
+    "autorouter"
+  ]
+}
