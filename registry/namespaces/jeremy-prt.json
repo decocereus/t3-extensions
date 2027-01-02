@@ -1,0 +1,9 @@
+{
+  "$schema": "https://t3extensions.com/schema/namespace.json",
+  "namespace": "@jeremy-prt",
+  "url": "https://raw.githubusercontent.com/jeremy-prt/j3-code/frontend-custom/t3/{name}.json",
+  "homepage": "https://github.com/jeremy-prt/j3-code",
+  "items": [
+    "j3"
+  ]
+}
