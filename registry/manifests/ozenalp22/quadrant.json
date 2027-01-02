@@ -11,6 +11,7 @@
   },
   "repo": "https://github.com/ozenalp22/t3code-quadrant",
   "t3Versions": [
+    "0.1.19-nightly.20270102.7171",
     "0.1.19-nightly.20270102.7157",
     "0.1.19-nightly.20270101.7146",
     "0.1.19-nightly.20270101.7137",
@@ -22,7 +23,6 @@
     "0.1.19-nightly.20261231.7058",
     "0.1.19-nightly.20261230.7045",
     "0.1.19-nightly.20261230.7032",
-    "0.1.19-nightly.20261230.7019",
     "0.1.18"
   ],
   "tags": [
@@ -36,6 +36,10 @@
     "url": "https://github.com/ozenalp22/t3code-quadrant/releases/download/v0.1.18/quadrant-0.1.18.tar.gz",
     "sha256": "a0fe6f269538deacedf78d4a44b0880e68e509a2b0539e811da833eb3b9f27ec",
     "builds": {
+      "0.1.19-nightly.20270102.7171": {
+        "url": "https://github.com/ozenalp22/t3code-quadrant/releases/download/v0.1.19-nightly.20270102.7171/quadrant-0.1.19-nightly.20270102.7171.tar.gz",
+        "sha256": "ec16872a06ff4466c018ab2e0e3a97e25e16f369e6312b3237add8597d326e1d"
+      },
       "0.1.19-nightly.20270102.7157": {
         "url": "https://github.com/ozenalp22/t3code-quadrant/releases/download/v0.1.19-nightly.20270102.7157/quadrant-0.1.19-nightly.20270102.7157.tar.gz",
         "sha256": "5b86a7b17aed6466d5ff9c76ceba240919f0eb670e14bf77adb95d62b22859c8"
@@ -79,10 +83,6 @@
       "0.1.19-nightly.20261230.7032": {
         "url": "https://github.com/ozenalp22/t3code-quadrant/releases/download/v0.1.19-nightly.20261230.7032/quadrant-0.1.19-nightly.20261230.7032.tar.gz",
         "sha256": "9acfbae24785cbe0c1ba2dcbccf81de54019ae137406a824452a08755d61202b"
-      },
-      "0.1.19-nightly.20261230.7019": {
-        "url": "https://github.com/ozenalp22/t3code-quadrant/releases/download/v0.1.19-nightly.20261230.7019/quadrant-0.1.19-nightly.20261230.7019.tar.gz",
-        "sha256": "74547d17ff5e6f9c6d054d79b966b2bf7124e1348d417473b27013e5d2417554"
       },
       "0.1.18": {
         "url": "https://github.com/ozenalp22/t3code-quadrant/releases/download/v0.1.18/quadrant-0.1.18.tar.gz",

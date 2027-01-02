@@ -22,12 +22,12 @@
   ],
   "install": {
     "type": "github-release",
-    "url": "https://github.com/jeremy-prt/j3-code/releases/download/j3-frontend-0.1.18/j3.tar.gz",
-    "sha256": "aa92cd2a1a8d53a04d3aea0396dfc53a10606a2088166d9ea8dac42051e660b5",
+    "url": "https://github.com/jeremy-prt/j3-code/releases/download/j3-frontend-0.1.18-2/j3.tar.gz",
+    "sha256": "6b1ed8adab59692b289b403ee1941e3f4020d293d593e6bef0865fb3191420d5",
     "builds": {
       "0.1.18": {
-        "url": "https://github.com/jeremy-prt/j3-code/releases/download/j3-frontend-0.1.18/j3.tar.gz",
-        "sha256": "aa92cd2a1a8d53a04d3aea0396dfc53a10606a2088166d9ea8dac42051e660b5"
+        "url": "https://github.com/jeremy-prt/j3-code/releases/download/j3-frontend-0.1.18-2/j3.tar.gz",
+        "sha256": "6b1ed8adab59692b289b403ee1941e3f4020d293d593e6bef0865fb3191420d5"
       }
     }
   },
